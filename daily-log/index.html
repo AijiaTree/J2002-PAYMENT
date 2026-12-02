@@ -18,6 +18,7 @@
 --act:light-dark(#1557ff,#5a8bff);--ok:light-dark(#0b7a3b,#3ccf7d);--red:#d6281e}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
+html,body,button,input,textarea,label{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.5 "Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;overflow-x:clip}
 button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--act);outline-offset:2px}
@@ -183,6 +184,7 @@ function speech(d){let s=`${d.reporter||S.me}，${cn(d.date)}，天气${d.weathe
  if(d.note)s+=`备注：${d.note}。`;return s+'对的话就点提交。'}
 
 /* ---------- 视图 ---------- */
+let lastKey='';
 function render(){
  $('#today').textContent=cn(today());
  $('#who').textContent=S.me?S.me+' 师傅':'点这里选名字';
@@ -190,8 +192,9 @@ function render(){
  $('#tabs').style.display=isWiz?'none':'flex';
  [...$('#tabs').children].forEach(b=>b.classList.toggle('on',b.dataset.v===S.view||(S.view==='done'&&b.dataset.v==='home')));
  const v={home,wiz,confirm,done,records}[S.view]||home;
+ const key=S.view+'|'+S.step+'|'+S.ti+'|'+S.recDate;
  $('#app').innerHTML=v();
- window.scrollTo(0,0);
+ if(key!==lastKey){window.scrollTo(0,0);lastKey=key}
 }
 function mine(date){return S.logs.find(l=>l.date===date&&l.reporter===S.me)}
 function home(){
