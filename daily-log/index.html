@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>施工日志填报</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: plain, loud, friendly — written for a foreman with dusty hands, not an office clerk.
+   IDEA: the paper daily slip (施工日志单) they already fill — the page ends on the same slip, stamped.
+   PICTURE: one huge start button, then one question per screen, then the slip.
+   COLOUR and TYPE: hi-vis yellow band, black ink, white slips, one blue action colour; Noto Sans SC heavy.
+   LAYOUT: one phone-width column, fixed bottom bar with two giant buttons, nothing to type. */
+:root{color-scheme:light dark;
+--bg:light-dark(#f1f1ee,#121212);--card:light-dark(#fff,#1d1d1d);--ink:light-dark(#141414,#f2f2f2);
+--mut:light-dark(#5d5d5d,#a9a9a9);--line:light-dark(#dcdcd6,#333);--yel:#ffc20e;--yel2:light-dark(#fff4cc,#3a3005);
+--act:light-dark(#1557ff,#5a8bff);--ok:light-dark(#0b7a3b,#3ccf7d);--red:#d6281e}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.5 "Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--act);outline-offset:2px}
+.top{background:var(--yel);color:#141414;padding:14px max(4vw,16px) 16px;position:relative;overflow:hidden}
+.top::after{content:"";position:absolute;inset:auto 0 0 0;height:8px;background:repeating-linear-gradient(-45deg,#141414 0 14px,var(--yel) 14px 28px)}
+.top .row{display:flex;justify-content:space-between;align-items:center;gap:12px;max-width:640px;margin:0 auto}
+.top h1{margin:0;font-size:28px;font-weight:900;line-height:1.1}
+.top .date{font-size:15px;font-weight:500}
+.who{background:#141414;color:var(--yel);border-radius:999px;padding:8px 16px;font-weight:700;font-size:17px;white-space:nowrap}
+main{max-width:640px;margin:0 auto;padding:18px 16px 140px}
+.tabs{position:fixed;inset:auto 0 0 0;background:var(--card);border-top:1px solid var(--line);display:flex;z-index:5;padding-bottom:env(safe-area-inset-bottom)}
+.tabs button{flex:1;padding:12px 0 14px;font-weight:700;font-size:17px;color:var(--mut)}
+.tabs button.on{color:var(--ink);box-shadow:inset 0 4px 0 var(--yel)}
+.status{background:var(--card);border-radius:16px;padding:14px 16px;margin-bottom:16px;display:flex;align-items:center;gap:12px;font-size:17px}
+.dot{width:14px;height:14px;border-radius:50%;flex:none;background:var(--red)}.dot.g{background:var(--ok)}
+.modes{display:grid;gap:14px}
+.mode{display:grid;grid-template-columns:76px 1fr;align-items:center;gap:16px;text-align:left;background:var(--card);border-radius:20px;padding:18px;min-height:112px;border:2px solid transparent;box-shadow:0 2px 0 var(--line)}
+.mode:active{transform:translateY(2px)}
+.mode b{font-size:26px;font-weight:900;display:block;line-height:1.2}
+.mode small{font-size:16px;color:var(--mut);display:block;margin-top:2px}
+.mode .ic{width:76px;height:76px;border-radius:18px;display:grid;place-items:center;background:var(--yel);color:#141414}
+.mode.first{border-color:var(--yel)}
+.mode[disabled]{opacity:.45}
+.tag{display:inline-block;background:var(--ink);color:var(--bg);font-size:13px;border-radius:6px;padding:1px 8px;margin-left:8px;vertical-align:3px;font-weight:700}
+.wide{width:100%;margin-top:14px;background:var(--yel2);border:2px dashed var(--yel);border-radius:16px;padding:16px;font-weight:700;font-size:19px}
+.prog{display:flex;gap:6px;margin:0 0 10px}.prog i{flex:1;height:8px;border-radius:4px;background:var(--line)}.prog i.on{background:var(--yel)}
+h2{font-size:30px;font-weight:900;line-height:1.15;margin:4px 0 6px}
+.hint{color:var(--mut);margin:0 0 16px;font-size:16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
+.tile{background:var(--card);border:3px solid var(--line);border-radius:16px;min-height:78px;padding:10px;font-weight:700;font-size:21px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+.tile.on{border-color:var(--ink);background:var(--yel);color:#141414}
+.tile svg{width:40px;height:40px}
+.sub{margin-top:22px}.sub h3{font-size:20px;margin:0 0 10px}
+.rows{display:grid;gap:10px}
+.r{background:var(--card);border-radius:16px;padding:12px 14px;border:3px solid transparent}
+.r.on{border-color:var(--yel)}
+.r .l{display:flex;align-items:center;gap:10px}
+.r .nm{flex:1;font-size:21px;font-weight:700}.r .nm small{font-size:15px;color:var(--mut);font-weight:500;margin-left:4px}
+.st{width:54px;height:54px;border-radius:14px;background:var(--bg);font-size:30px;font-weight:700;line-height:1}
+.st.p{background:var(--ink);color:var(--bg)}
+.num{min-width:70px;height:54px;border-radius:12px;border:2px solid var(--line);font-size:24px;font-weight:900;text-align:center;padding:0 6px;white-space:nowrap}
+.hrs{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:center;font-size:16px;color:var(--mut)}
+.hrs button{min-width:56px;height:46px;border-radius:12px;border:2px solid var(--line);font-weight:700;font-size:18px;color:var(--ink)}
+.hrs button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.add{width:100%;margin-top:10px;border:2px dashed var(--line);border-radius:16px;padding:14px;font-weight:700;color:var(--mut)}
+.bar{position:fixed;inset:auto 0 0 0;z-index:6;background:var(--card);border-top:1px solid var(--line);padding:12px 16px calc(12px + env(safe-area-inset-bottom));display:flex;gap:10px;justify-content:center}
+.bar>*{max-width:310px}
+.btn{flex:1;min-height:62px;border-radius:16px;font-size:22px;font-weight:900;background:var(--bg);display:flex;align-items:center;justify-content:center;gap:8px}
+.btn.go{background:var(--act);color:#fff}.btn.ok{background:var(--ok);color:#fff}
+.btn[disabled]{opacity:.4}
+/* paper slip */
+.slip{background:#fffef8;color:#1a1a1a;border-radius:6px;padding:18px 18px 22px;position:relative;box-shadow:0 1px 0 #ddd,0 8px 24px rgba(0,0,0,.08);border-top:10px solid var(--yel)}
+.slip h4{margin:0 0 4px;font-size:24px;font-weight:900;text-align:center;letter-spacing:.1em}
+.slip .meta{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px 12px;font-size:16px;border-bottom:2px solid #1a1a1a;padding-bottom:6px;margin-bottom:8px}
+.sec{padding:6px 0;border-bottom:1px dashed #bbb;display:grid;grid-template-columns:4.4em 1fr auto;gap:8px;align-items:start;font-size:18px}
+.sec>span:first-child{color:#666;font-size:15px;padding-top:3px}
+.sec .fix{color:var(--act);font-weight:700;font-size:16px;padding:2px 6px;min-height:36px;color:#1557ff}
+.job{font-weight:900;font-size:19px;margin-top:10px}
+.stamp{position:absolute;right:14px;top:58px;border:4px solid var(--red);color:var(--red);font-weight:900;font-size:24px;padding:4px 12px;border-radius:8px;transform:rotate(-12deg);opacity:.85}
+.tools{display:flex;gap:10px;margin:14px 0 4px;flex-wrap:wrap}
+.tools button{flex:1;min-width:140px;min-height:52px;border-radius:14px;background:var(--card);font-weight:700;border:2px solid var(--line)}
+textarea,.inp{width:100%;font:inherit;font-size:19px;border:2px solid var(--line);border-radius:14px;padding:12px;background:var(--card);color:var(--ink)}
+.eg{background:var(--yel2);border-radius:14px;padding:12px 14px;font-size:16px;margin:12px 0}
+.wait{text-align:center;padding:40px 0;font-size:20px;font-weight:700}
+.spin{width:54px;height:54px;border:6px solid var(--line);border-top-color:var(--yel);border-radius:50%;margin:0 auto 14px;animation:sp 1s linear infinite}
+@keyframes sp{to{transform:rotate(1turn)}}
+.err{background:#ffe3e0;color:#7a120b;border-radius:12px;padding:12px;margin:12px 0;font-size:16px}
+.done{text-align:center;padding:30px 0}
+.done .big{font-size:34px;font-weight:900;margin:14px 0 4px}
+/* overlays */
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:20;display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:var(--card);width:100%;max-width:520px;border-radius:22px 22px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom))}
+.sheet h3{margin:0 0 10px;font-size:22px}
+.pd{font-size:44px;font-weight:900;text-align:right;padding:6px 12px;border-radius:12px;background:var(--bg);margin-bottom:10px;white-space:nowrap;overflow:hidden}
+.pd small{font-size:20px;color:var(--mut);margin-left:6px}
+.keys{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.keys button{height:62px;border-radius:14px;background:var(--bg);font-size:28px;font-weight:700}
+.keys .k-ok{grid-column:span 3;background:var(--act);color:#fff;font-size:22px}
+/* records */
+.dnav{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+.dnav button{width:54px;height:54px;border-radius:14px;background:var(--card);font-size:24px;font-weight:900}
+.dnav .d{flex:1;text-align:center;font-weight:900;font-size:22px}
+.sum{display:flex;gap:10px;margin-bottom:12px}
+.sum div{flex:1;background:var(--card);border-radius:14px;padding:10px 12px;font-size:15px;color:var(--mut)}
+.sum b{display:block;font-size:30px;color:var(--ink);line-height:1.1}
+.rec{background:var(--card);border-radius:16px;padding:14px;margin-bottom:10px}
+.rec .h{display:flex;justify-content:space-between;gap:8px;font-weight:900;font-size:20px}
+.rec .h small{font-weight:500;color:var(--mut);font-size:14px;white-space:nowrap}
+.rec p{margin:6px 0 0;font-size:16px}
+.miss{font-size:16px;color:var(--mut);margin:4px 0 14px}
+.miss span{display:inline-block;background:#ffe3e0;color:#7a120b;border-radius:8px;padding:2px 10px;margin:4px 6px 0 0;font-weight:700}
+.note{font-size:14px;color:var(--mut);margin-top:16px}
+.toast{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 20px;border-radius:12px;z-index:30;font-weight:700;max-width:90vw}
+</style>
+</head>
+<body>
+<header class="top"><div class="row"><div><h1>施工日志</h1><div class="date" id="today"></div></div><button class="who" id="who" data-act="pickme">选名字</button></div></header>
+<main id="app"><p class="wait">正在打开…</p></main>
+<nav class="tabs" id="tabs"><button data-act="tab" data-v="home" class="on">填日志</button><button data-act="tab" data-v="records">已交记录</button></nav>
+<div id="ovl"></div>
+<script>
+{
+/* ======= 可按项目修改的选项 ======= */
+const NAMES0=['张三','李四','王五','赵六'];
+const WEATHER=['晴','多云','阴','雨','雪','大风','高温','沙尘'];
+const CATS={
+ '基础工程':['土方开挖','基坑支护','垫层浇筑','基础钢筋','基础模板','基础混凝土','回填土'],
+ '主体结构':['钢筋绑扎','模板支设','混凝土浇筑','砌体砌筑','脚手架搭设','拆模'],
+ '装饰装修':['抹灰','地面找平','贴砖','刷漆','吊顶','门窗安装'],
+ '机电安装':['管道安装','电缆敷设','桥架安装','设备安装','打压试验'],
+ '其他':['零星杂活','清理场地','材料倒运']};
+const TRADES=['普工','木工','钢筋工','混凝土工','瓦工','架子工','电工','焊工','水暖工'];
+const MATS=[['混凝土','方',1],['钢筋','吨',0.5],['水泥','袋',10],['砂子','方',1],['石子','方',1],['砖','块',100],['模板','张',5],['木方','根',10],['管材','米',6]];
+const MACH=['挖掘机','装载机','自卸车','吊车','泵车','压路机','发电机'];
+const HOURS=[8,9,10,11,12];
+const STEPS=['weather','task','workers','materials','machines'];
+/* ================================== */
+
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ld=(k,d)=>{try{const v=localStorage.getItem('sglog_'+k);return v?JSON.parse(v):d}catch(e){return d}};
+const sv=(k,v)=>{try{localStorage.setItem('sglog_'+k,JSON.stringify(v))}catch(e){}};
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const today=()=>ymd(new Date());
+const shift=(s,n)=>{const [y,m,d]=s.split('-').map(Number);return ymd(new Date(y,m-1,d+n))};
+const cn=s=>{const [y,m,d]=s.split('-').map(Number);const w='日一二三四五六'[new Date(y,m-1,d).getDay()];return `${m}月${d}日 星期${w}`};
+const newTask=()=>({cat:'',content:'',workers:[],materials:[],machines:[]});
+const newDraft=()=>({date:today(),weather:'',tasks:[newTask()],note:'',source:'tap'});
+const hash=s=>{let h=5381;for(const c of s)h=((h<<5)+h+c.codePointAt(0))>>>0;return h.toString(36)};
+
+const S={view:'home',step:0,ti:0,draft:ld('draft',null)||newDraft(),me:ld('me',''),names:ld('names',NAMES0),
+ logs:[],dbState:'wait',db:null,tts:null,recDate:today(),busy:false,err:'',submitted:null};
+if(S.draft.date!==today())S.draft=newDraft();
+
+const ICON={
+ tap:'<svg viewBox="0 0 48 48" width="44" height="44" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 26V9a4 4 0 0 1 8 0v13l9 2a4 4 0 0 1 3 4.6L36 43H20l-8-10a3.5 3.5 0 0 1 5-5z"/></svg>',
+ spk:'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 9h4l5-4v14l-5-4H4zM17 8a5 5 0 0 1 0 8M19.5 5a9 9 0 0 1 0 14"/></svg>'};
+const WIC=w=>{const c='fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"';
+ const sun='<circle cx="20" cy="20" r="8" '+c+'/><path d="M20 4v4M20 32v4M4 20h4M32 20h4M8.7 8.7l2.8 2.8M28.5 28.5l2.8 2.8M8.7 31.3l2.8-2.8M28.5 11.5l2.8-2.8" '+c+'/>';
+ const cl='<path d="M12 34h22a8 8 0 0 0 0-16 11 11 0 0 0-21-2 9 9 0 0 0-1 18z" '+c+'/>';
+ const m={'晴':sun,'多云':'<g transform="translate(-4,-6) scale(.7)">'+sun+'</g>'+cl,'阴':cl,
+ '雨':cl.replace('34h','28h').replace('0 0 0-1 18','0 0 0-1 12')+'<path d="M15 34l-2 6M24 34l-2 6M33 34l-2 6" '+c+'/>',
+ '雪':cl.replace('34h','28h').replace('0 0 0-1 18','0 0 0-1 12')+'<circle cx="15" cy="37" r="2" fill="currentColor"/><circle cx="24" cy="40" r="2" fill="currentColor"/><circle cx="33" cy="37" r="2" fill="currentColor"/>',
+ '大风':'<path d="M4 16h22a5 5 0 1 0-5-5M4 24h32a5 5 0 1 1-5 5M4 32h16" '+c+'/>',
+ '高温':'<path d="M20 6a4 4 0 0 1 4 4v16a8 8 0 1 1-8 0V10a4 4 0 0 1 4-4z" '+c+'/><circle cx="20" cy="32" r="3" fill="currentColor"/><path d="M32 10h6M32 16h6M32 22h6" '+c+'/>',
+ '沙尘':'<path d="M4 14h26M10 22h28M4 30h24" '+c+'/><circle cx="35" cy="14" r="2" fill="currentColor"/><circle cx="34" cy="30" r="2" fill="currentColor"/><circle cx="8" cy="38" r="2" fill="currentColor"/><circle cx="20" cy="38" r="2" fill="currentColor"/>'};
+ return '<svg viewBox="0 0 40 44">'+(m[w]||'')+'</svg>'};
+
+const T=()=>S.draft.tasks[S.ti];
+const saveDraft=()=>sv('draft',S.draft);
+function toast(t){const e=document.createElement('div');e.className='toast';e.textContent=t;document.body.appendChild(e);setTimeout(()=>e.remove(),2200)}
+
+/* ---------- 文字摘要（确认单 / 朗读 / 记录） ---------- */
+const fmt=n=>Number.isInteger(n)?n:+n.toFixed(2);
+function taskLines(t){const o=[];
+ if(t.workers.length)o.push(['人工',t.workers.map(w=>`${w.type} ${w.n}人×${w.h}小时`).join('，')]);
+ if(t.materials.length)o.push(['材料',t.materials.map(m=>`${m.name} ${fmt(m.q)}${m.unit}`).join('，')]);
+ if(t.machines.length)o.push(['机械',t.machines.map(m=>`${m.name} ${m.n}台×${m.h}小时`).join('，')]);
+ return o}
+function speech(d){let s=`${d.reporter||S.me}，${cn(d.date)}，天气${d.weather||'没填'}。`;
+ d.tasks.forEach((t,i)=>{s+=`第${i+1}项活，${t.cat}，${t.content}。`;taskLines(t).forEach(([k,v])=>s+=`${k}：${v.replace(/×/g,'干')}。`)});
+ if(d.note)s+=`备注：${d.note}。`;return s+'对的话就点提交。'}
+
+/* ---------- 视图 ---------- */
+function render(){
+ $('#today').textContent=cn(today());
+ $('#who').textContent=S.me?S.me+' 师傅':'点这里选名字';
+ const isWiz=['wiz','confirm'].includes(S.view);
+ $('#tabs').style.display=isWiz?'none':'flex';
+ [...$('#tabs').children].forEach(b=>b.classList.toggle('on',b.dataset.v===S.view||(S.view==='done'&&b.dataset.v==='home')));
+ const v={home,wiz,confirm,done,records}[S.view]||home;
+ $('#app').innerHTML=v();
+ window.scrollTo(0,0);
+}
+function mine(date){return S.logs.find(l=>l.date===date&&l.reporter===S.me)}
+function home(){
+ const sent=S.me&&mine(today());
+ return `<div class="status"><span class="dot ${sent?'g':''}"></span><div>${!S.me?'先点右上角，选你的名字':sent?'今天的日志<b>已经交了</b>。要改就再交一次，会覆盖。':'今天的日志<b>还没交</b>'}</div></div>
+ <div class="modes">
+  <button class="mode first" data-act="go" data-v="wiz"><span class="ic">${ICON.tap}</span><span><b>${sent?'重新填今天的':'填今天的日志'}</b><small>不用打字，一步一步点选，大约 1 分钟</small></span></button>
+ </div>
+ ${S.me?'<button class="wide" data-act="yday">跟上次一样，改改就交</button>':''}
+ ${S.draft.weather||S.draft.tasks[0].cat?'<button class="wide" style="background:none" data-act="resume">接着填上次没交完的</button>':''}`}
+
+function prog(){return '<div class="prog">'+STEPS.map((_,i)=>`<i class="${i<=S.step?'on':''}"></i>`).join('')+'</div>'}
+function wiz(){const st=STEPS[S.step],t=T(),d=S.draft;let h=prog(),tn=d.tasks.length>1?`（第${S.ti+1}项活）`:'';
+ if(st==='weather'){h+=`<h2>今天天气怎么样？</h2><p class="hint">点一下就行</p><div class="grid">`+WEATHER.map(w=>`<button class="tile ${d.weather===w?'on':''}" data-act="w" data-v="${esc(w)}">${WIC(w)}${esc(w)}</button>`).join('')+'</div>'}
+ if(st==='task'){h+=`<h2>今天干的什么活？${tn}</h2><p class="hint">先点大类，再点具体活</p><div class="grid">`+Object.keys(CATS).map(c=>`<button class="tile ${t.cat===c?'on':''}" data-act="cat" data-v="${esc(c)}">${esc(c)}</button>`).join('')+'</div>';
+  if(t.cat){const list=[...CATS[t.cat]||[]];if(t.content&&!list.includes(t.content))list.push(t.content);
+   h+=`<div class="sub"><h3>${esc(t.cat)} · 具体干了啥</h3><div class="grid">`+list.map(c=>`<button class="tile ${t.content===c?'on':''}" data-act="con" data-v="${esc(c)}">${esc(c)}</button>`).join('')+`</div><button class="add" data-act="conx">+ 列表里没有，自己写</button></div>`}}
+ if(st==='workers')h+=`<h2>来了多少人？${tn}</h2><p class="hint">按 + 加人，再点干了几个小时。没有的不用管</p>`+rowsOf('workers',[...TRADES,...t.workers.map(x=>x.type).filter(x=>!TRADES.includes(x))]);
+ if(st==='materials')h+=`<h2>用了什么材料？${tn}</h2><p class="hint">没用材料，直接点"下一步"。点中间数字可以直接输入</p>`+rowsOf('materials',[...MATS.map(m=>m[0]),...t.materials.map(x=>x.name).filter(x=>!MATS.some(m=>m[0]===x))]);
+ if(st==='machines')h+=`<h2>用了什么机械？${tn}</h2><p class="hint">没用机械，直接点"下一步"</p>`+rowsOf('machines',[...MACH,...t.machines.map(x=>x.name).filter(x=>!MACH.includes(x))]);
+ const can=st==='weather'?!!d.weather:st==='task'?!!(t.cat&&t.content):true;
+ return h+`<div class="bar"><button class="btn" data-act="back">‹ 上一步</button><button class="btn go" data-act="next" ${can?'':'disabled'}>${S.step===STEPS.length-1?'看看填的对不对':'下一步 ›'}</button></div>`}
+
+function rowsOf(kind,names){const t=T();const key=kind==='workers'?'type':'name';
+ return '<div class="rows">'+names.map(n=>{const it=t[kind].find(x=>x[key]===n);const mat=MATS.find(m=>m[0]===n);
+  const unit=kind==='materials'?(it?.unit||mat?.[1]||''):kind==='workers'?'人':'台';
+  const val=it?(kind==='materials'?fmt(it.q):it.n):0;
+  let r=`<div class="r ${it?'on':''}"><div class="l"><span class="nm">${esc(n)}<small>${esc(unit)}</small></span>
+   <button class="st" data-act="dec" data-k="${kind}" data-v="${esc(n)}" aria-label="减">−</button>
+   <button class="num" data-act="pad" data-k="${kind}" data-v="${esc(n)}">${esc(val)}</button>
+   <button class="st p" data-act="inc" data-k="${kind}" data-v="${esc(n)}" aria-label="加">+</button></div>`;
+  if(it&&kind!=='materials')r+=`<div class="hrs">干了几小时：`+HOURS.map(x=>`<button class="${it.h===x?'on':''}" data-act="hr" data-k="${kind}" data-v="${esc(n)}" data-h="${x}">${x}</button>`).join('')+`<button class="${HOURS.includes(it.h)?'':'on'}" data-act="hrx" data-k="${kind}" data-v="${esc(n)}">${HOURS.includes(it.h)?'其他':esc(it.h)}</button></div>`;
+  return r+'</div>'}).join('')+`</div><button class="add" data-act="other" data-k="${kind}">+ 其他（自己写名字）</button>`}
+
+function slip(d,stamp){
+ let h=`<div class="slip"><h4>施工日志</h4><div class="meta"><span>日期：${esc(cn(d.date))}</span><span>填报人：${esc(d.reporter||S.me||'—')}</span></div>`;
+ if(stamp)h+=`<div class="stamp">已提交</div>`;
+ const fx=(s,ti)=>stamp?'<span></span>':`<button class="fix" data-act="fix" data-s="${s}" data-t="${ti??0}">改</button>`;
+ h+=`<div class="sec"><span>天气</span><span>${esc(d.weather||'—')}</span>${fx(0)}</div>`;
+ d.tasks.forEach((t,i)=>{h+=`<div class="job">${d.tasks.length>1?`第${i+1}项 · `:''}${esc(t.cat)} — ${esc(t.content)}</div>`;
+  h+=`<div class="sec"><span>人工</span><span>${esc(taskLines(t).find(x=>x[0]==='人工')?.[1]||'无')}</span>${fx(2,i)}</div>`;
+  h+=`<div class="sec"><span>材料</span><span>${esc(taskLines(t).find(x=>x[0]==='材料')?.[1]||'无')}</span>${fx(3,i)}</div>`;
+  h+=`<div class="sec"><span>机械</span><span>${esc(taskLines(t).find(x=>x[0]==='机械')?.[1]||'无')}</span>${fx(4,i)}</div>`});
+ if(d.note||!stamp)h+=`<div class="sec"><span>备注</span><span>${esc(d.note||'—')}</span>${stamp?'<span></span>':'<button class="fix" data-act="note">改</button>'}</div>`;
+ return h+'</div>'}
+function confirm(){const d=S.draft;const bad=!d.weather||d.tasks.some(t=>!t.cat||!t.content);
+ return `<h2>看看对不对</h2><p class="hint">哪里不对点"改"</p>${slip(d)}
+ <div class="tools">${S.tts||('speechSynthesis' in window)?`<button data-act="say">${ICON.spk} 读给我听</button>`:''}<button data-act="more">+ 再加一项活</button></div>
+ ${bad?'<div class="err">还差天气或干的活没填，点上面的"改"补上。</div>':''}${S.err?`<div class="err">${esc(S.err)}</div>`:''}
+ <div class="bar"><button class="btn" data-act="home">‹ 返回</button><button class="btn ok" data-act="submit" ${bad||S.busy||!S.me?'disabled':''}>${S.busy?'正在提交…':!S.me?'先选名字':'提交'}</button></div>`}
+
+function done(){return `<div class="done">${slip(S.submitted,true)}<div class="big">交好了！</div><p class="hint">${S.dbState==='ok'?'办公室已经能看到了。':'没连上服务器，先存在这部手机里了。'}</p></div>
+ <button class="wide" data-act="home">回到首页</button>`}
+
+function records(){const d=S.recDate,list=S.logs.filter(l=>l.date===d).sort((a,b)=>(b.ts||0)-(a.ts||0));
+ const sent=new Set(list.map(l=>l.reporter)),miss=S.names.filter(n=>!sent.has(n));
+ let ppl=0;list.forEach(l=>l.tasks.forEach(t=>t.workers.forEach(w=>ppl+=+w.n||0)));
+ let h=`<div class="dnav"><button data-act="day" data-v="-1" aria-label="前一天">‹</button><div class="d">${esc(cn(d))}</div><button data-act="day" data-v="1" aria-label="后一天" ${d>=today()?'disabled':''}>›</button></div>
+ <div class="sum"><div><b>${list.length}</b>份已交</div><div><b>${ppl}</b>人次出工</div><div><b>${miss.length}</b>人未交</div></div>`;
+ if(miss.length)h+=`<div class="miss">还没交：${miss.map(n=>`<span>${esc(n)}</span>`).join('')}</div>`;
+ if(S.dbState==='wait')h+='<p class="hint">正在读取记录…</p>';
+ if(S.dbState==='slow')h+='<div class="err">暂时连不上服务器，下面可能不是最新的。</div>';
+ if(S.dbState==='off')h+='<div class="err">没有连上共享记录，只能看到这部手机交的。</div>';
+ if(!list.length&&S.dbState!=='wait')h+='<p class="hint">这一天还没有日志。</p>';
+ h+=list.map(l=>`<div class="rec"><div class="h"><span>${esc(l.reporter)} · ${esc(l.weather)}</span><small>${l.ts?pad(new Date(l.ts).getHours())+':'+pad(new Date(l.ts).getMinutes())+' 提交':''}</small></div>`+
+  l.tasks.map(t=>`<p><b>${esc(t.cat)} — ${esc(t.content)}</b><br>`+taskLines(t).map(([k,v])=>`${k}：${esc(v)}`).join('<br>')+'</p>').join('')+(l.note?`<p>备注：${esc(l.note)}</p>`:'')+'</div>').join('');
+ if(list.length)h+='<div class="tools"><button data-act="copy">复制当天表格（粘到 Excel）</button></div>';
+ return h+`<p class="note">名单：${S.names.map(esc).join('、')}　<button data-act="names" style="color:var(--act);font-weight:700">改名单</button></p>`}
+
+/* ---------- 弹窗 ---------- */
+function close(){$('#ovl').innerHTML=''}
+function openPad(title,unit,val,cb){let s=String(val||'');
+ const draw=()=>{$('#ovl').innerHTML=`<div class="ov" data-act="ovx"><div class="sheet"><h3>${esc(title)}</h3><div class="pd">${esc(s||'0')}<small>${esc(unit)}</small></div><div class="keys">`+
+  ['1','2','3','4','5','6','7','8','9','.','0','⌫'].map(k=>`<button data-k="${k}">${k}</button>`).join('')+`<button class="k-ok" data-k="ok">确定</button></div></div></div>`};
+ draw();$('#ovl').onclick=e=>{const b=e.target.closest('[data-k]');if(e.target.dataset.act==='ovx'){close();return}if(!b)return;const k=b.dataset.k;
+  if(k==='ok'){close();cb(parseFloat(s)||0);return}if(k==='⌫')s=s.slice(0,-1);else if(k==='.'){if(!s.includes('.'))s=(s||'0')+'.'}else if(s.length<7)s=(s==='0'?'':s)+k;draw()}}
+function openText(title,cb,ph){$('#ovl').innerHTML=`<div class="ov" data-act="ovx"><div class="sheet"><h3>${esc(title)}</h3><input class="inp" id="tx" placeholder="${esc(ph||'在这里写')}" maxlength="40"><div class="bar" style="position:static;padding:12px 0 0;border:0"><button class="btn" data-k="no">取消</button><button class="btn go" data-k="ok">确定</button></div></div></div>`;
+ setTimeout(()=>$('#tx')?.focus(),50);
+ $('#ovl').onclick=e=>{if(e.target.dataset.act==='ovx'||e.target.dataset.k==='no'){close();return}if(e.target.dataset.k==='ok'){const v=$('#tx').value.trim();close();if(v)cb(v)}}}
+function pickMe(){$('#ovl').innerHTML=`<div class="ov" data-act="ovx"><div class="sheet"><h3>你是哪位？</h3><div class="grid">`+S.names.map(n=>`<button class="tile ${S.me===n?'on':''}" data-n="${esc(n)}">${esc(n)}</button>`).join('')+`<button class="tile" data-n="+">+ 我不在里面</button></div></div></div>`;
+ $('#ovl').onclick=e=>{if(e.target.dataset.act==='ovx'){close();return}const b=e.target.closest('[data-n]');if(!b)return;
+  if(b.dataset.n==='+'){openText('你的名字',v=>{if(!S.names.includes(v)){S.names.push(v);sv('names',S.names)}S.me=v;sv('me',v);render()},'例如：刘建国');return}
+  S.me=b.dataset.n;sv('me',S.me);close();render()}}
+
+/* ---------- 数据操作 ---------- */
+function bump(kind,n,dir){const t=T(),key=kind==='workers'?'type':'name';let it=t[kind].find(x=>x[key]===n);
+ const mat=MATS.find(m=>m[0]===n),step=kind==='materials'?(mat?.[2]||1):1;
+ if(!it){if(dir<0)return;it=kind==='workers'?{type:n,n:0,h:8}:kind==='machines'?{name:n,n:0,h:8}:{name:n,unit:mat?.[1]||'',q:0};t[kind].push(it)}
+ const f=kind==='materials'?'q':'n';it[f]=Math.max(0,+(it[f]+dir*step).toFixed(2));
+ if(!it[f])t[kind]=t[kind].filter(x=>x!==it);saveDraft();render()}
+function setVal(kind,n,v){const t=T(),key=kind==='workers'?'type':'name';let it=t[kind].find(x=>x[key]===n);const mat=MATS.find(m=>m[0]===n);
+ if(!it){it=kind==='workers'?{type:n,n:0,h:8}:kind==='machines'?{name:n,n:0,h:8}:{name:n,unit:mat?.[1]||'',q:0};t[kind].push(it)}
+ it[kind==='materials'?'q':'n']=kind==='materials'?v:Math.round(v);if(!(kind==='materials'?it.q:it.n))t[kind]=t[kind].filter(x=>x!==it);saveDraft();render()}
+function clean(d){const s=(v,n=40)=>String(v??'').trim().slice(0,n),num=v=>{const x=parseFloat(v);return isFinite(x)&&x>0?+x.toFixed(2):0};
+ const tasks=(Array.isArray(d.tasks)?d.tasks:[]).slice(0,10).map(t=>({cat:s(t.cat),content:s(t.content),
+  workers:(t.workers||[]).map(w=>({type:s(w.type),n:Math.round(num(w.n)),h:num(w.h)||8})).filter(w=>w.type&&w.n),
+  materials:(t.materials||[]).map(m=>({name:s(m.name),unit:s(m.unit,8),q:num(m.q)})).filter(m=>m.name&&m.q),
+  machines:(t.machines||[]).map(m=>({name:s(m.name),n:Math.round(num(m.n))||1,h:num(m.h)||8})).filter(m=>m.name)}));
+ return {date:/^\d{4}-\d\d-\d\d$/.test(d.date)?d.date:today(),reporter:s(d.reporter),weather:s(d.weather,10),tasks:tasks.length?tasks:[newTask()],note:s(d.note,200),source:s(d.source,8)||'tap',ts:+d.ts||0}}
+
+async function submit(){const d=clean({...S.draft,reporter:S.me,ts:Date.now()});S.busy=true;S.err='';render();
+ const id=d.date+'_'+hash(d.reporter);
+ const local=ld('logs',[]).filter(l=>!(l.date===d.date&&l.reporter===d.reporter));local.push(d);sv('logs',local.slice(-120));
+ if(S.db){try{await S.db.collection('logs').doc(id).set(d)}catch(e){S.busy=false;
+   S.err=e&&e.code==='invalid_argument'?'你的账号没有提交权限，请让管理员把你设成"Contributor（可参与）"。已先存在本机。':'提交失败了，网络可能不好，再点一次试试。已先存在本机。';render();return}}
+ else{if(!S.logs.some(l=>l.date===d.date&&l.reporter===d.reporter))S.logs.push(d)}
+ S.busy=false;S.submitted=d;S.draft=newDraft();saveDraft();S.view='done';render()}
+
+function copyTable(){const rows=[['日期','填报人','天气','施工大类','施工内容','类别','名称','数量','单位','工时'].join('\t')];
+ S.logs.filter(l=>l.date===S.recDate).forEach(l=>l.tasks.forEach(t=>{const b=[l.date,l.reporter,l.weather,t.cat,t.content];
+  t.workers.forEach(w=>rows.push([...b,'人工',w.type,w.n,'人',w.h].join('\t')));
+  t.materials.forEach(m=>rows.push([...b,'材料',m.name,m.q,m.unit,''].join('\t')));
+  t.machines.forEach(m=>rows.push([...b,'机械',m.name,m.n,'台',m.h].join('\t')));
+  if(!t.workers.length&&!t.materials.length&&!t.machines.length)rows.push([...b,'','','','',''].join('\t'))}));
+ navigator.clipboard.writeText(rows.join('\n')).then(()=>toast('已复制，打开 Excel 粘贴即可'),()=>toast('复制不了，请长按选择文字'))}
+
+async function sayIt(){const text=speech({...S.draft,reporter:S.me});
+ if(S.tts){try{await S.tts.speak(text,{language:'zh-CN',rate:.9});return}catch(e){if(e&&e.code==='busy')return}}
+ try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='zh-CN';u.rate=.9;speechSynthesis.speak(u)}catch(e){toast('这台手机不能朗读')}}
+
+/* ---------- 点击 ---------- */
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b||b.closest('#ovl'))return;const a=b.dataset.act,v=b.dataset.v,k=b.dataset.k;
+ if(a==='pickme')return pickMe();
+ if(a==='tab'){S.view=v;render();return}
+ if(a==='home'){S.view='home';S.err='';render();return}
+ if(a==='go'){if(!S.me){pickMe();return}S.err='';
+  if(v==='wiz'){S.draft=newDraft();S.step=0;S.ti=0}  S.view=v;render();return}
+ if(a==='resume'){S.view='confirm';render();return}
+ if(a==='yday'){const prev=S.logs.filter(l=>l.reporter===S.me&&l.date<today()).sort((x,y)=>x.date<y.date?1:-1)[0];
+  if(!prev){toast('还没有你以前交的日志');return}S.draft=clean({...JSON.parse(JSON.stringify(prev)),date:today(),source:'tap',ts:0});delete S.draft.ts;delete S.draft.reporter;saveDraft();S.view='confirm';render();return}
+ if(a==='w'){S.draft.weather=v;saveDraft();S.step=1;render();return}
+ if(a==='cat'){const t=T();if(t.cat!==v){t.cat=v;t.content=''}saveDraft();render();setTimeout(()=>document.querySelector('.sub')?.scrollIntoView({behavior:'smooth'}),30);return}
+ if(a==='con'){T().content=v;saveDraft();S.step=2;render();return}
+ if(a==='conx')return openText('干的是什么活？',x=>{T().content=x;saveDraft();render()},'例如：检查井砌筑');
+ if(a==='inc')return bump(k,v,1);
+ if(a==='dec')return bump(k,v,-1);
+ if(a==='pad'){const t=T(),key=k==='workers'?'type':'name',it=t[k].find(x=>x[key]===v),mat=MATS.find(m=>m[0]===v);
+  return openPad(v+(k==='materials'?' 用了多少':k==='workers'?' 来了几个人':' 几台'),k==='materials'?(it?.unit||mat?.[1]||''):k==='workers'?'人':'台',it?(k==='materials'?it.q:it.n):'',x=>setVal(k,v,x))}
+ if(a==='hr'){const t=T(),key=k==='workers'?'type':'name';t[k].find(x=>x[key]===v).h=+b.dataset.h;saveDraft();render();return}
+ if(a==='hrx'){const t=T(),key=k==='workers'?'type':'name',it=t[k].find(x=>x[key]===v);return openPad(v+' 干了几小时','小时',it.h,x=>{it.h=x||8;saveDraft();render()})}
+ if(a==='other')return openText(k==='workers'?'什么工种？':k==='materials'?'什么材料？':'什么机械？',x=>{const t=T();
+  if(k==='materials')openText('单位是什么？',u=>{t.materials.push({name:x,unit:u,q:0});openPad(x+' 用了多少',u,'',q=>setVal('materials',x,q))},'例如：方、吨、米、个');
+  else{t[k].push(k==='workers'?{type:x,n:1,h:8}:{name:x,n:1,h:8});saveDraft();render()}});
+ if(a==='back'){if(S.step>0){S.step--;render()}else{S.view=(S.draft.weather&&S.draft.tasks[0].cat)?'confirm':'home';render()}return}
+ if(a==='next'){if(S.step<STEPS.length-1){S.step++;render()}else{S.view='confirm';render()}return}
+ if(a==='fix'){S.ti=+b.dataset.t;S.step=+b.dataset.s;S.view='wiz';render();return}
+ if(a==='more'){S.draft.tasks.push(newTask());S.ti=S.draft.tasks.length-1;S.step=1;S.view='wiz';saveDraft();render();return}
+ if(a==='note')return openText('备注（停工原因、验收、安全等）',x=>{S.draft.note=x;saveDraft();render()},'例如：下午停电2小时');
+ if(a==='say')return sayIt();
+ if(a==='submit')return submit();
+ if(a==='day'){S.recDate=shift(S.recDate,+v);render();return}
+ if(a==='copy')return copyTable();
+ if(a==='names')return openText('全部工长名字，用顿号或逗号隔开',x=>{const l=x.split(/[、,，\s]+/).map(s=>s.trim()).filter(Boolean);if(l.length){S.names=[...new Set(l)];sv('names',S.names);render()}},S.names.join('、'));
+});
+
+/* ---------- 启动 ---------- */
+S.logs=ld('logs',[]).map(clean);
+render();
+const cl=window.claude;
+if(cl&&cl.use){
+ cl.use('tts').then(t=>{S.tts=t||null});
+ cl.use('db').then(db=>{if(!db){S.dbState='off';render();return}S.db=db;
+  const timer=setTimeout(()=>{if(S.dbState==='wait'){S.dbState='slow';if(S.view==='records')render()}},10000);
+  db.collection('logs').orderBy('date','desc').limit(1000).onSnapshot(snap=>{
+   S.logs=snap.docs.map(x=>clean(x.data()||{}));if(!snap.metadata.fromCache){clearTimeout(timer);S.dbState='ok'}
+   if(['records','home'].includes(S.view))render()},err=>{clearTimeout(timer);S.dbState='off';render()})
+ },()=>{S.dbState='off';render()});
+}else{S.dbState='off';render()}
+}
+</script>
+</body>
+</html>
