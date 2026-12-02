@@ -1,0 +1,9 @@
+# 台账数据一律不进仓库
+*.xlsx
+*.xls
+*.xlsm
+*.csv
+data.json
+~$*
+.DS_Store
+Thumbs.db

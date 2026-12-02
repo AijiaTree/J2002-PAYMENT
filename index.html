@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>供应商付款看板</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Condensed:wght@600;800&family=Instrument+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a finance desk's daily sheet — plain, exact, money first, what to chase next.
+   IDEA: the annual-report cover: one giant flat bar of where every dirham sits in the payment pipeline; a black spine of chapters on the left.
+   PICTURE: full-bleed pipeline bar (结算→审批→出票→兑付→已付); vermilion marks only what is overdue or owed.
+   COLOUR and TYPE: white / black / vermilion #ff4a1c; night vermilion on #120d0b. Sofia Sans Condensed 800 + Instrument Sans, CJK system fallback.
+   LAYOUT: black sidebar of views; each view = finding title, figures, one main chart, then a filterable table. */
+:root{color-scheme:light dark;
+--bg:light-dark(#fff,#120d0b);--ink:light-dark(#111,#f3eeea);--mute:light-dark(#666,#a59c96);--line:light-dark(#e4e4e4,#2e2622);
+--red:light-dark(#ff4a1c,#ff6a42);--panel:light-dark(#f5f5f4,#1c1512);--side:light-dark(#111,#0a0706);--sideink:#f3eeea;
+--s0:light-dark(#dcdcdc,#3a322e);--s1:light-dark(#b9b9b9,#5a504a);--s2:light-dark(#8a8a8a,#857a73);--s3:light-dark(#4d4d4d,#b8aea7);--s4:light-dark(#111,#f3eeea)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Instrument Sans","PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif;overflow-x:clip}
+.app{display:grid;grid-template-columns:232px minmax(0,1fr);min-height:100vh}
+aside{background:var(--side);color:var(--sideink);position:sticky;top:0;height:100vh;padding:24px 0;display:flex;flex-direction:column;gap:4px;overflow-y:auto}
+.brand{font:800 22px/1.1 "Sofia Sans Condensed","PingFang SC","Microsoft YaHei",sans-serif;padding:0 22px 18px}
+.brand span{display:block;font:400 12px/1.4 "Instrument Sans",sans-serif;color:#a59c96;margin-top:6px}
+aside a{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;padding:0 22px;color:var(--sideink);text-decoration:none;font-size:15px;border-left:4px solid transparent}
+aside a:hover{background:#ffffff14}aside a.on{border-left-color:#ff4a1c;background:#ffffff1c;font-weight:600}
+aside a em{font-style:normal;font-size:12px;background:#ff4a1c;color:#fff;padding:0 7px;border-radius:9px;line-height:18px}
+aside .foot{margin-top:auto;padding:16px 22px 0;font-size:12px;color:#a59c96}
+main{padding:clamp(20px,3vw,44px) max(4vw,16px) 60px}.wrap{max-width:1240px;margin:0 auto}
+h1,h2,.num{font-family:"Sofia Sans Condensed","PingFang SC","Microsoft YaHei",sans-serif;font-weight:800}
+h1{font-size:clamp(26px,3vw,38px);line-height:1.05;margin:0 0 8px;text-wrap:balance}
+h2{font-size:26px;line-height:1.1;margin:0 0 4px}
+.sub{color:var(--mute);margin:0}.small{font-size:13px;color:var(--mute)}
+.top{display:flex;flex-wrap:nowrap;gap:16px;justify-content:space-between;align-items:flex-start;padding-bottom:18px;border-bottom:2px solid var(--line);margin-bottom:26px}
+.up{display:flex;flex-direction:column;gap:6px;align-items:flex-end}
+.btn{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border:2px solid var(--ink);background:var(--ink);color:var(--bg);font:600 15px/1 inherit;font-family:inherit;cursor:pointer;border-radius:2px;white-space:nowrap}
+.btn.ghost{background:transparent;color:var(--ink)}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.drop{outline:3px dashed var(--red);outline-offset:-10px}
+.view{display:none}.view.on{display:block;animation:in .25s ease-out}@keyframes in{from{opacity:0;transform:translateY(6px)}}
+.sec{margin-top:40px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,138px),1fr));gap:2px;margin:20px 0 0;background:var(--line);border:2px solid var(--line)}
+.kpi{background:var(--bg);padding:14px 16px}.kpi .num{font-size:clamp(24px,2.6vw,34px);line-height:1;white-space:nowrap}.kpi .l{font-size:14px;color:var(--mute)}.kpi.hot .num{color:var(--red)}
+.pipe{display:flex;height:clamp(110px,15vw,180px);margin-top:26px;gap:2px}
+.pipe div{height:100%;cursor:pointer;transition:filter .2s}.pipe div:hover{filter:brightness(.88)}
+.leg{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:10px 20px;margin-top:14px}
+.leg button{all:unset;cursor:pointer;display:block;padding:4px 0}.leg b{display:block;font-size:14px;font-weight:600}.leg span{font-size:13px;color:var(--mute)}
+.leg i,.key i{display:inline-block;width:12px;height:12px;margin-right:6px;vertical-align:-1px;border-radius:2px}
+.key{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--mute);margin-top:8px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:40px}
+.rows{display:flex;flex-direction:column;gap:8px;margin-top:16px}
+.row{display:grid;grid-template-columns:10em minmax(0,1fr) 7.5em;gap:10px;align-items:center;font-size:14px}
+button.row{all:unset;display:grid;grid-template-columns:10em minmax(0,1fr) 7.5em;gap:10px;align-items:center;font-size:14px;cursor:pointer;padding:2px 0}button.row:hover .lab{text-decoration:underline}
+.row .lab{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.row .v{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.track{display:flex;height:20px;gap:2px}.track div{height:100%}.track div:last-child{border-radius:0 4px 4px 0}
+.fig{position:relative;min-height:280px;margin-top:16px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.tip{position:fixed;z-index:9;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;padding:7px 10px;border-radius:3px;max-width:300px;display:none;line-height:1.4}
+.filters{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,180px),1fr));gap:10px;margin:18px 0 10px;padding:14px;background:var(--panel)}
+.filters label{display:flex;flex-direction:column;gap:3px;font-size:13px;color:var(--mute)}
+.filters .wide{grid-column:span 2}.filters .chk{flex-direction:row;align-items:center;gap:8px;color:var(--ink);font-size:15px;min-height:44px;align-self:end}
+.filters .acts{display:flex;align-items:end;gap:8px}
+input[type=search],input[type=date],select{width:100%;min-height:44px;font:16px inherit;font-family:inherit;padding:0 10px;border:2px solid var(--line);background:var(--bg);color:var(--ink);border-radius:2px}
+input[type=checkbox]{width:20px;height:20px;accent-color:var(--red)}
+.sum{display:flex;flex-wrap:wrap;gap:6px 22px;font-size:14px;margin:8px 0 6px}.sum b{font-variant-numeric:tabular-nums}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}.chip{all:unset;cursor:pointer;font-size:13px;border:1px solid var(--line);padding:3px 10px;border-radius:14px}.chip:hover{border-color:var(--red)}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-weight:600;color:var(--mute);white-space:nowrap}th.s{cursor:pointer}th.s:hover{color:var(--ink)}
+td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+a.sp{color:var(--ink);text-decoration:underline;text-decoration-color:var(--s1);text-underline-offset:3px;cursor:pointer}a.sp:hover{text-decoration-color:var(--red)}
+.tag{display:inline-block;font-size:12px;padding:1px 7px;border-radius:2px;white-space:nowrap;background:var(--s0);color:var(--ink)}
+.tag.red{background:var(--red);color:#fff}.tag.ok{background:var(--s4);color:var(--bg)}
+.red{color:var(--red)}
+.meter{display:flex;align-items:center;gap:8px;justify-content:flex-end}.meter span{display:inline-block;width:60px;height:8px;background:var(--s0);border-radius:4px;overflow:hidden}.meter span i{display:block;height:100%;background:var(--s4)}
+.empty{padding:20px;color:var(--mute)}
+.prof{border:2px solid var(--ink);padding:18px;margin-top:18px}
+.prof .head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;align-items:flex-start}
+details li{margin:6px 0;color:var(--mute);font-size:15px}
+.scroll{overflow-x:auto}
+.mnav{display:none}
+#empty{display:none;border:3px dashed var(--line);padding:clamp(28px,5vw,64px);text-align:center}#empty h2{font-size:32px}#empty p{max-width:560px;margin:10px auto 22px;color:var(--mute)}
+body.nodata .view{display:none!important}body.nodata #empty{display:block}
+@media(max-width:860px){.app{grid-template-columns:minmax(0,1fr)}aside{position:sticky;top:0;z-index:5;height:auto;flex-direction:row;padding:0;overflow-x:auto;gap:0}.brand,aside .foot{display:none}aside a{flex:none;border-left:0;border-bottom:4px solid transparent;padding:0 14px;white-space:nowrap}aside a.on{border-bottom-color:#ff4a1c}}
+@media(max-width:600px){.top{flex-wrap:wrap}table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}.row,button.row{grid-template-columns:6.5em minmax(0,1fr) 6.2em}.up{align-items:flex-start}.filters .wide{grid-column:auto}}
+@media(prefers-reduced-motion:reduce){.view.on{animation:none}.pipe div{transition:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0]?.cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<div class="app">
+<aside aria-label="看板导航">
+  <div class="brand">付款看板<span id="proj">供应商结算与支付台账</span></div>
+  <a href="#overview" data-v="overview">总览</a>
+  <a href="#chase" data-v="chase">待跟进付款 <em id="nchase"></em></a>
+  <a href="#lines" data-v="lines">付款明细</a>
+  <a href="#aging" data-v="aging">账龄与资金计划</a>
+  <a href="#suppliers" data-v="suppliers">供应商汇总</a>
+  <a href="#supplier-pay" data-v="supplier-pay">供应商付款分析</a>
+  <a href="#types" data-v="types">合同类型与账期</a>
+  <a href="#method" data-v="method">计算口径</a>
+  <div class="foot" id="asof"></div>
+</aside>
+<main><div class="wrap">
+  <div class="top">
+    <div><h1 id="title">正在读取付款台账…</h1><p class="sub" id="meta">供应商结算与支付台账 · 自动分析</p></div>
+    <div class="up">
+      <label class="btn" for="file" tabindex="0" id="upbtn">上传新台账 (.xlsx)</label>
+      <input type="file" id="file" accept=".xlsx,.xls,.xlsm" hidden>
+      <span class="small" id="src">也可以把文件直接拖到页面上</span>
+    </div>
+  </div>
+
+  <div id="empty"><h2>上传付款台账，开始分析</h2><p>选择或拖入“供应商结算与支付台账”xlsx 文件。文件只在你的浏览器里解析，不会上传到任何服务器；下次打开会自动载入最近一次上传的数据。</p><label class="btn" for="file">选择台账文件</label></div>
+
+  <section class="view" id="v-overview">
+    <h2>钱在付款流程的哪一步</h2><p class="sub">点击色块或下方图例，查看该阶段的明细</p>
+    <div class="kpis" id="kpis"></div>
+    <div class="pipe" id="pipe"></div>
+    <div class="leg" id="leg"></div>
+    <div class="grid2 sec">
+      <div><h2>逾期最多的供应商</h2><p class="sub">未出支票且已过需付款日，点击查看该供应商</p><div class="rows" id="topover"></div></div>
+      <div><h2>本月与下月要付的钱</h2><p class="sub">按预期资金计划月份，未出支票部分</p><div class="rows" id="nearplan"></div></div>
+    </div>
+  </section>
+
+  <section class="view" id="v-chase">
+    <h2>需要跟进的付款</h2><p class="sub">尚未出支票、已逾期或 30 天内到期的明细（可以继续筛选）</p>
+    <div id="chase-f"></div>
+  </section>
+
+  <section class="view" id="v-lines">
+    <h2>付款明细</h2><p class="sub">台账中的每一笔结算与支付，所有条件可以组合筛选，点击表头排序</p>
+    <div id="lines-f"></div>
+  </section>
+
+  <section class="view" id="v-aging">
+    <div class="grid2">
+      <div><h2>未付款账龄</h2><p class="sub">按需付款日期与今天比较，未出支票的含税金额，点击查看明细</p><div class="rows" id="agerows"></div></div>
+      <div><h2>按月资金流</h2><p class="sub">按支票日期统计已出票，按预期资金计划月份统计未付款</p>
+        <div class="key"><span><i style="background:var(--s4)"></i>已出支票</span><span><i style="background:var(--red)"></i>计划待付</span></div>
+        <div class="fig"><svg id="msvg"></svg></div></div>
+    </div>
+  </section>
+
+  <section class="view" id="v-suppliers">
+    <h2>供应商汇总</h2><p class="sub" id="supsub"></p>
+    <div class="key"><span><i style="background:var(--s4)"></i>已出支票</span><span><i style="background:var(--s1)"></i>未付未逾期</span><span><i style="background:var(--red)"></i>已逾期</span></div>
+    <div class="rows" id="toprows"></div>
+    <div class="filters" id="sup-f">
+      <label class="wide">搜索<input type="search" id="sq" placeholder="供应商、合同号、工作范围、发票号"></label>
+      <label>合同类型<select id="st"></select></label>
+      <label>付款状态<select id="ss"><option value="">全部</option><option value="due">有未付款</option><option value="over">有逾期</option><option value="clear">已全部出票</option></select></label>
+      <label>平均账期<select id="sterm"><option value="">全部</option><option value="30">≤ 30 天</option><option value="60">31–60 天</option><option value="90">61–90 天</option><option value="999">90 天以上</option></select></label>
+      <label>未付金额至少<select id="smin"><option value="0">不限</option><option value="10000">1 万</option><option value="50000">5 万</option><option value="100000">10 万</option><option value="500000">50 万</option></select></label>
+      <div class="acts"><button class="btn ghost" type="button" id="sclr">清除筛选</button></div>
+    </div>
+    <div class="sum" id="ssum"></div>
+    <div class="scroll"><table id="suptbl"></table></div>
+  </section>
+
+  <section class="view" id="v-supplier-pay">
+    <h2>供应商付款情况分析</h2><p class="sub">已出支票的明细：实际付款天数 = 支票日期 − 收到发票日；准时 = 支票日期不晚于需付款日</p>
+    <div class="kpis" id="pkpis"></div>
+    <div class="grid2 sec">
+      <div><h2>付款及时性</h2><p class="sub">已出支票明细按“支票日期 − 需付款日”分组</p><div class="rows" id="timerows"></div></div>
+      <div><h2>合同账期与实际付款天数</h2><p class="sub">按合同账期分组，平均实际付款天数（黑）与合同账期（灰）</p><div class="rows" id="termcmp"></div></div>
+    </div>
+    <div class="sec" id="profile"></div>
+    <div class="sec"><h2>各供应商付款表现</h2><p class="sub">点击供应商名称查看单家供应商的付款画像</p>
+      <div class="filters">
+        <label class="wide">搜索供应商<input type="search" id="pq" placeholder="输入供应商名称"></label>
+        <label>合同类型<select id="pt"></select></label>
+        <label>付款率<select id="prate"><option value="">全部</option><option value="lt50">低于 50%</option><option value="50">50%–99%</option><option value="100">100%</option></select></label>
+        <label>准时率<select id="pon"><option value="">全部</option><option value="lt80">低于 80%</option><option value="80">80% 及以上</option></select></label>
+        <label class="chk"><input type="checkbox" id="pover">只看有逾期</label>
+        <div class="acts"><button class="btn ghost" type="button" id="pclr">清除筛选</button></div>
+      </div>
+      <div class="sum" id="psum"></div>
+      <div class="scroll"><table class="stack" id="paytbl"></table></div>
+    </div>
+  </section>
+
+  <section class="view" id="v-types">
+    <div class="grid2">
+      <div><h2>按 SAP 合同类型</h2><p class="sub">应付含税金额：黑色已出支票，红色未付</p><div class="rows" id="typerows"></div></div>
+      <div><h2>按付款周期</h2><p class="sub">各合同账期对应的应付金额：黑色已出支票，红色未付</p><div class="rows" id="termrows"></div></div>
+    </div>
+  </section>
+
+  <section class="view" id="v-method">
+    <h2>计算口径</h2><p class="sub">金额单位 AED</p>
+    <details open><summary class="small">展开 / 收起</summary><ul>
+      <li>每一行台账算一笔明细。合并单元格（同一发票拆多个成本代码）会把供应商、合同号、日期、状态等向下补齐；金额列不补齐，避免重复计算。</li>
+      <li>阶段：JSD 未批 → 待结算；JSD 已批、JFK 未批 → 待支付审批；JFK 已批但无支票号 → 待出支票；有支票号且支票日期晚于今天 → 支票待兑付；支票日期已到或付款方式为 TT → 已付款。</li>
+      <li>应付金额用“JFK 当期支付含税金额”；没有 JFK 金额的行按 JSD 不含税金额 × 1.05 估算。合同金额按合同/订单号去重后取最大值。</li>
+      <li>逾期 = 尚未出支票且需付款日期早于今天。付款率 = 已出支票 ÷ 应付（含待结算）。</li>
+      <li>付款及时性只统计有支票日期的明细（TT 无日期不计入）：延迟天数 = 支票日期 − 需付款日；实际付款天数 = 支票日期 − 收到发票日。</li>
+      <li>上传的台账只在你的浏览器里解析，不会发送到任何服务器；最近一次上传会保存在本浏览器，下次打开自动载入。</li>
+    </ul></details>
+    <p style="margin-top:14px"><button class="btn ghost" id="reset" type="button">清除本浏览器保存的台账</button></p>
+  </section>
+</div></main>
+</div>
+<div class="tip" id="tip"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=n=>Math.round(n).toLocaleString('en-US');
+const fk=n=>Math.abs(n)>=1e6?(n/1e6).toFixed(2)+'M':Math.abs(n)>=1e3?(n/1e3).toFixed(0)+'K':Math.round(n)+'';
+const pct=x=>x==null?'–':Math.round(x*100)+'%';
+const now=new Date();const today=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+const dstr=d=>d?`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`:'';
+const DAY=864e5,sum=(a,f)=>a.reduce((s,x)=>s+f(x),0),avg=a=>a.length?sum(a,x=>x)/a.length:null;
+const STAGES=[['s0','待结算'],['s1','待支付审批'],['s2','待出支票'],['s3','支票待兑付'],['s4','已付款']];
+const stLabel=k=>STAGES.find(s=>s[0]===k)[1];
+const AGES=[['a1','逾期 30 天以上',r=>r.days!=null&&r.days<-30,1],['a2','逾期 1–30 天',r=>r.days!=null&&r.days<0&&r.days>=-30,1],['a3','10 天内到期',r=>r.days!=null&&r.days>=0&&r.days<=10],['a4','11–30 天到期',r=>r.days!=null&&r.days>10&&r.days<=30],['a5','30 天以后到期',r=>r.days!=null&&r.days>30],['a6','无到期日',r=>r.days==null]];
+const COLS={name:/Name of Subcontractor/i,scope:/Scope of Works/i,type:/SAP CONTRACT TYPE/i,lpo:/Contract\/LPO Ref/i,ptype:/Payment Type/i,lpoamt:/Contract\/LPO Amount/i,cost:/Cost code/i,ipc:/IPC NO/i,invdate:/Received Inv/i,terms:/Payment Terms/i,due:/Payment Due Date/i,fundm:/Expected Fund Plan/i,inv:/发票号|Invoice NO/i,jsd:/JSD Current/i,jsdst:/JSD STATUS/i,jfk:/JFK Current/i,jfkst:/JFK STATUS/i,chno:/Cheque No/i,chamt:/Cheque Amount/i,chdate:/Cheque Date/i,remark:/^Remark/i};
+const AMT=new Set(['lpoamt','jsd','jfk','chamt']);
+
+function toDate(v){
+  if(v==null||v==='')return null;
+  if(v instanceof Date){if(isNaN(v))return null;const d=new Date(v.getTime()+432e5);return new Date(d.getFullYear(),d.getMonth(),d.getDate())}
+  if(typeof v==='number'&&v>20000&&v<80000){const d=new Date(Math.round((v-25569)*DAY));return new Date(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate())}
+  const m=String(v).match(/(\d{4})[-\/.年](\d{1,2})[-\/.月](\d{1,2})/);
+  return m?new Date(+m[1],+m[2]-1,+m[3]):null;
+}
+const num=v=>{if(typeof v==='number')return v;const n=parseFloat(String(v??'').replace(/,/g,''));return isNaN(n)?0:n};
+function month(v){
+  if(v==null||v==='')return '';
+  if(v instanceof Date)return dstr(v).slice(0,7);
+  if(typeof v==='number'&&v>2000&&v<2100){const s=v.toFixed(2);return s.slice(0,4)+'-'+s.slice(5,7)}
+  const m=String(v).match(/(\d{4})\D+(\d{1,2})/);return m?m[1]+'-'+m[2].padStart(2,'0'):'';
+}
+
+function analyse(src){
+  const {aoa,merges}=src;const head=aoa[0].map(h=>String(h??''));const idx={};
+  for(const [k,re] of Object.entries(COLS)){const i=head.findIndex(h=>re.test(h));if(i>=0)idx[k]=i}
+  if(idx.name==null)throw new Error('没有找到“Name of Subcontractor/Supplier”列，请确认上传的是付款台账');
+  const rows=aoa.slice(1).map(r=>r.slice());
+  const amtCols=new Set([...AMT].map(k=>idx[k]).filter(i=>i!=null));
+  const cov=new Set();
+  for(const [r0,c0,r1,c1] of merges||[])for(let c=c0;c<=c1;c++){if(amtCols.has(c)){for(let r=r0+1;r<=r1;r++)cov.add((r-1)+':'+c);continue}for(let r=r0+1;r<=r1;r++){if(rows[r-1]&&rows[r0-1])rows[r-1][c]=rows[r0-1][c]}}
+  const recs=[];
+  for(const [ri,r] of rows.entries()){
+    const g=k=>idx[k]==null?null:r[idx[k]];
+    const name=String(g('name')??'').trim();
+    if(/TOTAL|合计/i.test(name))break;
+    if(!name&&!num(g('jsd'))&&!num(g('jfk')))continue;
+    const jsd=num(g('jsd'));let jfk=num(g('jfk'));if(!jfk&&jsd&&!cov.has(ri+':'+idx.jfk))jfk=jsd*1.05;
+    const jsdst=String(g('jsdst')??'').trim().toUpperCase(),jfkst=String(g('jfkst')??'').trim().toUpperCase();
+    const chno=String(g('chno')??'').trim(),chraw=g('chdate'),chd=toDate(chraw);
+    const tt=/^TT$/i.test(chno)||/^TT$/i.test(String(chraw??'').trim());
+    let st='s0';
+    if(jsdst==='APPROVED')st='s1';
+    if(st==='s1'&&jfkst==='APPROVED')st='s2';
+    if(chno&&chno!=='/'){st=(tt||!chd||chd<=today)?'s4':'s3'}
+    const due=toDate(g('due')),invd=toDate(g('invdate'));const unpaid=st<'s3';
+    const days=due?Math.round((due-today)/DAY):null;
+    const issued=st>='s3';
+    const delay=issued&&chd&&due?Math.round((chd-due)/DAY):null;
+    const actual=issued&&chd&&invd?Math.round((chd-invd)/DAY):null;
+    const rec={i:recs.length,name:name||'(未填写供应商)',scope:String(g('scope')??''),type:String(g('type')??'').trim()||'未分类',lpo:String(g('lpo')??'').trim(),lpoamt:num(g('lpoamt')),ptype:String(g('ptype')??'').trim().toUpperCase()||'未填写',cost:String(g('cost')??''),ipc:g('ipc')??'',inv:String(g('inv')??''),terms:num(g('terms')),invd,due,days,fund:month(g('fundm')),jsd,jfk,jsdst,jfkst,chno,chd,tt,st,unpaid,issued,delay,actual,over:unpaid&&days!=null&&days<0,remark:String(g('remark')??'').trim()};
+    rec.age=unpaid?(AGES.find(a=>a[2](rec))||[''])[0]:'';
+    recs.push(rec);
+  }
+  if(!recs.length)throw new Error('台账里没有可分析的明细行');
+  return recs;
+}
+
+const tip=$('tip');
+document.addEventListener('pointermove',e=>{const t=e.target.closest?.('[data-tip]');if(!t){tip.style.display='none';return}tip.textContent=t.dataset.tip;tip.style.display='block';const x=Math.min(e.clientX+14,innerWidth-tip.offsetWidth-8),y=e.clientY+16+tip.offsetHeight>innerHeight?e.clientY-tip.offsetHeight-10:e.clientY+16;tip.style.left=x+'px';tip.style.top=y+'px'});
+
+let R=[],SUP=[],selSup='',scrollTo='';
+const opt=(arr,all)=>`<option value="">${all}</option>`+arr.map(v=>`<option value="${esc(v)}">${esc(v)}</option>`).join('');
+
+/* ---------- filterable line list (used by 待跟进 and 付款明细) ---------- */
+const LIST={};
+const LCOLS=[['name','供应商'],['lpo','合同/订单号'],['scope','工作范围'],['inv','发票号'],['st','阶段'],['due','需付款日'],['days','距今',1],['fund','资金计划月'],['chno','支票号'],['chd','支票日期'],['jfk','含税金额',1],['remark','备注']];
+function makeList(key,base,defSort){
+  const p=key+'-';
+  $(key+'-f').innerHTML=`<div class="filters">
+    <label class="wide">搜索<input type="search" id="${p}q" placeholder="供应商、合同号、发票号、成本代码、备注"></label>
+    <label>供应商<select id="${p}sup"></select></label>
+    <label>阶段<select id="${p}st">${opt(STAGES.map(s=>s[1]),'全部阶段')}</select></label>
+    <label>账龄<select id="${p}age">${opt(AGES.map(a=>a[1]),'全部账龄')}</select></label>
+    <label>合同类型<select id="${p}type"></select></label>
+    <label>付款方式<select id="${p}pt"></select></label>
+    <label>资金计划月份<select id="${p}fund"></select></label>
+    <label>需付款日 从<input type="date" id="${p}d1"></label>
+    <label>需付款日 到<input type="date" id="${p}d2"></label>
+    <label class="chk"><input type="checkbox" id="${p}over">只看逾期</label>
+    <label class="chk"><input type="checkbox" id="${p}rm">只看有备注</label>
+    <div class="acts"><button class="btn ghost" type="button" id="${p}clr">清除筛选</button></div>
+  </div><div class="chips" id="${p}chips"></div><div class="sum" id="${p}sum"></div><div class="scroll"><table class="stack" id="${p}tbl"></table></div>`;
+  const L=LIST[key]={key,base,sk:defSort[0],sd:defSort[1]};
+  for(const f of ['q','sup','st','age','type','pt','fund','d1','d2','over','rm'])$(p+f).addEventListener('input',()=>drawList(key));
+  $(p+'clr').addEventListener('click',()=>{for(const f of ['q','sup','st','age','type','pt','fund','d1','d2'])$(p+f).value='';$(p+'over').checked=$(p+'rm').checked=false;drawList(key)});
+  $(p+'tbl').addEventListener('click',e=>{const th=e.target.closest('th.s');if(th){const k=th.dataset.k;L.sd=L.sk===k?-L.sd:1;L.sk=k;drawList(key)}});
+  $(p+'tbl').addEventListener('keydown',e=>{if(e.key==='Enter'){const th=e.target.closest('th.s');if(th)th.click()}});
+  $(p+'chips').addEventListener('click',e=>{const c=e.target.closest('.chip');if(!c)return;const el=$(p+c.dataset.f);if(el.type==='checkbox')el.checked=false;else el.value='';drawList(key)});
+}
+function fillListOptions(key){
+  const p=key+'-',B=R.filter(LIST[key].base);
+  const keep=f=>$(p+f).value;
+  const set=(f,arr,all)=>{const v=keep(f);$(p+f).innerHTML=opt(arr,all);if(arr.includes(v))$(p+f).value=v};
+  set('sup',[...new Set(B.map(r=>r.name))].sort(),'全部供应商');
+  set('type',[...new Set(B.map(r=>r.type))].sort(),'全部类型');
+  set('pt',[...new Set(B.map(r=>r.ptype))].sort(),'全部方式');
+  set('fund',[...new Set(B.map(r=>r.fund).filter(Boolean))].sort(),'全部月份');
+}
+function setListFilter(key,vals){
+  const p=key+'-';for(const f of ['q','sup','st','age','type','pt','fund','d1','d2'])$(p+f).value='';$(p+'over').checked=$(p+'rm').checked=false;
+  for(const [f,v] of Object.entries(vals)){const el=$(p+f);if(el.type==='checkbox')el.checked=!!v;else el.value=v}
+  drawList(key);
+}
+function drawList(key){
+  const L=LIST[key],p=key+'-',v=f=>$(p+f).value;
+  const q=v('q').trim().toLowerCase(),sup=v('sup'),stl=v('st'),agl=v('age'),ty=v('type'),pt=v('pt'),fu=v('fund'),d1=toDate(v('d1')),d2=toDate(v('d2')),ov=$(p+'over').checked,rm=$(p+'rm').checked;
+  const stk=stl?STAGES.find(s=>s[1]===stl)[0]:'',agk=agl?AGES.find(a=>a[1]===agl)[0]:'';
+  let A=R.filter(r=>L.base(r)&&(!q||[r.name,r.lpo,r.inv,r.cost,r.scope,r.remark,r.chno].join(' ').toLowerCase().includes(q))&&(!sup||r.name===sup)&&(!stk||r.st===stk)&&(!agk||r.age===agk)&&(!ty||r.type===ty)&&(!pt||r.ptype===pt)&&(!fu||r.fund===fu)&&(!d1||(r.due&&r.due>=d1))&&(!d2||(r.due&&r.due<=d2))&&(!ov||r.over)&&(!rm||r.remark));
+  const sk=L.sk,sd=L.sd;
+  A.sort((a,b)=>{let x=a[sk],y=b[sk];if(x instanceof Date||y instanceof Date){x=x?+x:Infinity;y=y?+y:Infinity}if(typeof x==='number'||typeof y==='number'){x=x??Infinity;y=y??Infinity;return (x-y)*sd}return String(x??'').localeCompare(String(y??''))*sd});
+  const chips=[['q',q&&'搜索：'+q],['sup',sup],['st',stl],['age',agl],['type',ty],['pt',pt],['fund',fu&&'计划 '+fu],['d1',d1&&'从 '+dstr(d1)],['d2',d2&&'到 '+dstr(d2)],['over',ov&&'只看逾期'],['rm',rm&&'有备注']].filter(c=>c[1]);
+  $(p+'chips').innerHTML=chips.map(c=>`<button class="chip" type="button" data-f="${c[0]}" aria-label="移除筛选 ${esc(c[1])}">${esc(c[1])} ✕</button>`).join('');
+  const un=A.filter(r=>r.unpaid);
+  $(p+'sum').innerHTML=`<span><b>${A.length}</b> 笔</span><span>含税合计 <b>${fmt(sum(A,r=>r.jfk))}</b></span><span>其中未付 <b>${fmt(sum(un,r=>r.jfk))}</b></span><span class="${A.some(r=>r.over)?'red':''}">逾期 <b>${fmt(sum(A.filter(r=>r.over),r=>r.jfk))}</b></span><span>涉及 <b>${new Set(A.map(r=>r.name)).size}</b> 家供应商</span>`;
+  let h=`<thead><tr>${LCOLS.map(([k,l,n])=>`<th class="s${n?' n':''}" tabindex="0" data-k="${k}" aria-sort="${sk===k?(sd>0?'ascending':'descending'):'none'}">${l}${sk===k?(sd>0?' ↑':' ↓'):''}</th>`).join('')}</tr></thead><tbody>`;
+  h+=A.map(r=>`<tr><td><a class="sp" data-sup="${esc(r.name)}">${esc(r.name)}</a></td><td>${esc(r.lpo)}</td><td>${esc(r.scope)}</td><td>${esc(r.inv)}</td><td><span class="tag ${r.over?'red':r.st==='s4'?'ok':''}">${r.over?'逾期 · ':''}${stLabel(r.st)}</span></td><td style="white-space:nowrap">${dstr(r.due)}</td><td class="n ${r.over?'red':''}">${r.days==null||!r.unpaid?'–':r.days<0?'逾期 '+(-r.days)+' 天':r.days+' 天'}</td><td style="white-space:nowrap">${esc(r.fund)}</td><td>${esc(r.chno)}</td><td style="white-space:nowrap">${r.tt?'TT':dstr(r.chd)}</td><td class="n">${fmt(r.jfk)}</td><td>${esc(r.remark)}</td></tr>`).join('')||`<tr><td colspan="${LCOLS.length}" class="empty">没有符合条件的明细</td></tr>`;
+  $(p+'tbl').innerHTML=h+'</tbody>';
+}
+
+/* ---------- render everything ---------- */
+function render(recs,meta,source){
+  R=recs;
+  const pay=sum(R,r=>r.st>='s1'?r.jfk:0),paid=sum(R.filter(r=>r.st==='s4'),r=>r.jfk),chq=sum(R.filter(r=>r.st==='s3'),r=>r.jfk);
+  const U=R.filter(r=>r.unpaid),unpaid=sum(U,r=>r.jfk),over=sum(R.filter(r=>r.over),r=>r.jfk),soon=sum(U.filter(r=>r.days!=null&&r.days>=0&&r.days<=10),r=>r.jfk);
+  const nOver=new Set(R.filter(r=>r.over).map(r=>r.name)).size;
+  $('title').textContent=`未付 AED ${fk(unpaid)}，其中 ${fk(over)} 已逾期`;
+  const proj=(meta||[]).find(m=>/Project/i.test(m));$('proj').textContent=proj?proj.replace(/^.*?Project Name:\s*/i,''):'供应商结算与支付台账';
+  $('meta').textContent=`${R.length} 笔明细 · ${new Set(R.map(r=>r.name)).size} 家供应商 · 货币 AED · 截至 ${dstr(today)}`;
+  $('asof').textContent='数据：'+source;$('src').textContent='当前数据：'+source;
+  const K=[['已结算应付（含税）',pay,'JSD 已审批部分'],['已付款',paid,'支票已到期或 TT'],['支票待兑付',chq,'已开远期支票'],['未付款',unpaid,'尚未出支票'],['已逾期',over,`${nOver} 家供应商`,1],['10 天内到期',soon,'未出支票',1]];
+  $('kpis').innerHTML=K.map(k=>`<div class="kpi${k[3]&&k[1]?' hot':''}"><div class="l">${k[0]}</div><div class="num">${fk(k[1])}</div><div class="small">${k[2]}</div></div>`).join('');
+  const tot=sum(R,r=>r.jfk)||1;
+  const S=STAGES.map(([k,l])=>{const a=R.filter(r=>r.st===k);return{k,l,v:sum(a,r=>r.jfk),n:a.length}});
+  $('pipe').innerHTML=S.filter(s=>s.v>0).map(s=>`<div style="flex:${s.v} 1 0;background:var(--${s.k})" data-st="${s.l}" data-tip="${esc(s.l)}：AED ${fmt(s.v)}（${s.n} 笔，${(s.v/tot*100).toFixed(1)}%）"></div>`).join('');
+  $('leg').innerHTML=S.map(s=>`<button type="button" data-st="${s.l}"><b><i style="background:var(--${s.k})"></i>${s.l}</b><span>AED ${fmt(s.v)} · ${s.n} 笔 · ${(s.v/tot*100).toFixed(1)}%</span></button>`).join('');
+  $('nchase').textContent=R.filter(LIST.chase.base).length||'';
+
+  // overview side lists
+  const ov={};for(const r of R.filter(r=>r.over))ov[r.name]=(ov[r.name]||0)+r.jfk;
+  const ovA=Object.entries(ov).sort((a,b)=>b[1]-a[1]).slice(0,8),ovm=Math.max(...ovA.map(a=>a[1]),1);
+  $('topover').innerHTML=ovA.map(([n,v])=>`<button class="row" type="button" data-sup="${esc(n)}" data-tip="${esc(n)}：逾期 AED ${fmt(v)}"><span class="lab">${esc(n)}</span><div class="track"><div style="width:${v/ovm*100}%;background:var(--red)"></div></div><span class="v">${fmt(v)}</span></button>`).join('')||'<div class="empty">目前没有逾期付款</div>';
+  const cm=dstr(today).slice(0,7),nm=dstr(new Date(today.getFullYear(),today.getMonth()+1,1)).slice(0,7);
+  const pl=[['已过计划月份仍未付',r=>r.fund&&r.fund<cm,1],['本月 '+cm,r=>r.fund===cm],['下月 '+nm,r=>r.fund===nm],['更晚',r=>r.fund>nm],['未填计划月份',r=>!r.fund]].map(([l,f,h])=>{const a=U.filter(f);return{l,h,v:sum(a,r=>r.jfk),n:a.length}});
+  const plm=Math.max(...pl.map(x=>x.v),1);
+  $('nearplan').innerHTML=pl.map(x=>`<div class="row" data-tip="${esc(x.l)}：AED ${fmt(x.v)}，${x.n} 笔"><span class="lab">${esc(x.l)}</span><div class="track"><div style="width:${x.v/plm*100}%;background:${x.h?'var(--red)':'var(--s2)'}"></div></div><span class="v">${fmt(x.v)}</span></div>`).join('');
+
+  // aging
+  const B=AGES.map(([k,l,f,h])=>{const a=U.filter(r=>r.age===k);return{l,h,v:sum(a,r=>r.jfk),n:a.length}});
+  const bm=Math.max(...B.map(b=>b.v),1);
+  $('agerows').innerHTML=B.map(b=>`<button class="row" type="button" data-age="${b.l}" data-tip="${esc(b.l)}：AED ${fmt(b.v)}，${b.n} 笔"><span class="lab">${b.l}</span><div class="track"><div style="width:${b.v/bm*100}%;background:${b.h?'var(--red)':'var(--s2)'}"></div></div><span class="v">${fmt(b.v)}</span></button>`).join('');
+  MDATA.all=monthly(R);
+
+  // types & terms
+  const grp=f=>{const o={};for(const r of R){if(r.st<'s1')continue;const k=f(r);(o[k]??={v:0,p:0,n:0});o[k].v+=r.jfk;o[k].n++;if(r.issued)o[k].p+=r.jfk}return Object.entries(o).sort((a,b)=>b[1].v-a[1].v)};
+  const bars=(el,arr)=>{const m=Math.max(...arr.map(a=>a[1].v),1);$(el).innerHTML=arr.map(([k,o])=>`<div class="row" data-tip="${esc(k)}：应付 AED ${fmt(o.v)}，已出票 ${fmt(o.p)}，未付 ${fmt(o.v-o.p)}，${o.n} 笔"><span class="lab">${esc(k)}</span><div class="track"><div style="width:${o.p/m*100}%;background:var(--s4)"></div><div style="width:${(o.v-o.p)/m*100}%;background:var(--red)"></div></div><span class="v">${fmt(o.v)}</span></div>`).join('')||'<div class="empty">暂无数据</div>'};
+  bars('typerows',grp(r=>r.type));
+  bars('termrows',grp(r=>r.terms?r.terms+' 天':'未填写'));
+
+  // suppliers
+  const o={};
+  for(const r of R){const s=(o[r.name]??={name:r.name,types:new Set(),lpos:{},n:0,pay:0,paid:0,unpaid:0,over:0,pend:0,terms:[],last:null,rows:[],delays:[],actuals:[],ontime:0,timed:0});
+    s.n++;s.rows.push(r);s.types.add(r.type);if(r.lpo)s.lpos[r.lpo]=Math.max(s.lpos[r.lpo]||0,r.lpoamt);
+    if(r.st==='s0')s.pend+=r.jfk;else s.pay+=r.jfk;if(r.issued)s.paid+=r.jfk;if(r.unpaid&&r.st!=='s0')s.unpaid+=r.jfk;if(r.over)s.over+=r.jfk;if(r.terms)s.terms.push(r.terms);
+    if(r.chd&&r.issued&&(!s.last||r.chd>s.last))s.last=r.chd;
+    if(r.delay!=null){s.delays.push(r.delay);s.timed++;if(r.delay<=0)s.ontime++}if(r.actual!=null)s.actuals.push(r.actual)}
+  SUP=Object.values(o).map(s=>{const all=s.pay+s.pend;return{...s,type:[...s.types].join(' / '),contract:sum(Object.values(s.lpos),x=>x),nlpo:Object.keys(s.lpos).length,all,unpaid:s.unpaid+s.pend,term:s.terms.length?Math.round(avg(s.terms)):null,rate:all?s.paid/all:null,onrate:s.timed?s.ontime/s.timed:null,delay:s.delays.length?avg(s.delays):null,actual:s.actuals.length?avg(s.actuals):null}});
+  const bySize=[...SUP].sort((a,b)=>b.all-a.all),top=bySize.slice(0,12),tm=Math.max(...top.map(s=>s.all),1);
+  $('supsub').textContent=`${SUP.length} 家供应商；前 5 家占全部应付的 ${(sum(bySize.slice(0,5),s=>s.all)/tot*100).toFixed(0)}%。点击供应商查看付款画像`;
+  $('toprows').innerHTML=top.map(s=>{const u=s.all-s.paid-s.over;return `<button class="row" type="button" data-sup="${esc(s.name)}" data-tip="${esc(s.name)}：应付 AED ${fmt(s.all)}，已出票 ${fmt(s.paid)}，未付 ${fmt(s.unpaid)}，逾期 ${fmt(s.over)}"><span class="lab">${esc(s.name)}</span><div class="track"><div style="width:${s.paid/tm*100}%;background:var(--s4)"></div><div style="width:${Math.max(u,0)/tm*100}%;background:var(--s1)"></div><div style="width:${s.over/tm*100}%;background:var(--red)"></div></div><span class="v">${fmt(s.all)}</span></button>`}).join('');
+  const types=[...new Set(R.map(r=>r.type))].sort();
+  for(const id of ['st','pt']){const v=$(id).value;$(id).innerHTML=opt(types,'全部合同类型');if(types.includes(v))$(id).value=v}
+  for(const k in LIST)fillListOptions(k);
+  if(selSup&&!o[selSup])selSup='';
+  drawSup();drawPay();for(const k in LIST)drawList(k);redraw();
+}
+
+/* ---------- supplier summary table ---------- */
+let sSort=['unpaid',-1];
+function drawSup(){
+  const q=$('sq').value.trim().toLowerCase(),ft=$('st').value,fs=$('ss').value,ftm=$('sterm').value,mn=+$('smin').value;
+  const tr={'30':[0,30],'60':[31,60],'90':[61,90],'999':[91,1e9]}[ftm];
+  let A=SUP.filter(s=>(!q||s.name.toLowerCase().includes(q)||s.rows.some(r=>(r.lpo+' '+r.scope+' '+r.inv).toLowerCase().includes(q)))&&(!ft||s.types.has(ft))&&(!fs||(fs==='due'?s.unpaid>0.5:fs==='over'?s.over>0.5:s.unpaid<0.5))&&(!tr||(s.term!=null&&s.term>=tr[0]&&s.term<=tr[1]))&&s.unpaid>=mn);
+  const [k,d]=sSort;A.sort((a,b)=>{const x=a[k],y=b[k];return (typeof x==='string'?x.localeCompare(y):(x??-1)-(y??-1))*d});
+  $('ssum').innerHTML=`<span><b>${A.length}</b> 家</span><span>应付 <b>${fmt(sum(A,s=>s.all))}</b></span><span>已出票 <b>${fmt(sum(A,s=>s.paid))}</b></span><span>未付 <b>${fmt(sum(A,s=>s.unpaid))}</b></span><span class="red">逾期 <b>${fmt(sum(A,s=>s.over))}</b></span>`;
+  const H=[['name','供应商'],['type','合同类型'],['nlpo','合同数',1],['contract','合同金额',1],['all','应付',1],['paid','已出支票',1],['unpaid','未付',1],['over','逾期',1],['term','平均账期',1],['last','最近支票',1]];
+  $('suptbl').innerHTML=`<thead><tr>${H.map(([kk,l,n])=>`<th class="s${n?' n':''}" tabindex="0" data-k="${kk}">${l}${k===kk?(d>0?' ↑':' ↓'):''}</th>`).join('')}</tr></thead><tbody>`+
+    (A.map(s=>`<tr><td><a class="sp" data-sup="${esc(s.name)}"><b>${esc(s.name)}</b></a></td><td>${esc(s.type)}</td><td class="n">${s.nlpo}</td><td class="n">${fmt(s.contract)}</td><td class="n">${fmt(s.all)}</td><td class="n">${fmt(s.paid)}</td><td class="n">${fmt(s.unpaid)}</td><td class="n ${s.over>0.5?'red':''}">${s.over>0.5?fmt(s.over):'–'}</td><td class="n">${s.term?s.term+' 天':'–'}</td><td class="n">${s.last?dstr(s.last):'–'}</td></tr>`).join('')||'<tr><td colspan="10" class="empty">没有符合条件的供应商</td></tr>')+'</tbody>';
+}
+$('suptbl').addEventListener('click',e=>{const th=e.target.closest('th.s');if(th){const k=th.dataset.k;sSort=[k,sSort[0]===k?-sSort[1]:(k==='name'||k==='type'?1:-1)];drawSup()}});
+['sq','st','ss','sterm','smin'].forEach(id=>$(id).addEventListener('input',drawSup));
+$('sclr').addEventListener('click',()=>{['sq','st','ss','sterm'].forEach(id=>$(id).value='');$('smin').value='0';drawSup()});
+
+/* ---------- supplier payment analysis ---------- */
+let pSort=['all',-1];
+function drawPay(){
+  const I=R.filter(r=>r.delay!=null),Ac=R.filter(r=>r.actual!=null);
+  const on=I.filter(r=>r.delay<=0),allPay=sum(R,r=>r.jfk),iss=sum(R.filter(r=>r.issued),r=>r.jfk);
+  const wavgTerm=avg(Ac.filter(r=>r.terms).map(r=>r.terms));
+  const P=[['整体付款率',pct(allPay?iss/allPay:null),'已出支票 ÷ 全部应付'],['准时付款率',pct(I.length?on.length/I.length:null),`${on.length} / ${I.length} 笔按期或提前`],['平均延迟',I.length?Math.round(avg(I.map(r=>r.delay)))+' 天':'–','支票日期 − 需付款日，负数为提前'],['平均实际付款天数',Ac.length?Math.round(avg(Ac.map(r=>r.actual)))+' 天':'–',`合同账期平均 ${wavgTerm?Math.round(wavgTerm):'–'} 天`],['逾期未付供应商',new Set(R.filter(r=>r.over).map(r=>r.name)).size+' 家','',1]];
+  $('pkpis').innerHTML=P.map(k=>`<div class="kpi${k[3]?' hot':''}"><div class="l">${k[0]}</div><div class="num">${k[1]}</div><div class="small">${k[2]}</div></div>`).join('');
+  const T=[['提前付款',r=>r.delay<0],['按期当天',r=>r.delay===0],['延迟 1–15 天',r=>r.delay>0&&r.delay<=15,1],['延迟 16–30 天',r=>r.delay>15&&r.delay<=30,1],['延迟 30 天以上',r=>r.delay>30,1]].map(([l,f,h])=>{const a=I.filter(f);return{l,h,v:sum(a,r=>r.jfk),n:a.length}});
+  const tm=Math.max(...T.map(t=>t.v),1);
+  $('timerows').innerHTML=T.map(t=>`<div class="row" data-tip="${t.l}：${t.n} 笔，AED ${fmt(t.v)}"><span class="lab">${t.l}</span><div class="track"><div style="width:${t.v/tm*100}%;background:${t.h?'var(--red)':'var(--s4)'}"></div></div><span class="v">${t.n} 笔</span></div>`).join('')||'<div class="empty">暂无已出支票的明细</div>';
+  const tg={};for(const r of Ac){if(!r.terms)continue;(tg[r.terms]??=[]).push(r.actual)}
+  const TG=Object.entries(tg).sort((a,b)=>a[0]-b[0]),gm=Math.max(...TG.map(([t,a])=>Math.max(+t,avg(a))),1);
+  $('termcmp').innerHTML=TG.map(([t,a])=>{const v=avg(a);return `<div class="row" data-tip="合同账期 ${t} 天：${a.length} 笔，平均实际 ${Math.round(v)} 天"><span class="lab">账期 ${t} 天</span><div style="display:flex;flex-direction:column;gap:2px"><div class="track" style="height:12px"><div style="width:${Math.max(v,0)/gm*100}%;background:${v>+t?'var(--red)':'var(--s4)'}"></div></div><div class="track" style="height:6px"><div style="width:${t/gm*100}%;background:var(--s1)"></div></div></div><span class="v">${Math.round(v)} 天</span></div>`}).join('')+'<p class="small" style="margin:4px 0 0">黑条变红表示平均实际付款天数超过合同账期</p>';
+
+  // profile
+  const s=SUP.find(x=>x.name===selSup);
+  if(!s){$('profile').innerHTML=`<div class="prof"><h2>单家供应商付款画像</h2><label class="small" style="display:block;max-width:420px;margin-top:8px">选择供应商<select id="psel">${opt(SUP.map(x=>x.name).sort(),'请选择供应商')}</select></label><p class="sub" style="margin-top:8px">也可以在下表或其它页面点击供应商名称。</p></div>`}
+  else{
+    const ps=[['应付（含待结算）',fmt(s.all)],['已出支票',fmt(s.paid)],['付款率',pct(s.rate)],['未付',fmt(s.unpaid)],['逾期',fmt(s.over),s.over>0.5],['准时率',pct(s.onrate)+(s.timed?` · ${s.ontime}/${s.timed}`:'')],['平均延迟',s.delay==null?'–':Math.round(s.delay)+' 天',s.delay>0],['实际付款 / 合同账期',`${s.actual==null?'–':Math.round(s.actual)} / ${s.term??'–'} 天`]];
+    const rows=[...s.rows].sort((a,b)=>(a.due?+a.due:0)-(b.due?+b.due:0));
+    $('profile').innerHTML=`<div class="prof"><div class="head"><div><h2>${esc(s.name)}</h2><p class="sub">${esc(s.type)} · ${s.nlpo} 份合同/订单 · 合同金额 AED ${fmt(s.contract)} · ${s.n} 笔明细</p></div><div style="display:flex;gap:8px;flex-wrap:wrap"><label class="small">切换供应商<select id="psel">${opt(SUP.map(x=>x.name).sort(),'请选择供应商')}</select></label><button class="btn ghost" type="button" id="pgo">在付款明细中查看</button></div></div>
+      <div class="kpis">${ps.map(k=>`<div class="kpi${k[2]?' hot':''}"><div class="l">${k[0]}</div><div class="num" style="font-size:24px">${esc(k[1])}</div></div>`).join('')}</div>
+      <div class="grid2" style="margin-top:20px"><div><h2 style="font-size:20px">按月付款</h2><div class="key"><span><i style="background:var(--s4)"></i>已出支票</span><span><i style="background:var(--red)"></i>计划待付</span></div><div class="fig" style="min-height:220px"><svg id="psvg"></svg></div></div>
+      <div><h2 style="font-size:20px">每笔付款时效</h2><div class="scroll"><table class="stack"><thead><tr><th>发票号</th><th>需付款日</th><th>支票日期</th><th class="n">延迟</th><th class="n">含税金额</th><th>阶段</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r.inv)}</td><td style="white-space:nowrap">${dstr(r.due)}</td><td style="white-space:nowrap">${r.tt?'TT':dstr(r.chd)}</td><td class="n ${r.delay>0||r.over?'red':''}">${r.delay!=null?(r.delay>0?'+'+r.delay:r.delay)+' 天':r.over?'逾期 '+(-r.days)+' 天':'–'}</td><td class="n">${fmt(r.jfk)}</td><td><span class="tag ${r.over?'red':r.st==='s4'?'ok':''}">${stLabel(r.st)}</span></td></tr>`).join('')}</tbody></table></div></div></div></div>`;
+    MDATA.sup=monthly(s.rows);
+    $('pgo').addEventListener('click',()=>{go('lines');setListFilter('lines',{sup:s.name})});
+  }
+  $('psel').value=selSup;
+  $('psel').addEventListener('input',e=>{selSup=e.target.value;drawPay();redraw();$('profile').scrollIntoView({block:'start'})});
+
+  // table
+  const q=$('pq').value.trim().toLowerCase(),ft=$('pt').value,fr=$('prate').value,fo=$('pon').value,fov=$('pover').checked;
+  let A=SUP.filter(x=>(!q||x.name.toLowerCase().includes(q))&&(!ft||x.types.has(ft))&&(!fr||(x.rate!=null&&(fr==='lt50'?x.rate<.5:fr==='50'?x.rate>=.5&&x.rate<.995:x.rate>=.995)))&&(!fo||(x.onrate!=null&&(fo==='lt80'?x.onrate<.8:x.onrate>=.8)))&&(!fov||x.over>0.5));
+  const [k,d]=pSort;A.sort((a,b)=>{const x=a[k],y=b[k];return (typeof x==='string'?x.localeCompare(y):(x??-1e9)-(y??-1e9))*d});
+  $('psum').innerHTML=`<span><b>${A.length}</b> 家</span><span>应付 <b>${fmt(sum(A,x=>x.all))}</b></span><span>已出票 <b>${fmt(sum(A,x=>x.paid))}</b></span><span>付款率 <b>${pct(sum(A,x=>x.all)?sum(A,x=>x.paid)/sum(A,x=>x.all):null)}</b></span>`;
+  const H=[['name','供应商'],['all','应付',1],['paid','已出支票',1],['rate','付款率',1],['timed','已出票笔数',1],['onrate','准时率',1],['delay','平均延迟',1],['actual','实际付款天数',1],['term','合同账期',1],['over','逾期未付',1]];
+  $('paytbl').innerHTML=`<thead><tr>${H.map(([kk,l,n])=>`<th class="s${n?' n':''}" tabindex="0" data-k="${kk}">${l}${k===kk?(d>0?' ↑':' ↓'):''}</th>`).join('')}</tr></thead><tbody>`+
+    (A.map(x=>`<tr><td><a class="sp" data-sup="${esc(x.name)}">${esc(x.name)}</a></td><td class="n">${fmt(x.all)}</td><td class="n">${fmt(x.paid)}</td><td class="n"><span class="meter">${pct(x.rate)}<span><i style="width:${(x.rate||0)*100}%"></i></span></span></td><td class="n">${x.timed}</td><td class="n ${x.onrate!=null&&x.onrate<.8?'red':''}">${pct(x.onrate)}</td><td class="n ${x.delay>0?'red':''}">${x.delay==null?'–':Math.round(x.delay)+' 天'}</td><td class="n">${x.actual==null?'–':Math.round(x.actual)+' 天'}</td><td class="n">${x.term?x.term+' 天':'–'}</td><td class="n ${x.over>0.5?'red':''}">${x.over>0.5?fmt(x.over):'–'}</td></tr>`).join('')||'<tr><td colspan="10" class="empty">没有符合条件的供应商</td></tr>')+'</tbody>';
+}
+$('paytbl').addEventListener('click',e=>{const th=e.target.closest('th.s');if(th){const k=th.dataset.k;pSort=[k,pSort[0]===k?-pSort[1]:(k==='name'?1:-1)];drawPay();redraw()}});
+['pq','pt','prate','pon','pover'].forEach(id=>$(id).addEventListener('input',()=>{drawPay();redraw()}));
+$('pclr').addEventListener('click',()=>{['pq','pt','prate','pon'].forEach(id=>$(id).value='');$('pover').checked=false;drawPay();redraw()});
+
+/* ---------- monthly chart ---------- */
+const MDATA={all:[],sup:[]};
+function monthly(rows){const M={};for(const r of rows){if(r.issued&&r.chd){const m=dstr(r.chd).slice(0,7);(M[m]??={p:0,u:0}).p+=r.jfk}if(r.unpaid){const m=r.fund||(r.due?dstr(r.due).slice(0,7):'');if(m)(M[m]??={p:0,u:0}).u+=r.jfk}}return Object.keys(M).sort().map(m=>({m,...M[m]}))}
+function drawMonth(svg,data){
+  if(!svg)return;const W=svg.clientWidth,H=svg.clientHeight;if(!W||!H){return}if(!data.length){svg.innerHTML='';return}
+  const L=W<520?38:56,T=10,Bm=28,pw=W-L-8,ph=H-T-Bm;
+  const mx=Math.max(...data.map(d=>d.p+d.u),1);
+  const step=10**Math.floor(Math.log10(mx/4));const tk=[1,2,2.5,5,10].map(x=>x*step).find(x=>mx/x<=5)||step*10;
+  const bw=pw/data.length,w=Math.max(Math.min(bw*0.62,46),3),cur=dstr(today).slice(0,7);let s='';
+  for(let v=0;v<=mx;v+=tk){const y=T+ph-v/mx*ph;s+=`<line x1="${L}" x2="${W-8}" y1="${y}" y2="${y}" stroke="var(--line)"/><text x="${L-6}" y="${y+4}" text-anchor="end" font-size="12" fill="var(--mute)">${fk(v)}</text>`}
+  const every=Math.ceil(data.length/(W<520?5:12));
+  data.forEach((d,i)=>{const x=L+i*bw+(bw-w)/2,hp=d.p/mx*ph,hu=d.u/mx*ph,y0=T+ph;
+    if(hp)s+=`<rect x="${x}" y="${y0-hp}" width="${w}" height="${hp}" fill="var(--s4)" rx="${d.u?0:3}"/>`;
+    if(hu)s+=`<rect x="${x}" y="${y0-hp-hu-(hp?2:0)}" width="${w}" height="${hu}" fill="var(--red)" rx="3"/>`;
+    if(i%every===0||d.m===cur)s+=`<text x="${x+w/2}" y="${H-8}" text-anchor="middle" font-size="12" fill="${d.m===cur?'var(--ink)':'var(--mute)'}" font-weight="${d.m===cur?600:400}">${d.m.slice(2).replace('-','.')}</text>`;
+    s+=`<rect x="${L+i*bw}" y="${T}" width="${bw}" height="${ph}" fill="transparent" data-tip="${d.m}：已出支票 AED ${fmt(d.p)} · 计划待付 AED ${fmt(d.u)}"/>`});
+  svg.innerHTML=s;
+}
+function redraw(){drawMonth($('msvg'),MDATA.all);drawMonth($('psvg'),MDATA.sup)}
+const roM=new ResizeObserver(redraw);roM.observe($('msvg'));roM.observe(document.querySelector('main'));
+
+/* ---------- navigation ---------- */
+const VIEWS=['overview','chase','lines','aging','suppliers','supplier-pay','types','method'];
+function go(v){if(location.hash!=='#'+v)location.hash=v;else show()}
+function show(){
+  let v=location.hash.slice(1);if(!VIEWS.includes(v))v='overview';
+  for(const x of VIEWS)$('v-'+x).classList.toggle('on',x===v);
+  document.querySelectorAll('aside a').forEach(a=>{a.classList.toggle('on',a.dataset.v===v);if(a.dataset.v===v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
+  requestAnimationFrame(()=>{redraw();const t=scrollTo&&$(scrollTo);scrollTo='';if(t)t.scrollIntoView({block:'start'});else window.scrollTo(0,0)});
+}
+addEventListener('hashchange',show);
+document.addEventListener('click',e=>{
+  const sp=e.target.closest('[data-sup]');if(sp){e.preventDefault();selSup=sp.dataset.sup;drawPay();scrollTo='profile';go('supplier-pay');return}
+  const st=e.target.closest('[data-st]');if(st){go('lines');setListFilter('lines',{st:st.dataset.st});return}
+  const ag=e.target.closest('[data-age]');if(ag){go('lines');setListFilter('lines',{age:ag.dataset.age});return}
+});
+
+/* ---------- loading ---------- */
+const KEY='payLedger.v1';
+function load(src,label,save){
+  try{const recs=analyse(src);$('src').classList.remove('red');document.body.classList.remove('nodata');render(recs,src.meta,label);if(save){try{localStorage.setItem(KEY,JSON.stringify({...src,label}))}catch(e){}}}
+  catch(err){$('src').textContent='读取失败：'+err.message;$('src').classList.add('red')}
+}
+function fromWorkbook(buf,fname){
+  if(!window.XLSX)throw new Error('表格解析库没有加载成功，请检查网络后刷新');
+  const wb=XLSX.read(buf,{type:'array',cellDates:true});
+  for(const sn of wb.SheetNames){
+    const ws=wb.Sheets[sn];const all=XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:null,blankrows:true});
+    const h=all.slice(0,25).findIndex(r=>r.some(c=>typeof c==='string'&&/Name of Subcontractor/i.test(c)));
+    if(h<0)continue;
+    const meta=[];all.slice(0,h).flat().forEach(c=>{if(typeof c==='string'&&/Project Name|CURRENCY/i.test(c))meta.push(c.trim())});
+    const merges=(ws['!merges']||[]).filter(m=>m.s.r>h).map(m=>[m.s.r-h,m.s.c,m.e.r-h,m.e.c]);
+    return{file:fname,meta,aoa:all.slice(h),merges};
+  }
+  throw new Error('在任何工作表里都没找到台账表头');
+}
+function handle(f){
+  if(!f)return;$('src').classList.remove('red');$('src').textContent='正在解析 '+f.name+'…';
+  f.arrayBuffer().then(b=>{const src=fromWorkbook(b,f.name);load(src,f.name+'（上传于 '+dstr(new Date())+'）',true)}).catch(e=>{$('src').textContent='读取失败：'+e.message;$('src').classList.add('red')});
+}
+$('file').addEventListener('change',e=>{handle(e.target.files[0]);e.target.value=''});
+$('upbtn').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('file').click()}});
+document.addEventListener('dragover',e=>{e.preventDefault();document.body.classList.add('drop')});
+document.addEventListener('dragleave',e=>{if(!e.relatedTarget)document.body.classList.remove('drop')});
+document.addEventListener('drop',e=>{e.preventDefault();document.body.classList.remove('drop');handle(e.dataTransfer.files[0])});
+function builtIn(){
+  $('src').textContent='正在载入内置台账…';
+  fetch('data.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(d=>load(d,d.file+'（内置）',false)).catch(()=>{document.body.classList.add('nodata');$('title').textContent='供应商付款看板';$('meta').textContent='上传台账后自动分析付款与供应商情况';$('src').textContent='尚未载入台账';$('asof').textContent=''});
+}
+$('reset').addEventListener('click',()=>{try{localStorage.removeItem(KEY)}catch(e){}builtIn()});
+
+makeList('chase',r=>r.unpaid&&r.days!=null&&r.days<=30,['days',1]);
+makeList('lines',r=>true,['due',-1]);
+show();
+let saved=null;try{saved=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){}
+if(saved)load(saved,saved.label,false);else builtIn();
+}
+</script>
+</body>
+</html>
