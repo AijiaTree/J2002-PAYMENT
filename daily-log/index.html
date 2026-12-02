@@ -2,7 +2,10 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
 <title>施工日志填报</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700;900&display=swap" rel="stylesheet">
@@ -316,6 +319,12 @@ async function sayIt(){const text=speech({...S.draft,reporter:S.me});
  try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='zh-CN';u.rate=.9;speechSynthesis.speak(u)}catch(e){toast('这台手机不能朗读')}}
 
 /* ---------- 点击 ---------- */
+/* 手机上：手指抬起立刻算点击，不等双击判断 —— 连点不会放大页面（微信浏览器也适用） */
+let tx=0,ty=0,moved=false;
+document.addEventListener('touchstart',e=>{const t=e.touches[0];tx=t.clientX;ty=t.clientY;moved=false},{passive:true});
+document.addEventListener('touchmove',e=>{const t=e.touches[0];if(Math.abs(t.clientX-tx)>10||Math.abs(t.clientY-ty)>10)moved=true},{passive:true});
+document.addEventListener('touchend',e=>{const el=e.target.closest('button,label');if(!el||moved||el.disabled)return;e.preventDefault();el.click()},{passive:false});
+document.addEventListener('gesturestart',e=>e.preventDefault());
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b||b.closest('#ovl'))return;const a=b.dataset.act,v=b.dataset.v,k=b.dataset.k;
  if(a==='pickme')return pickMe();
  if(a==='tab'){S.view=v;render();return}
