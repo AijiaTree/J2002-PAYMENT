@@ -60,6 +60,7 @@ button.row{all:unset;display:grid;grid-template-columns:10em minmax(0,1fr) 7.5em
 .filters label{display:flex;flex-direction:column;gap:3px;font-size:13px;color:var(--mute)}
 .filters .wide{grid-column:span 2}.filters .chk{flex-direction:row;align-items:center;gap:8px;color:var(--ink);font-size:15px;min-height:44px;align-self:end}
 .filters .acts{display:flex;align-items:end;gap:8px}
+.filters label.btn{flex-direction:row;font-size:15px;color:var(--ink)}.filters label.btn:not(.ghost){color:var(--bg)}
 input[type=search],input[type=date],select{width:100%;min-height:44px;font:16px inherit;font-family:inherit;padding:0 10px;border:2px solid var(--line);background:var(--bg);color:var(--ink);border-radius:2px}
 input[type=checkbox]{width:20px;height:20px;accent-color:var(--red)}
 .sum{display:flex;flex-wrap:wrap;gap:6px 22px;font-size:14px;margin:8px 0 6px}.sum b{font-variant-numeric:tabular-nums}
@@ -97,6 +98,7 @@ body.nodata .view{display:none!important}body.nodata #empty{display:block}
   <a href="#suppliers" data-v="suppliers">供应商汇总</a>
   <a href="#supplier-pay" data-v="supplier-pay">供应商付款分析</a>
   <a href="#types" data-v="types">合同类型与账期</a>
+  <a href="#claims" data-v="claims">战争索赔依据</a>
   <a href="#method" data-v="method">计算口径</a>
   <div class="foot" id="asof"></div>
 </aside>
@@ -187,6 +189,8 @@ body.nodata .view{display:none!important}body.nodata #empty{display:block}
     </div>
   </section>
 
+  <section class="view" id="v-claims"><div id="claims-root"></div></section>
+
   <section class="view" id="v-method">
     <h2>计算口径</h2><p class="sub">金额单位 AED</p>
     <details open><summary class="small">展开 / 收起</summary><ul>
@@ -217,7 +221,7 @@ const DAY=864e5,sum=(a,f)=>a.reduce((s,x)=>s+f(x),0),avg=a=>a.length?sum(a,x=>x)
 const STAGES=[['s0','待结算'],['s1','待支付审批'],['s2','待出支票'],['s3','支票待兑付'],['s4','已付款']];
 const stLabel=k=>STAGES.find(s=>s[0]===k)[1];
 const AGES=[['a1','逾期 30 天以上',r=>r.days!=null&&r.days<-30,1],['a2','逾期 1–30 天',r=>r.days!=null&&r.days<0&&r.days>=-30,1],['a3','10 天内到期',r=>r.days!=null&&r.days>=0&&r.days<=10],['a4','11–30 天到期',r=>r.days!=null&&r.days>10&&r.days<=30],['a5','30 天以后到期',r=>r.days!=null&&r.days>30],['a6','无到期日',r=>r.days==null]];
-const COLS={name:/Name of Subcontractor/i,scope:/Scope of Works/i,type:/SAP CONTRACT TYPE/i,lpo:/Contract\/LPO Ref/i,ptype:/Payment Type/i,lpoamt:/Contract\/LPO Amount/i,cost:/Cost code/i,ipc:/IPC NO/i,invdate:/Received Inv/i,terms:/Payment Terms/i,due:/Payment Due Date/i,fundm:/Expected Fund Plan/i,inv:/发票号|Invoice NO/i,jsd:/JSD Current/i,jsdst:/JSD STATUS/i,jfk:/JFK Current/i,jfkst:/JFK STATUS/i,chno:/Cheque No/i,chamt:/Cheque Amount/i,chdate:/Cheque Date/i,remark:/^Remark/i};
+const COLS={htd:/HTD Number/i,jsdno:/JSD Number/i,jfkno:/JFK\/CFK Number/i,hwsp:/HWSP/i,period:/Valuation Period/i,name:/Name of Subcontractor/i,scope:/Scope of Works/i,type:/SAP CONTRACT TYPE/i,lpo:/Contract\/LPO Ref/i,ptype:/Payment Type/i,lpoamt:/Contract\/LPO Amount/i,cost:/Cost code/i,ipc:/IPC NO/i,invdate:/Received Inv/i,terms:/Payment Terms/i,due:/Payment Due Date/i,fundm:/Expected Fund Plan/i,inv:/发票号|Invoice NO/i,jsd:/JSD Current/i,jsdst:/JSD STATUS/i,jfk:/JFK Current/i,jfkst:/JFK STATUS/i,chno:/Cheque No/i,chamt:/Cheque Amount/i,chdate:/Cheque Date/i,remark:/^Remark/i};
 const AMT=new Set(['lpoamt','jsd','jfk','chamt']);
 
 function toDate(v){
@@ -262,7 +266,7 @@ function analyse(src){
     const issued=st>='s3';
     const delay=issued&&chd&&due?Math.round((chd-due)/DAY):null;
     const actual=issued&&chd&&invd?Math.round((chd-invd)/DAY):null;
-    const rec={i:recs.length,name:name||'(未填写供应商)',scope:String(g('scope')??''),type:String(g('type')??'').trim()||'未分类',lpo:String(g('lpo')??'').trim(),lpoamt:num(g('lpoamt')),ptype:String(g('ptype')??'').trim().toUpperCase()||'未填写',cost:String(g('cost')??''),ipc:g('ipc')??'',inv:String(g('inv')??''),terms:num(g('terms')),invd,due,days,fund:month(g('fundm')),jsd,jfk,jsdst,jfkst,chno,chd,tt,st,unpaid,issued,delay,actual,over:unpaid&&days!=null&&days<0,remark:String(g('remark')??'').trim()};
+    const rec={i:recs.length,name:name||'(未填写供应商)',scope:String(g('scope')??''),type:String(g('type')??'').trim()||'未分类',lpo:String(g('lpo')??'').trim(),lpoamt:num(g('lpoamt')),ptype:String(g('ptype')??'').trim().toUpperCase()||'未填写',cost:String(g('cost')??''),ipc:g('ipc')??'',inv:String(g('inv')??''),terms:num(g('terms')),invd,due,days,fund:month(g('fundm')),jsd,jfk,jsdst,jfkst,chno,chd,tt,st,unpaid,issued,delay,actual,over:unpaid&&days!=null&&days<0,remark:String(g('remark')??'').trim(),htd:String(g('htd')??'').trim(),jsdno:String(g('jsdno')??'').trim(),jfkno:String(g('jfkno')??'').trim(),hwsp:String(g('hwsp')??'').trim(),period:toDate(g('period'))};
     rec.age=unpaid?(AGES.find(a=>a[2](rec))||[''])[0]:'';
     recs.push(rec);
   }
@@ -387,6 +391,7 @@ function render(recs,meta,source){
   for(const k in LIST)fillListOptions(k);
   if(selSup&&!o[selSup])selSup='';
   drawSup();drawPay();for(const k in LIST)drawList(k);redraw();
+  window.dispatchEvent(new CustomEvent('ledger',{detail:{R,meta}}));
 }
 
 /* ---------- supplier summary table ---------- */
@@ -471,7 +476,7 @@ function redraw(){drawMonth($('msvg'),MDATA.all);drawMonth($('psvg'),MDATA.sup)}
 const roM=new ResizeObserver(redraw);roM.observe($('msvg'));roM.observe(document.querySelector('main'));
 
 /* ---------- navigation ---------- */
-const VIEWS=['overview','chase','lines','aging','suppliers','supplier-pay','types','method'];
+const VIEWS=['overview','chase','lines','aging','suppliers','supplier-pay','types','claims','method'];
 function go(v){if(location.hash!=='#'+v)location.hash=v;else show()}
 function show(){
   let v=location.hash.slice(1);if(!VIEWS.includes(v))v='overview';
@@ -486,6 +491,7 @@ document.addEventListener('click',e=>{
   const ag=e.target.closest('[data-age]');if(ag){go('lines');setListFilter('lines',{age:ag.dataset.age});return}
 });
 
+window.PAYDASH={toDate,dstr,esc,fmt,fk,get R(){return R}};
 /* ---------- loading ---------- */
 const KEY='payLedger.v1';
 function load(src,label,save){
@@ -527,5 +533,6 @@ let saved=null;try{saved=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){
 if(saved)load(saved,saved.label,false);else builtIn();
 }
 </script>
+<script src="claims.js"></script>
 </body>
 </html>
