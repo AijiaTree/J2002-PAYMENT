@@ -40,8 +40,8 @@ h2{font-size:26px;line-height:1.1;margin:0 0 4px}
 .drop{outline:3px dashed var(--red);outline-offset:-10px}
 .view{display:none}.view.on{display:block;animation:in .25s ease-out}@keyframes in{from{opacity:0;transform:translateY(6px)}}
 .sec{margin-top:40px}
-.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,138px),1fr));gap:2px;margin:20px 0 0;background:var(--line);border:2px solid var(--line)}
-.kpi{background:var(--bg);padding:14px 16px}.kpi .num{font-size:clamp(24px,2.6vw,34px);line-height:1;white-space:nowrap}.kpi .l{font-size:14px;color:var(--mute)}.kpi.hot .num{color:var(--red)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:2px;margin:20px 0 0;background:var(--line);border:2px solid var(--line)}
+.kpi{background:var(--bg);padding:14px 16px}.kpi .num{font-size:clamp(20px,1.9vw,26px);line-height:1;white-space:nowrap}.kpi .l{font-size:14px;color:var(--mute)}.kpi.hot .num{color:var(--red)}
 .pipe{display:flex;height:clamp(110px,15vw,180px);margin-top:26px;gap:2px}
 .pipe div{height:100%;cursor:pointer;transition:filter .2s}.pipe div:hover{filter:brightness(.88)}
 .leg{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:10px 20px;margin-top:14px}
@@ -50,9 +50,10 @@ h2{font-size:26px;line-height:1.1;margin:0 0 4px}
 .key{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--mute);margin-top:8px}
 .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:40px}
 .rows{display:flex;flex-direction:column;gap:8px;margin-top:16px}
-.row{display:grid;grid-template-columns:10em minmax(0,1fr) 7.5em;gap:10px;align-items:center;font-size:14px}
-button.row{all:unset;display:grid;grid-template-columns:10em minmax(0,1fr) 7.5em;gap:10px;align-items:center;font-size:14px;cursor:pointer;padding:2px 0}button.row:hover .lab{text-decoration:underline}
-.row .lab{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.row .v{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.row{display:grid;grid-template-columns:14em minmax(0,1fr) 9.5em;gap:10px;align-items:center;font-size:14px}
+button.row{all:unset;display:grid;grid-template-columns:14em minmax(0,1fr) 9.5em;gap:10px;align-items:center;font-size:14px;cursor:pointer;padding:2px 0}button.row:hover .lab{text-decoration:underline}
+.row .lab{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.row .lab small{display:block;font-size:12px;color:var(--mute);overflow:hidden;text-overflow:ellipsis}
+tr.subr td{background:var(--panel);font-size:13px}.xbtn{all:unset;cursor:pointer;color:var(--mute);font-size:13px;white-space:nowrap}.xbtn:hover{color:var(--ink)}.lpos{display:block;font-size:12px;color:var(--mute);font-weight:400}.row .v{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .track{display:flex;height:20px;gap:2px}.track div{height:100%}.track div:last-child{border-radius:0 4px 4px 0}
 .fig{position:relative;min-height:280px;margin-top:16px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
 .tip{position:fixed;z-index:9;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;padding:7px 10px;border-radius:3px;max-width:300px;display:none;line-height:1.4}
@@ -82,7 +83,7 @@ details li{margin:6px 0;color:var(--mute);font-size:15px}
 #empty{display:none;border:3px dashed var(--line);padding:clamp(28px,5vw,64px);text-align:center}#empty h2{font-size:32px}#empty p{max-width:560px;margin:10px auto 22px;color:var(--mute)}
 body.nodata .view{display:none!important}body.nodata #empty{display:block}
 @media(max-width:860px){.app{grid-template-columns:minmax(0,1fr)}aside{position:sticky;top:0;z-index:5;height:auto;flex-direction:row;padding:0;overflow-x:auto;gap:0}.brand,aside .foot{display:none}aside a{flex:none;border-left:0;border-bottom:4px solid transparent;padding:0 14px;white-space:nowrap}aside a.on{border-bottom-color:#ff4a1c}}
-@media(max-width:600px){.top{flex-wrap:wrap}table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}.row,button.row{grid-template-columns:6.5em minmax(0,1fr) 6.2em}.up{align-items:flex-start}.filters .wide{grid-column:auto}}
+@media(max-width:600px){.top{flex-wrap:wrap}table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}.row,button.row{grid-template-columns:8em minmax(0,1fr) 7.4em}.up{align-items:flex-start}.filters .wide{grid-column:auto}}
 @media(prefers-reduced-motion:reduce){.view.on{animation:none}.pipe div{transition:none}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0]?.cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
@@ -94,11 +95,14 @@ body.nodata .view{display:none!important}body.nodata #empty{display:block}
   <a href="#overview" data-v="overview">总览</a>
   <a href="#chase" data-v="chase">待跟进付款 <em id="nchase"></em></a>
   <a href="#lines" data-v="lines">付款明细</a>
+  <a href="#lpo" data-v="lpo">合同（LPO）汇总</a>
+  <a href="#cost" data-v="cost">成本代码统计</a>
   <a href="#aging" data-v="aging">账龄与资金计划</a>
   <a href="#suppliers" data-v="suppliers">供应商汇总</a>
   <a href="#supplier-pay" data-v="supplier-pay">供应商付款分析</a>
   <a href="#types" data-v="types">合同类型与账期</a>
   <a href="#claims" data-v="claims">战争索赔依据</a>
+  <a href="#supmap" data-v="supmap">供应商对照</a>
   <a href="#method" data-v="method">计算口径</a>
   <div class="foot" id="asof"></div>
 </aside>
@@ -120,9 +124,10 @@ body.nodata .view{display:none!important}body.nodata #empty{display:block}
     <div class="pipe" id="pipe"></div>
     <div class="leg" id="leg"></div>
     <div class="grid2 sec">
-      <div><h2>逾期最多的供应商</h2><p class="sub">未出支票且已过需付款日，点击查看该供应商</p><div class="rows" id="topover"></div></div>
+      <div><h2>逾期最多的合同（LPO）</h2><p class="sub">未出支票且已过需付款日，点击查看该合同的明细</p><div class="rows" id="topover"></div></div>
       <div><h2>本月与下月要付的钱</h2><p class="sub">按预期资金计划月份，未出支票部分</p><div class="rows" id="nearplan"></div></div>
     </div>
+    <div class="sec"><h2>材料 / 机械 / 行政</h2><p class="sub">按结算文件夹分类的应付含税金额：黑色已出支票，灰色未付未逾期，红色逾期；点击查看明细</p><div class="rows" id="catrows"></div></div>
   </section>
 
   <section class="view" id="v-chase">
@@ -135,12 +140,58 @@ body.nodata .view{display:none!important}body.nodata #empty{display:block}
     <div id="lines-f"></div>
   </section>
 
+  <section class="view" id="v-lpo">
+    <h2>合同（LPO）汇总</h2><p class="sub">每份合同/订单一行：合同金额、累计结算、应付、已付、未付与逾期。点击合同号查看明细</p>
+    <div class="filters">
+      <label class="wide">搜索<input type="search" id="lq" placeholder="合同号、供应商、工作范围、成本代码"></label>
+      <label>类别<select id="lcat"></select></label>
+      <label>供应商<select id="lsup"></select></label>
+      <label>合同类型<select id="ltype"></select></label>
+      <label>成本代码<select id="lcost"></select></label>
+      <label>付款状态<select id="lss"><option value="">全部</option><option value="due">有未付款</option><option value="over">有逾期</option><option value="clear">已全部出票</option></select></label>
+      <div class="acts"><button class="btn ghost" type="button" id="lclr">清除筛选</button></div>
+    </div>
+    <div class="sum" id="lsum"></div>
+    <div class="scroll"><table class="stack" id="lpotbl"></table></div>
+  </section>
+
+  <section class="view" id="v-cost">
+    <h2>按成本代码统计</h2><p class="sub">按台账“成本代码”汇总；同一张发票拆多个成本代码时分别计入。点击“展开”看该成本代码下的合同（LPO）</p>
+    <div class="filters">
+      <label class="wide">搜索<input type="search" id="cq" placeholder="成本代码、供应商、合同号"></label>
+      <label>类别<select id="ccat"></select></label>
+      <label>供应商<select id="csup"></select></label>
+      <label>合同类型<select id="ctype"></select></label>
+      <label>阶段<select id="cst"></select></label>
+      <label>收到发票日 从<input type="date" id="cd1"></label>
+      <label>收到发票日 到<input type="date" id="cd2"></label>
+      <div class="acts"><button class="btn ghost" type="button" id="cclr">清除筛选</button></div>
+    </div>
+    <div class="sum" id="csum"></div>
+    <div class="rows" id="costrows"></div>
+    <div class="scroll sec" style="margin-top:24px"><table class="stack" id="costtbl"></table></div>
+  </section>
+
   <section class="view" id="v-aging">
     <div class="grid2">
       <div><h2>未付款账龄</h2><p class="sub">按需付款日期与今天比较，未出支票的含税金额，点击查看明细</p><div class="rows" id="agerows"></div></div>
       <div><h2>按月资金流</h2><p class="sub">按支票日期统计已出票，按预期资金计划月份统计未付款</p>
         <div class="key"><span><i style="background:var(--s4)"></i>已出支票</span><span><i style="background:var(--red)"></i>计划待付</span></div>
         <div class="fig"><svg id="msvg"></svg></div></div>
+    </div>
+    <div class="sec">
+      <h2>月度资金计划导出</h2><p class="sub">按公司《项目资金计划模版》格式导出尚未出支票的付款；分供商结算净额取 JFK 当期支付含税金额，预计结算金额取 JSD 不含税 × 1.05</p>
+      <div class="filters">
+        <label>计划月份<select id="pm"></select></label>
+        <label class="chk"><input type="checkbox" id="pprev" checked>包含此前月份仍未付</label>
+        <label class="chk"><input type="checkbox" id="pnof">包含未填计划月份</label>
+        <label>材料类归入<select id="pgm"></select></label>
+        <label>机械类归入<select id="pgj"></select></label>
+        <label>行政类归入<select id="pga"></select></label>
+        <div class="acts"><button class="btn" type="button" id="pexp">导出资金计划</button></div>
+      </div>
+      <div class="sum" id="plsum"></div><p class="small" id="plmsg"></p>
+      <div class="scroll"><table class="stack" id="pltbl"></table></div>
     </div>
   </section>
 
@@ -150,6 +201,7 @@ body.nodata .view{display:none!important}body.nodata #empty{display:block}
     <div class="rows" id="toprows"></div>
     <div class="filters" id="sup-f">
       <label class="wide">搜索<input type="search" id="sq" placeholder="供应商、合同号、工作范围、发票号"></label>
+      <label>类别<select id="scat"></select></label>
       <label>合同类型<select id="st"></select></label>
       <label>付款状态<select id="ss"><option value="">全部</option><option value="due">有未付款</option><option value="over">有逾期</option><option value="clear">已全部出票</option></select></label>
       <label>平均账期<select id="sterm"><option value="">全部</option><option value="30">≤ 30 天</option><option value="60">31–60 天</option><option value="90">61–90 天</option><option value="999">90 天以上</option></select></label>
@@ -170,7 +222,8 @@ body.nodata .view{display:none!important}body.nodata #empty{display:block}
     <div class="sec" id="profile"></div>
     <div class="sec"><h2>各供应商付款表现</h2><p class="sub">点击供应商名称查看单家供应商的付款画像</p>
       <div class="filters">
-        <label class="wide">搜索供应商<input type="search" id="pq" placeholder="输入供应商名称"></label>
+        <label class="wide">搜索供应商<input type="search" id="pq" placeholder="供应商名称或合同号"></label>
+        <label>类别<select id="pcat"></select></label>
         <label>合同类型<select id="pt"></select></label>
         <label>付款率<select id="prate"><option value="">全部</option><option value="lt50">低于 50%</option><option value="50">50%–99%</option><option value="100">100%</option></select></label>
         <label>准时率<select id="pon"><option value="">全部</option><option value="lt80">低于 80%</option><option value="80">80% 及以上</option></select></label>
@@ -191,6 +244,19 @@ body.nodata .view{display:none!important}body.nodata #empty{display:block}
 
   <section class="view" id="v-claims"><div id="claims-root"></div></section>
 
+  <section class="view" id="v-supmap">
+    <h2>供应商对照</h2><p class="sub">台账供应商名 → 结算文件夹名与类别（材料 / 机械 / 行政）。看板的分类、导出的付款包路径都按这里；没有对照的供应商按合同类型推断（MACHINERY 归机械，GM/ADMIN 等行政合同号归行政，其余归材料）。只保存在本浏览器。</p>
+    <div class="filters">
+      <label class="wide">搜索<input type="search" id="mq" placeholder="供应商或文件夹名"></label>
+      <label>类别<select id="mcat"></select></label>
+      <label class="chk"><input type="checkbox" id="mmiss">只看台账里未对照的</label>
+      <div class="acts"><label class="btn ghost" for="mfile" tabindex="0" id="mbtn">导入对照表</label><input type="file" id="mfile" accept=".xlsx,.xls,.csv" hidden><button class="btn ghost" type="button" id="madd">新增一行</button></div>
+    </div>
+    <div class="sum" id="msum"></div>
+    <div class="scroll"><table class="stack" id="mtbl"></table></div>
+    <datalist id="msups"></datalist>
+  </section>
+
   <section class="view" id="v-method">
     <h2>计算口径</h2><p class="sub">金额单位 AED</p>
     <details open><summary class="small">展开 / 收起</summary><ul>
@@ -199,6 +265,7 @@ body.nodata .view{display:none!important}body.nodata #empty{display:block}
       <li>应付金额用“JFK 当期支付含税金额”；没有 JFK 金额的行按 JSD 不含税金额 × 1.05 估算。合同金额按合同/订单号去重后取最大值。</li>
       <li>逾期 = 尚未出支票且需付款日期早于今天。付款率 = 已出支票 ÷ 应付（含待结算）。</li>
       <li>付款及时性只统计有支票日期的明细（TT 无日期不计入）：延迟天数 = 支票日期 − 需付款日；实际付款天数 = 支票日期 − 收到发票日。</li>
+      <li>金额按台账保留两位小数。类别（材料 / 机械 / 行政）来自“供应商对照”，与结算文件夹的三个类别目录一致。</li>
       <li>上传的台账只在你的浏览器里解析，不会发送到任何服务器；最近一次上传会保存在本浏览器，下次打开自动载入。</li>
     </ul></details>
     <p style="margin-top:14px"><button class="btn ghost" id="reset" type="button">清除本浏览器保存的台账</button></p>
@@ -208,11 +275,13 @@ body.nodata .view{display:none!important}body.nodata #empty{display:block}
 <div class="tip" id="tip"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const fmt=n=>Math.round(n).toLocaleString('en-US');
+const r2=n=>Math.round((+n||0)*100)/100;
+const fmt=n=>r2(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
 const fk=n=>Math.abs(n)>=1e6?(n/1e6).toFixed(2)+'M':Math.abs(n)>=1e3?(n/1e3).toFixed(0)+'K':Math.round(n)+'';
 const pct=x=>x==null?'–':Math.round(x*100)+'%';
 const now=new Date();const today=new Date(now.getFullYear(),now.getMonth(),now.getDate());
@@ -253,7 +322,7 @@ function analyse(src){
     const name=String(g('name')??'').trim();
     if(/TOTAL|合计/i.test(name))break;
     if(!name&&!num(g('jsd'))&&!num(g('jfk')))continue;
-    const jsd=num(g('jsd'));let jfk=num(g('jfk'));if(!jfk&&jsd&&!cov.has(ri+':'+idx.jfk))jfk=jsd*1.05;
+    const jsd=num(g('jsd'));let jfk=num(g('jfk'));if(!jfk&&jsd&&!cov.has(ri+':'+idx.jfk))jfk=r2(jsd*1.05);
     const jsdst=String(g('jsdst')??'').trim().toUpperCase(),jfkst=String(g('jfkst')??'').trim().toUpperCase();
     const chno=String(g('chno')??'').trim(),chraw=g('chdate'),chd=toDate(chraw);
     const tt=/^TT$/i.test(chno)||/^TT$/i.test(String(chraw??'').trim());
@@ -279,15 +348,31 @@ document.addEventListener('pointermove',e=>{const t=e.target.closest?.('[data-ti
 
 let R=[],SUP=[],selSup='',scrollTo='';
 const opt=(arr,all)=>`<option value="">${all}</option>`+arr.map(v=>`<option value="${esc(v)}">${esc(v)}</option>`).join('');
+const setOpts=(id,arr,all)=>{const el=$(id),v=el.value;el.innerHTML=opt(arr,all);if(arr.includes(v))el.value=v};
+
+/* ---------- 供应商对照：台账名 → 结算文件夹名 + 类别（只存在本浏览器） ---------- */
+const CATS=['材料','机械','行政'],MKEY='payDash.supmap.v1';
+const nrm=v=>String(v??'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+let SMAP={file:'',rows:[]};
+try{SMAP=JSON.parse(localStorage.getItem(MKEY)||'null')||SMAP}catch(e){}
+if(!SMAP.rows.length){try{const o=JSON.parse(localStorage.getItem('warClaims.nmap.v1')||'null');if(o&&o.rows&&o.rows.length)SMAP={file:o.file,rows:o.rows.map(x=>({led:x.led,dir:x.dir,cat:''}))}}catch(e){}}
+const saveMap=()=>{try{localStorage.setItem(MKEY,JSON.stringify(SMAP))}catch(e){}};
+const mapOf=n=>{const k=nrm(n);return SMAP.rows.find(x=>nrm(x.led)===k)};
+const dirName=n=>{const m=mapOf(n);return m&&m.dir?m.dir:String(n||'').trim()};
+function guessCat(r){if(/MACHINERY/i.test(r.type))return '机械';if(/^GM\/|\/ADMIN\/|\/(CP|FUR|IT|FAIT|SECURITY|ITCCTV)\/|-INS-/i.test(r.lpo))return '行政';return '材料'}
+function catOf(r){const m=mapOf(r.name);return m&&CATS.includes(m.cat)?m.cat:guessCat(r)}
+const costOf=r=>String(r.cost||'').trim()||'（未填写）';
 
 /* ---------- filterable line list (used by 待跟进 and 付款明细) ---------- */
 const LIST={};
-const LCOLS=[['name','供应商'],['lpo','合同/订单号'],['scope','工作范围'],['inv','发票号'],['st','阶段'],['due','需付款日'],['days','距今',1],['fund','资金计划月'],['chno','支票号'],['chd','支票日期'],['jfk','含税金额',1],['remark','备注']];
+const LCOLS=[['name','供应商'],['lpo','合同/订单号'],['cat','类别'],['cost','成本代码'],['scope','工作范围'],['inv','发票号'],['st','阶段'],['due','需付款日'],['days','距今',1],['fund','资金计划月'],['chno','支票号'],['chd','支票日期'],['jfk','含税金额',1],['remark','备注']];
 function makeList(key,base,defSort){
   const p=key+'-';
   $(key+'-f').innerHTML=`<div class="filters">
     <label class="wide">搜索<input type="search" id="${p}q" placeholder="供应商、合同号、发票号、成本代码、备注"></label>
     <label>供应商<select id="${p}sup"></select></label>
+    <label>类别<select id="${p}cat"></select></label>
+    <label>成本代码<select id="${p}cost"></select></label>
     <label>阶段<select id="${p}st">${opt(STAGES.map(s=>s[1]),'全部阶段')}</select></label>
     <label>账龄<select id="${p}age">${opt(AGES.map(a=>a[1]),'全部账龄')}</select></label>
     <label>合同类型<select id="${p}type"></select></label>
@@ -300,8 +385,8 @@ function makeList(key,base,defSort){
     <div class="acts"><button class="btn ghost" type="button" id="${p}clr">清除筛选</button></div>
   </div><div class="chips" id="${p}chips"></div><div class="sum" id="${p}sum"></div><div class="scroll"><table class="stack" id="${p}tbl"></table></div>`;
   const L=LIST[key]={key,base,sk:defSort[0],sd:defSort[1]};
-  for(const f of ['q','sup','st','age','type','pt','fund','d1','d2','over','rm'])$(p+f).addEventListener('input',()=>drawList(key));
-  $(p+'clr').addEventListener('click',()=>{for(const f of ['q','sup','st','age','type','pt','fund','d1','d2'])$(p+f).value='';$(p+'over').checked=$(p+'rm').checked=false;drawList(key)});
+  for(const f of ['q','sup','cat','cost','st','age','type','pt','fund','d1','d2','over','rm'])$(p+f).addEventListener('input',()=>drawList(key));
+  $(p+'clr').addEventListener('click',()=>{for(const f of ['q','sup','cat','cost','st','age','type','pt','fund','d1','d2'])$(p+f).value='';$(p+'over').checked=$(p+'rm').checked=false;drawList(key)});
   $(p+'tbl').addEventListener('click',e=>{const th=e.target.closest('th.s');if(th){const k=th.dataset.k;L.sd=L.sk===k?-L.sd:1;L.sk=k;drawList(key)}});
   $(p+'tbl').addEventListener('keydown',e=>{if(e.key==='Enter'){const th=e.target.closest('th.s');if(th)th.click()}});
   $(p+'chips').addEventListener('click',e=>{const c=e.target.closest('.chip');if(!c)return;const el=$(p+c.dataset.f);if(el.type==='checkbox')el.checked=false;else el.value='';drawList(key)});
@@ -312,42 +397,45 @@ function fillListOptions(key){
   const set=(f,arr,all)=>{const v=keep(f);$(p+f).innerHTML=opt(arr,all);if(arr.includes(v))$(p+f).value=v};
   set('sup',[...new Set(B.map(r=>r.name))].sort(),'全部供应商');
   set('type',[...new Set(B.map(r=>r.type))].sort(),'全部类型');
+  set('cat',CATS.filter(c=>B.some(r=>r.cat===c)),'全部类别');
+  set('cost',[...new Set(B.map(costOf))].sort(),'全部成本代码');
   set('pt',[...new Set(B.map(r=>r.ptype))].sort(),'全部方式');
   set('fund',[...new Set(B.map(r=>r.fund).filter(Boolean))].sort(),'全部月份');
 }
 function setListFilter(key,vals){
-  const p=key+'-';for(const f of ['q','sup','st','age','type','pt','fund','d1','d2'])$(p+f).value='';$(p+'over').checked=$(p+'rm').checked=false;
+  const p=key+'-';for(const f of ['q','sup','cat','cost','st','age','type','pt','fund','d1','d2'])$(p+f).value='';$(p+'over').checked=$(p+'rm').checked=false;
   for(const [f,v] of Object.entries(vals)){const el=$(p+f);if(el.type==='checkbox')el.checked=!!v;else el.value=v}
   drawList(key);
 }
 function drawList(key){
   const L=LIST[key],p=key+'-',v=f=>$(p+f).value;
-  const q=v('q').trim().toLowerCase(),sup=v('sup'),stl=v('st'),agl=v('age'),ty=v('type'),pt=v('pt'),fu=v('fund'),d1=toDate(v('d1')),d2=toDate(v('d2')),ov=$(p+'over').checked,rm=$(p+'rm').checked;
+  const q=v('q').trim().toLowerCase(),sup=v('sup'),ca=v('cat'),co=v('cost'),stl=v('st'),agl=v('age'),ty=v('type'),pt=v('pt'),fu=v('fund'),d1=toDate(v('d1')),d2=toDate(v('d2')),ov=$(p+'over').checked,rm=$(p+'rm').checked;
   const stk=stl?STAGES.find(s=>s[1]===stl)[0]:'',agk=agl?AGES.find(a=>a[1]===agl)[0]:'';
-  let A=R.filter(r=>L.base(r)&&(!q||[r.name,r.lpo,r.inv,r.cost,r.scope,r.remark,r.chno].join(' ').toLowerCase().includes(q))&&(!sup||r.name===sup)&&(!stk||r.st===stk)&&(!agk||r.age===agk)&&(!ty||r.type===ty)&&(!pt||r.ptype===pt)&&(!fu||r.fund===fu)&&(!d1||(r.due&&r.due>=d1))&&(!d2||(r.due&&r.due<=d2))&&(!ov||r.over)&&(!rm||r.remark));
+  let A=R.filter(r=>L.base(r)&&(!q||[r.name,r.lpo,r.inv,r.cost,r.scope,r.remark,r.chno].join(' ').toLowerCase().includes(q))&&(!sup||r.name===sup)&&(!ca||r.cat===ca)&&(!co||costOf(r)===co)&&(!stk||r.st===stk)&&(!agk||r.age===agk)&&(!ty||r.type===ty)&&(!pt||r.ptype===pt)&&(!fu||r.fund===fu)&&(!d1||(r.due&&r.due>=d1))&&(!d2||(r.due&&r.due<=d2))&&(!ov||r.over)&&(!rm||r.remark));
   const sk=L.sk,sd=L.sd;
   A.sort((a,b)=>{let x=a[sk],y=b[sk];if(x instanceof Date||y instanceof Date){x=x?+x:Infinity;y=y?+y:Infinity}if(typeof x==='number'||typeof y==='number'){x=x??Infinity;y=y??Infinity;return (x-y)*sd}return String(x??'').localeCompare(String(y??''))*sd});
-  const chips=[['q',q&&'搜索：'+q],['sup',sup],['st',stl],['age',agl],['type',ty],['pt',pt],['fund',fu&&'计划 '+fu],['d1',d1&&'从 '+dstr(d1)],['d2',d2&&'到 '+dstr(d2)],['over',ov&&'只看逾期'],['rm',rm&&'有备注']].filter(c=>c[1]);
+  const chips=[['q',q&&'搜索：'+q],['sup',sup],['cat',ca&&'类别 '+ca],['cost',co&&'成本代码 '+co],['st',stl],['age',agl],['type',ty],['pt',pt],['fund',fu&&'计划 '+fu],['d1',d1&&'从 '+dstr(d1)],['d2',d2&&'到 '+dstr(d2)],['over',ov&&'只看逾期'],['rm',rm&&'有备注']].filter(c=>c[1]);
   $(p+'chips').innerHTML=chips.map(c=>`<button class="chip" type="button" data-f="${c[0]}" aria-label="移除筛选 ${esc(c[1])}">${esc(c[1])} ✕</button>`).join('');
   const un=A.filter(r=>r.unpaid);
   $(p+'sum').innerHTML=`<span><b>${A.length}</b> 笔</span><span>含税合计 <b>${fmt(sum(A,r=>r.jfk))}</b></span><span>其中未付 <b>${fmt(sum(un,r=>r.jfk))}</b></span><span class="${A.some(r=>r.over)?'red':''}">逾期 <b>${fmt(sum(A.filter(r=>r.over),r=>r.jfk))}</b></span><span>涉及 <b>${new Set(A.map(r=>r.name)).size}</b> 家供应商</span>`;
   let h=`<thead><tr>${LCOLS.map(([k,l,n])=>`<th class="s${n?' n':''}" tabindex="0" data-k="${k}" aria-sort="${sk===k?(sd>0?'ascending':'descending'):'none'}">${l}${sk===k?(sd>0?' ↑':' ↓'):''}</th>`).join('')}</tr></thead><tbody>`;
-  h+=A.map(r=>`<tr><td><a class="sp" data-sup="${esc(r.name)}">${esc(r.name)}</a></td><td>${esc(r.lpo)}</td><td>${esc(r.scope)}</td><td>${esc(r.inv)}</td><td><span class="tag ${r.over?'red':r.st==='s4'?'ok':''}">${r.over?'逾期 · ':''}${stLabel(r.st)}</span></td><td style="white-space:nowrap">${dstr(r.due)}</td><td class="n ${r.over?'red':''}">${r.days==null||!r.unpaid?'–':r.days<0?'逾期 '+(-r.days)+' 天':r.days+' 天'}</td><td style="white-space:nowrap">${esc(r.fund)}</td><td>${esc(r.chno)}</td><td style="white-space:nowrap">${r.tt?'TT':dstr(r.chd)}</td><td class="n">${fmt(r.jfk)}</td><td>${esc(r.remark)}</td></tr>`).join('')||`<tr><td colspan="${LCOLS.length}" class="empty">没有符合条件的明细</td></tr>`;
+  h+=A.map(r=>`<tr><td><a class="sp" data-sup="${esc(r.name)}">${esc(r.name)}</a></td><td><a class="sp" data-lpo="${esc(r.lpo)}">${esc(r.lpo)}</a></td><td>${esc(r.cat)}</td><td style="white-space:nowrap">${esc(costOf(r))}</td><td>${esc(r.scope)}</td><td>${esc(r.inv)}</td><td><span class="tag ${r.over?'red':r.st==='s4'?'ok':''}">${r.over?'逾期 · ':''}${stLabel(r.st)}</span></td><td style="white-space:nowrap">${dstr(r.due)}</td><td class="n ${r.over?'red':''}">${r.days==null||!r.unpaid?'–':r.days<0?'逾期 '+(-r.days)+' 天':r.days+' 天'}</td><td style="white-space:nowrap">${esc(r.fund)}</td><td>${esc(r.chno)}</td><td style="white-space:nowrap">${r.tt?'TT':dstr(r.chd)}</td><td class="n">${fmt(r.jfk)}</td><td>${esc(r.remark)}</td></tr>`).join('')||`<tr><td colspan="${LCOLS.length}" class="empty">没有符合条件的明细</td></tr>`;
   $(p+'tbl').innerHTML=h+'</tbody>';
 }
 
 /* ---------- render everything ---------- */
 function render(recs,meta,source){
-  R=recs;
+  LASTMETA=meta;LASTSRC=source;
+  R=recs;for(const r of R)r.cat=catOf(r);
   const pay=sum(R,r=>r.st>='s1'?r.jfk:0),paid=sum(R.filter(r=>r.st==='s4'),r=>r.jfk),chq=sum(R.filter(r=>r.st==='s3'),r=>r.jfk);
   const U=R.filter(r=>r.unpaid),unpaid=sum(U,r=>r.jfk),over=sum(R.filter(r=>r.over),r=>r.jfk),soon=sum(U.filter(r=>r.days!=null&&r.days>=0&&r.days<=10),r=>r.jfk);
   const nOver=new Set(R.filter(r=>r.over).map(r=>r.name)).size;
-  $('title').textContent=`未付 AED ${fk(unpaid)}，其中 ${fk(over)} 已逾期`;
+  $('title').textContent=`未付 AED ${fmt(unpaid)}，其中 ${fmt(over)} 已逾期`;
   const proj=(meta||[]).find(m=>/Project/i.test(m));$('proj').textContent=proj?proj.replace(/^.*?Project Name:\s*/i,''):'供应商结算与支付台账';
   $('meta').textContent=`${R.length} 笔明细 · ${new Set(R.map(r=>r.name)).size} 家供应商 · 货币 AED · 截至 ${dstr(today)}`;
   $('asof').textContent='数据：'+source;$('src').textContent='当前数据：'+source;
   const K=[['已结算应付（含税）',pay,'JSD 已审批部分'],['已付款',paid,'支票已到期或 TT'],['支票待兑付',chq,'已开远期支票'],['未付款',unpaid,'尚未出支票'],['已逾期',over,`${nOver} 家供应商`,1],['10 天内到期',soon,'未出支票',1]];
-  $('kpis').innerHTML=K.map(k=>`<div class="kpi${k[3]&&k[1]?' hot':''}"><div class="l">${k[0]}</div><div class="num">${fk(k[1])}</div><div class="small">${k[2]}</div></div>`).join('');
+  $('kpis').innerHTML=K.map(k=>`<div class="kpi${k[3]&&k[1]?' hot':''}"><div class="l">${k[0]}</div><div class="num">${fmt(k[1])}</div><div class="small">${k[2]}</div></div>`).join('');
   const tot=sum(R,r=>r.jfk)||1;
   const S=STAGES.map(([k,l])=>{const a=R.filter(r=>r.st===k);return{k,l,v:sum(a,r=>r.jfk),n:a.length}});
   $('pipe').innerHTML=S.filter(s=>s.v>0).map(s=>`<div style="flex:${s.v} 1 0;background:var(--${s.k})" data-st="${s.l}" data-tip="${esc(s.l)}：AED ${fmt(s.v)}（${s.n} 笔，${(s.v/tot*100).toFixed(1)}%）"></div>`).join('');
@@ -355,13 +443,19 @@ function render(recs,meta,source){
   $('nchase').textContent=R.filter(LIST.chase.base).length||'';
 
   // overview side lists
-  const ov={};for(const r of R.filter(r=>r.over))ov[r.name]=(ov[r.name]||0)+r.jfk;
-  const ovA=Object.entries(ov).sort((a,b)=>b[1]-a[1]).slice(0,8),ovm=Math.max(...ovA.map(a=>a[1]),1);
-  $('topover').innerHTML=ovA.map(([n,v])=>`<button class="row" type="button" data-sup="${esc(n)}" data-tip="${esc(n)}：逾期 AED ${fmt(v)}"><span class="lab">${esc(n)}</span><div class="track"><div style="width:${v/ovm*100}%;background:var(--red)"></div></div><span class="v">${fmt(v)}</span></button>`).join('')||'<div class="empty">目前没有逾期付款</div>';
+  const ov={};for(const r of R.filter(r=>r.over)){const o=(ov[r.lpo+'|'+r.name]??={lpo:r.lpo,name:r.name,v:0,n:0});o.v+=r.jfk;o.n++}
+  const ovA=Object.values(ov).sort((a,b)=>b.v-a.v).slice(0,10),ovm=Math.max(...ovA.map(a=>a.v),1);
+  $('topover').innerHTML=ovA.map(o=>`<button class="row" type="button" data-lpo="${esc(o.lpo)}" data-tip="${esc(o.name)} · ${esc(o.lpo)}：逾期 AED ${fmt(o.v)}，${o.n} 笔"><span class="lab">${esc(o.lpo||'（无合同号）')}<small>${esc(o.name)}</small></span><div class="track"><div style="width:${o.v/ovm*100}%;background:var(--red)"></div></div><span class="v">${fmt(o.v)}</span></button>`).join('')||'<div class="empty">目前没有逾期付款</div>';
   const cm=dstr(today).slice(0,7),nm=dstr(new Date(today.getFullYear(),today.getMonth()+1,1)).slice(0,7);
   const pl=[['已过计划月份仍未付',r=>r.fund&&r.fund<cm,1],['本月 '+cm,r=>r.fund===cm],['下月 '+nm,r=>r.fund===nm],['更晚',r=>r.fund>nm],['未填计划月份',r=>!r.fund]].map(([l,f,h])=>{const a=U.filter(f);return{l,h,v:sum(a,r=>r.jfk),n:a.length}});
   const plm=Math.max(...pl.map(x=>x.v),1);
   $('nearplan').innerHTML=pl.map(x=>`<div class="row" data-tip="${esc(x.l)}：AED ${fmt(x.v)}，${x.n} 笔"><span class="lab">${esc(x.l)}</span><div class="track"><div style="width:${x.v/plm*100}%;background:${x.h?'var(--red)':'var(--s2)'}"></div></div><span class="v">${fmt(x.v)}</span></div>`).join('');
+
+  // categories
+  const CA=CATS.map(c=>{const a=R.filter(r=>r.cat===c);return{c,all:sum(a,r=>r.jfk),paid:sum(a.filter(r=>r.issued),r=>r.jfk),over:sum(a.filter(r=>r.over),r=>r.jfk),un:sum(a.filter(r=>r.unpaid),r=>r.jfk),n:a.length,ns:new Set(a.map(r=>r.name)).size,nl:new Set(a.map(r=>r.lpo)).size}});
+  const cam=Math.max(...CA.map(c=>c.all),1);
+  $('catrows').innerHTML=CA.map(c=>`<button class="row" type="button" data-cat="${c.c}" data-tip="${c.c}：应付 AED ${fmt(c.all)}，已出票 ${fmt(c.paid)}，未付 ${fmt(c.un)}，逾期 ${fmt(c.over)}；${c.ns} 家供应商、${c.nl} 份合同、${c.n} 笔"><span class="lab">${c.c}<small>${c.ns} 家 · ${c.nl} 份合同</small></span><div class="track"><div style="width:${c.paid/cam*100}%;background:var(--s4)"></div><div style="width:${Math.max(c.un-c.over,0)/cam*100}%;background:var(--s1)"></div><div style="width:${c.over/cam*100}%;background:var(--red)"></div></div><span class="v">${fmt(c.all)}</span></button>`).join('');
+  buildLpos();
 
   // aging
   const B=AGES.map(([k,l,f,h])=>{const a=U.filter(r=>r.age===k);return{l,h,v:sum(a,r=>r.jfk),n:a.length}});
@@ -382,33 +476,39 @@ function render(recs,meta,source){
     if(r.st==='s0')s.pend+=r.jfk;else s.pay+=r.jfk;if(r.issued)s.paid+=r.jfk;if(r.unpaid&&r.st!=='s0')s.unpaid+=r.jfk;if(r.over)s.over+=r.jfk;if(r.terms)s.terms.push(r.terms);
     if(r.chd&&r.issued&&(!s.last||r.chd>s.last))s.last=r.chd;
     if(r.delay!=null){s.delays.push(r.delay);s.timed++;if(r.delay<=0)s.ontime++}if(r.actual!=null)s.actuals.push(r.actual)}
-  SUP=Object.values(o).map(s=>{const all=s.pay+s.pend;return{...s,type:[...s.types].join(' / '),contract:sum(Object.values(s.lpos),x=>x),nlpo:Object.keys(s.lpos).length,all,unpaid:s.unpaid+s.pend,term:s.terms.length?Math.round(avg(s.terms)):null,rate:all?s.paid/all:null,onrate:s.timed?s.ontime/s.timed:null,delay:s.delays.length?avg(s.delays):null,actual:s.actuals.length?avg(s.actuals):null}});
+  SUP=Object.values(o).map(s=>{const all=s.pay+s.pend;return{...s,cat:s.rows[0].cat,type:[...s.types].join(' / '),contract:sum(Object.values(s.lpos),x=>x),nlpo:Object.keys(s.lpos).length,all,unpaid:s.unpaid+s.pend,term:s.terms.length?Math.round(avg(s.terms)):null,rate:all?s.paid/all:null,onrate:s.timed?s.ontime/s.timed:null,delay:s.delays.length?avg(s.delays):null,actual:s.actuals.length?avg(s.actuals):null}});
   const bySize=[...SUP].sort((a,b)=>b.all-a.all),top=bySize.slice(0,12),tm=Math.max(...top.map(s=>s.all),1);
   $('supsub').textContent=`${SUP.length} 家供应商；前 5 家占全部应付的 ${(sum(bySize.slice(0,5),s=>s.all)/tot*100).toFixed(0)}%。点击供应商查看付款画像`;
   $('toprows').innerHTML=top.map(s=>{const u=s.all-s.paid-s.over;return `<button class="row" type="button" data-sup="${esc(s.name)}" data-tip="${esc(s.name)}：应付 AED ${fmt(s.all)}，已出票 ${fmt(s.paid)}，未付 ${fmt(s.unpaid)}，逾期 ${fmt(s.over)}"><span class="lab">${esc(s.name)}</span><div class="track"><div style="width:${s.paid/tm*100}%;background:var(--s4)"></div><div style="width:${Math.max(u,0)/tm*100}%;background:var(--s1)"></div><div style="width:${s.over/tm*100}%;background:var(--red)"></div></div><span class="v">${fmt(s.all)}</span></button>`}).join('');
   const types=[...new Set(R.map(r=>r.type))].sort();
-  for(const id of ['st','pt']){const v=$(id).value;$(id).innerHTML=opt(types,'全部合同类型');if(types.includes(v))$(id).value=v}
+  for(const id of ['st','pt','ltype','ctype']){const v=$(id).value;$(id).innerHTML=opt(types,'全部合同类型');if(types.includes(v))$(id).value=v}
+  const cats=CATS.filter(c=>R.some(r=>r.cat===c)),sups=[...new Set(R.map(r=>r.name))].sort();
+  for(const id of ['scat','pcat','lcat','ccat'])setOpts(id,cats,'全部类别');
+  setOpts('lsup',sups,'全部供应商');setOpts('csup',sups,'全部供应商');
+  setOpts('lcost',[...new Set(R.map(costOf))].sort(),'全部成本代码');
+  if(!$('cst').options.length)$('cst').innerHTML=opt(STAGES.map(s=>s[1]),'全部阶段');
   for(const k in LIST)fillListOptions(k);
   if(selSup&&!o[selSup])selSup='';
-  drawSup();drawPay();for(const k in LIST)drawList(k);redraw();
+  drawSup();drawPay();drawLpo();drawCost();drawMap();for(const k in LIST)drawList(k);redraw();
   window.dispatchEvent(new CustomEvent('ledger',{detail:{R,meta}}));
 }
 
 /* ---------- supplier summary table ---------- */
 let sSort=['unpaid',-1];
 function drawSup(){
-  const q=$('sq').value.trim().toLowerCase(),ft=$('st').value,fs=$('ss').value,ftm=$('sterm').value,mn=+$('smin').value;
+  const q=$('sq').value.trim().toLowerCase(),fc=$('scat').value,ft=$('st').value,fs=$('ss').value,ftm=$('sterm').value,mn=+$('smin').value;
   const tr={'30':[0,30],'60':[31,60],'90':[61,90],'999':[91,1e9]}[ftm];
-  let A=SUP.filter(s=>(!q||s.name.toLowerCase().includes(q)||s.rows.some(r=>(r.lpo+' '+r.scope+' '+r.inv).toLowerCase().includes(q)))&&(!ft||s.types.has(ft))&&(!fs||(fs==='due'?s.unpaid>0.5:fs==='over'?s.over>0.5:s.unpaid<0.5))&&(!tr||(s.term!=null&&s.term>=tr[0]&&s.term<=tr[1]))&&s.unpaid>=mn);
+  let A=SUP.filter(s=>(!q||s.name.toLowerCase().includes(q)||s.rows.some(r=>(r.lpo+' '+r.scope+' '+r.inv).toLowerCase().includes(q)))&&(!fc||s.cat===fc)&&(!ft||s.types.has(ft))&&(!fs||(fs==='due'?s.unpaid>0.5:fs==='over'?s.over>0.5:s.unpaid<0.5))&&(!tr||(s.term!=null&&s.term>=tr[0]&&s.term<=tr[1]))&&s.unpaid>=mn);
   const [k,d]=sSort;A.sort((a,b)=>{const x=a[k],y=b[k];return (typeof x==='string'?x.localeCompare(y):(x??-1)-(y??-1))*d});
   $('ssum').innerHTML=`<span><b>${A.length}</b> 家</span><span>应付 <b>${fmt(sum(A,s=>s.all))}</b></span><span>已出票 <b>${fmt(sum(A,s=>s.paid))}</b></span><span>未付 <b>${fmt(sum(A,s=>s.unpaid))}</b></span><span class="red">逾期 <b>${fmt(sum(A,s=>s.over))}</b></span>`;
-  const H=[['name','供应商'],['type','合同类型'],['nlpo','合同数',1],['contract','合同金额',1],['all','应付',1],['paid','已出支票',1],['unpaid','未付',1],['over','逾期',1],['term','平均账期',1],['last','最近支票',1]];
+  const H=[['name','供应商'],['cat','类别'],['type','合同类型'],['nlpo','合同（LPO）',1],['contract','合同金额',1],['all','应付',1],['paid','已出支票',1],['unpaid','未付',1],['over','逾期',1],['term','平均账期',1],['last','最近支票',1]];
   $('suptbl').innerHTML=`<thead><tr>${H.map(([kk,l,n])=>`<th class="s${n?' n':''}" tabindex="0" data-k="${kk}">${l}${k===kk?(d>0?' ↑':' ↓'):''}</th>`).join('')}</tr></thead><tbody>`+
-    (A.map(s=>`<tr><td><a class="sp" data-sup="${esc(s.name)}"><b>${esc(s.name)}</b></a></td><td>${esc(s.type)}</td><td class="n">${s.nlpo}</td><td class="n">${fmt(s.contract)}</td><td class="n">${fmt(s.all)}</td><td class="n">${fmt(s.paid)}</td><td class="n">${fmt(s.unpaid)}</td><td class="n ${s.over>0.5?'red':''}">${s.over>0.5?fmt(s.over):'–'}</td><td class="n">${s.term?s.term+' 天':'–'}</td><td class="n">${s.last?dstr(s.last):'–'}</td></tr>`).join('')||'<tr><td colspan="10" class="empty">没有符合条件的供应商</td></tr>')+'</tbody>';
+    (A.map(s=>{const open=EXP.has(s.name),L=LPOS.filter(x=>x.name===s.name);return `<tr><td><a class="sp" data-sup="${esc(s.name)}"><b>${esc(s.name)}</b></a><span class="lpos">${L.map(x=>esc(x.lpo)).join('、')}</span></td><td>${esc(s.cat)}</td><td>${esc(s.type)}</td><td class="n"><button class="xbtn" type="button" data-exp="${esc(s.name)}" aria-expanded="${open}">${s.nlpo} 份 ${open?'▾':'▸'}</button></td><td class="n">${fmt(s.contract)}</td><td class="n">${fmt(s.all)}</td><td class="n">${fmt(s.paid)}</td><td class="n">${fmt(s.unpaid)}</td><td class="n ${s.over>0.5?'red':''}">${s.over>0.5?fmt(s.over):'–'}</td><td class="n">${s.term?s.term+' 天':'–'}</td><td class="n">${s.last?dstr(s.last):'–'}</td></tr>`+(open?L.map(x=>`<tr class="subr"><td>└ <a class="sp" data-lpo="${esc(x.lpo)}">${esc(x.lpo||'（无合同号）')}</a> <span class="small">${esc(x.scope)}</span></td><td></td><td>${esc(x.type)}</td><td class="n">${x.npc} 期</td><td class="n">${fmt(x.contract)}</td><td class="n">${fmt(x.all)}</td><td class="n">${fmt(x.paid)}</td><td class="n">${fmt(x.unpaid)}</td><td class="n ${x.over>0.5?'red':''}">${x.over>0.5?fmt(x.over):'–'}</td><td class="n">${x.term?x.term+' 天':'–'}</td><td class="n">${x.last?dstr(x.last):'–'}</td></tr>`).join(''):'')}).join('')||'<tr><td colspan="11" class="empty">没有符合条件的供应商</td></tr>')+'</tbody>';
 }
-$('suptbl').addEventListener('click',e=>{const th=e.target.closest('th.s');if(th){const k=th.dataset.k;sSort=[k,sSort[0]===k?-sSort[1]:(k==='name'||k==='type'?1:-1)];drawSup()}});
-['sq','st','ss','sterm','smin'].forEach(id=>$(id).addEventListener('input',drawSup));
-$('sclr').addEventListener('click',()=>{['sq','st','ss','sterm'].forEach(id=>$(id).value='');$('smin').value='0';drawSup()});
+const EXP=new Set();
+$('suptbl').addEventListener('click',e=>{const x=e.target.closest('[data-exp]');if(x){const n=x.dataset.exp;EXP.has(n)?EXP.delete(n):EXP.add(n);drawSup();return}const th=e.target.closest('th.s');if(th){const k=th.dataset.k;sSort=[k,sSort[0]===k?-sSort[1]:(k==='name'||k==='type'?1:-1)];drawSup()}});
+['sq','scat','st','ss','sterm','smin'].forEach(id=>$(id).addEventListener('input',drawSup));
+$('sclr').addEventListener('click',()=>{['sq','scat','st','ss','sterm'].forEach(id=>$(id).value='');$('smin').value='0';drawSup()});
 
 /* ---------- supplier payment analysis ---------- */
 let pSort=['all',-1];
@@ -434,7 +534,8 @@ function drawPay(){
     $('profile').innerHTML=`<div class="prof"><div class="head"><div><h2>${esc(s.name)}</h2><p class="sub">${esc(s.type)} · ${s.nlpo} 份合同/订单 · 合同金额 AED ${fmt(s.contract)} · ${s.n} 笔明细</p></div><div style="display:flex;gap:8px;flex-wrap:wrap"><label class="small">切换供应商<select id="psel">${opt(SUP.map(x=>x.name).sort(),'请选择供应商')}</select></label><button class="btn ghost" type="button" id="pgo">在付款明细中查看</button></div></div>
       <div class="kpis">${ps.map(k=>`<div class="kpi${k[2]?' hot':''}"><div class="l">${k[0]}</div><div class="num" style="font-size:24px">${esc(k[1])}</div></div>`).join('')}</div>
       <div class="grid2" style="margin-top:20px"><div><h2 style="font-size:20px">按月付款</h2><div class="key"><span><i style="background:var(--s4)"></i>已出支票</span><span><i style="background:var(--red)"></i>计划待付</span></div><div class="fig" style="min-height:220px"><svg id="psvg"></svg></div></div>
-      <div><h2 style="font-size:20px">每笔付款时效</h2><div class="scroll"><table class="stack"><thead><tr><th>发票号</th><th>需付款日</th><th>支票日期</th><th class="n">延迟</th><th class="n">含税金额</th><th>阶段</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r.inv)}</td><td style="white-space:nowrap">${dstr(r.due)}</td><td style="white-space:nowrap">${r.tt?'TT':dstr(r.chd)}</td><td class="n ${r.delay>0||r.over?'red':''}">${r.delay!=null?(r.delay>0?'+'+r.delay:r.delay)+' 天':r.over?'逾期 '+(-r.days)+' 天':'–'}</td><td class="n">${fmt(r.jfk)}</td><td><span class="tag ${r.over?'red':r.st==='s4'?'ok':''}">${stLabel(r.st)}</span></td></tr>`).join('')}</tbody></table></div></div></div></div>`;
+      <div><h2 style="font-size:20px">每笔付款时效</h2><div class="scroll"><table class="stack"><thead><tr><th>合同（LPO）</th><th>发票号</th><th>需付款日</th><th>支票日期</th><th class="n">延迟</th><th class="n">含税金额</th><th>阶段</th></tr></thead><tbody>${rows.map(r=>`<tr><td><a class="sp" data-lpo="${esc(r.lpo)}">${esc(r.lpo)}</a></td><td>${esc(r.inv)}</td><td style="white-space:nowrap">${dstr(r.due)}</td><td style="white-space:nowrap">${r.tt?'TT':dstr(r.chd)}</td><td class="n ${r.delay>0||r.over?'red':''}">${r.delay!=null?(r.delay>0?'+'+r.delay:r.delay)+' 天':r.over?'逾期 '+(-r.days)+' 天':'–'}</td><td class="n">${fmt(r.jfk)}</td><td><span class="tag ${r.over?'red':r.st==='s4'?'ok':''}">${stLabel(r.st)}</span></td></tr>`).join('')}</tbody></table></div></div></div>
+      <h2 style="font-size:20px;margin-top:24px">按合同（LPO）</h2><div class="scroll"><table class="stack"><thead><tr><th>合同（LPO）</th><th>工作范围</th><th>成本代码</th><th class="n">期数</th><th class="n">合同金额</th><th class="n">应付</th><th class="n">已出支票</th><th class="n">未付</th><th class="n">逾期</th></tr></thead><tbody>${LPOS.filter(x=>x.name===s.name).map(x=>`<tr><td><a class="sp" data-lpo="${esc(x.lpo)}">${esc(x.lpo||'（无合同号）')}</a></td><td>${esc(x.scope)}</td><td>${esc(x.costs.join('、'))}</td><td class="n">${x.npc}</td><td class="n">${fmt(x.contract)}</td><td class="n">${fmt(x.all)}</td><td class="n">${fmt(x.paid)}</td><td class="n">${fmt(x.unpaid)}</td><td class="n ${x.over>0.5?'red':''}">${x.over>0.5?fmt(x.over):'–'}</td></tr>`).join('')}</tbody></table></div></div>`;
     MDATA.sup=monthly(s.rows);
     $('pgo').addEventListener('click',()=>{go('lines');setListFilter('lines',{sup:s.name})});
   }
@@ -442,17 +543,91 @@ function drawPay(){
   $('psel').addEventListener('input',e=>{selSup=e.target.value;drawPay();redraw();$('profile').scrollIntoView({block:'start'})});
 
   // table
-  const q=$('pq').value.trim().toLowerCase(),ft=$('pt').value,fr=$('prate').value,fo=$('pon').value,fov=$('pover').checked;
-  let A=SUP.filter(x=>(!q||x.name.toLowerCase().includes(q))&&(!ft||x.types.has(ft))&&(!fr||(x.rate!=null&&(fr==='lt50'?x.rate<.5:fr==='50'?x.rate>=.5&&x.rate<.995:x.rate>=.995)))&&(!fo||(x.onrate!=null&&(fo==='lt80'?x.onrate<.8:x.onrate>=.8)))&&(!fov||x.over>0.5));
+  const q=$('pq').value.trim().toLowerCase(),fc=$('pcat').value,ft=$('pt').value,fr=$('prate').value,fo=$('pon').value,fov=$('pover').checked;
+  let A=SUP.filter(x=>(!q||x.name.toLowerCase().includes(q)||Object.keys(x.lpos).some(l=>l.toLowerCase().includes(q)))&&(!fc||x.cat===fc)&&(!ft||x.types.has(ft))&&(!fr||(x.rate!=null&&(fr==='lt50'?x.rate<.5:fr==='50'?x.rate>=.5&&x.rate<.995:x.rate>=.995)))&&(!fo||(x.onrate!=null&&(fo==='lt80'?x.onrate<.8:x.onrate>=.8)))&&(!fov||x.over>0.5));
   const [k,d]=pSort;A.sort((a,b)=>{const x=a[k],y=b[k];return (typeof x==='string'?x.localeCompare(y):(x??-1e9)-(y??-1e9))*d});
   $('psum').innerHTML=`<span><b>${A.length}</b> 家</span><span>应付 <b>${fmt(sum(A,x=>x.all))}</b></span><span>已出票 <b>${fmt(sum(A,x=>x.paid))}</b></span><span>付款率 <b>${pct(sum(A,x=>x.all)?sum(A,x=>x.paid)/sum(A,x=>x.all):null)}</b></span>`;
-  const H=[['name','供应商'],['all','应付',1],['paid','已出支票',1],['rate','付款率',1],['timed','已出票笔数',1],['onrate','准时率',1],['delay','平均延迟',1],['actual','实际付款天数',1],['term','合同账期',1],['over','逾期未付',1]];
+  const H=[['name','供应商'],['nlpo','合同（LPO）',1],['all','应付',1],['paid','已出支票',1],['rate','付款率',1],['timed','已出票笔数',1],['onrate','准时率',1],['delay','平均延迟',1],['actual','实际付款天数',1],['term','合同账期',1],['over','逾期未付',1]];
   $('paytbl').innerHTML=`<thead><tr>${H.map(([kk,l,n])=>`<th class="s${n?' n':''}" tabindex="0" data-k="${kk}">${l}${k===kk?(d>0?' ↑':' ↓'):''}</th>`).join('')}</tr></thead><tbody>`+
-    (A.map(x=>`<tr><td><a class="sp" data-sup="${esc(x.name)}">${esc(x.name)}</a></td><td class="n">${fmt(x.all)}</td><td class="n">${fmt(x.paid)}</td><td class="n"><span class="meter">${pct(x.rate)}<span><i style="width:${(x.rate||0)*100}%"></i></span></span></td><td class="n">${x.timed}</td><td class="n ${x.onrate!=null&&x.onrate<.8?'red':''}">${pct(x.onrate)}</td><td class="n ${x.delay>0?'red':''}">${x.delay==null?'–':Math.round(x.delay)+' 天'}</td><td class="n">${x.actual==null?'–':Math.round(x.actual)+' 天'}</td><td class="n">${x.term?x.term+' 天':'–'}</td><td class="n ${x.over>0.5?'red':''}">${x.over>0.5?fmt(x.over):'–'}</td></tr>`).join('')||'<tr><td colspan="10" class="empty">没有符合条件的供应商</td></tr>')+'</tbody>';
+    (A.map(x=>`<tr><td><a class="sp" data-sup="${esc(x.name)}">${esc(x.name)}</a><span class="lpos">${Object.keys(x.lpos).map(esc).join('、')}</span></td><td class="n">${x.nlpo}</td><td class="n">${fmt(x.all)}</td><td class="n">${fmt(x.paid)}</td><td class="n"><span class="meter">${pct(x.rate)}<span><i style="width:${(x.rate||0)*100}%"></i></span></span></td><td class="n">${x.timed}</td><td class="n ${x.onrate!=null&&x.onrate<.8?'red':''}">${pct(x.onrate)}</td><td class="n ${x.delay>0?'red':''}">${x.delay==null?'–':Math.round(x.delay)+' 天'}</td><td class="n">${x.actual==null?'–':Math.round(x.actual)+' 天'}</td><td class="n">${x.term?x.term+' 天':'–'}</td><td class="n ${x.over>0.5?'red':''}">${x.over>0.5?fmt(x.over):'–'}</td></tr>`).join('')||'<tr><td colspan="11" class="empty">没有符合条件的供应商</td></tr>')+'</tbody>';
 }
 $('paytbl').addEventListener('click',e=>{const th=e.target.closest('th.s');if(th){const k=th.dataset.k;pSort=[k,pSort[0]===k?-pSort[1]:(k==='name'?1:-1)];drawPay();redraw()}});
-['pq','pt','prate','pon','pover'].forEach(id=>$(id).addEventListener('input',()=>{drawPay();redraw()}));
-$('pclr').addEventListener('click',()=>{['pq','pt','prate','pon'].forEach(id=>$(id).value='');$('pover').checked=false;drawPay();redraw()});
+['pq','pcat','pt','prate','pon','pover'].forEach(id=>$(id).addEventListener('input',()=>{drawPay();redraw()}));
+$('pclr').addEventListener('click',()=>{['pq','pcat','pt','prate','pon'].forEach(id=>$(id).value='');$('pover').checked=false;drawPay();redraw()});
+
+/* ---------- 合同（LPO）汇总 ---------- */
+let LPOS=[],lSort=['unpaid',-1];
+function buildLpos(){
+  const o={};
+  for(const r of R){const k=r.lpo+'|'+r.name;const x=(o[k]??={lpo:r.lpo,name:r.name,cat:r.cat,type:r.type,scope:r.scope,costs:new Set(),pcs:new Set(),contract:0,jsd:0,pay:0,pend:0,paid:0,unpaid:0,over:0,n:0,terms:[],last:null});
+    x.n++;x.contract=Math.max(x.contract,r.lpoamt);x.jsd+=r.jsd;if(r.cost)x.costs.add(costOf(r));if(r.ipc!==''&&r.ipc!=null)x.pcs.add(String(r.ipc));
+    if(r.st==='s0')x.pend+=r.jfk;else x.pay+=r.jfk;if(r.issued)x.paid+=r.jfk;if(r.unpaid)x.unpaid+=r.jfk;if(r.over)x.over+=r.jfk;if(r.terms)x.terms.push(r.terms);
+    if(r.chd&&r.issued&&(!x.last||r.chd>x.last))x.last=r.chd}
+  LPOS=Object.values(o).map(x=>({...x,costs:[...x.costs].sort(),npc:x.pcs.size||x.n,all:x.pay+x.pend,term:x.terms.length?Math.round(avg(x.terms)):null,rate:(x.pay+x.pend)?x.paid/(x.pay+x.pend):null}));
+}
+function drawLpo(){
+  const q=$('lq').value.trim().toLowerCase(),fc=$('lcat').value,fsu=$('lsup').value,ft=$('ltype').value,fco=$('lcost').value,fs=$('lss').value;
+  let A=LPOS.filter(x=>(!q||[x.lpo,x.name,x.scope,x.costs.join(' ')].join(' ').toLowerCase().includes(q))&&(!fc||x.cat===fc)&&(!fsu||x.name===fsu)&&(!ft||x.type===ft)&&(!fco||x.costs.includes(fco))&&(!fs||(fs==='due'?x.unpaid>0.5:fs==='over'?x.over>0.5:x.unpaid<0.5)));
+  const [k,d]=lSort;A.sort((a,b)=>{const x=a[k],y=b[k];return (typeof x==='string'?x.localeCompare(y):(x??-1e9)-(y??-1e9))*d});
+  $('lsum').innerHTML=`<span><b>${A.length}</b> 份合同</span><span>合同金额 <b>${fmt(sum(A,x=>x.contract))}</b></span><span>累计结算（不含税） <b>${fmt(sum(A,x=>x.jsd))}</b></span><span>应付 <b>${fmt(sum(A,x=>x.all))}</b></span><span>已出票 <b>${fmt(sum(A,x=>x.paid))}</b></span><span>未付 <b>${fmt(sum(A,x=>x.unpaid))}</b></span><span class="red">逾期 <b>${fmt(sum(A,x=>x.over))}</b></span>`;
+  const H=[['lpo','合同（LPO）'],['name','供应商'],['cat','类别'],['type','合同类型'],['costs','成本代码'],['npc','期数',1],['contract','合同金额（不含税）',1],['jsd','累计结算（不含税）',1],['all','应付（含税）',1],['paid','已出支票',1],['unpaid','未付',1],['over','逾期',1],['last','最近支票',1]];
+  $('lpotbl').innerHTML=`<thead><tr>${H.map(([kk,l,n])=>`<th class="s${n?' n':''}" tabindex="0" data-k="${kk}">${l}${k===kk?(d>0?' ↑':' ↓'):''}</th>`).join('')}</tr></thead><tbody>`+
+    (A.map(x=>`<tr><td><a class="sp" data-lpo="${esc(x.lpo)}"><b>${esc(x.lpo||'（无合同号）')}</b></a><span class="lpos">${esc(x.scope)}</span></td><td><a class="sp" data-sup="${esc(x.name)}">${esc(x.name)}</a></td><td>${esc(x.cat)}</td><td>${esc(x.type)}</td><td>${esc(x.costs.join('、'))}</td><td class="n">${x.npc}</td><td class="n">${fmt(x.contract)}</td><td class="n">${fmt(x.jsd)}</td><td class="n">${fmt(x.all)}</td><td class="n">${fmt(x.paid)}</td><td class="n">${fmt(x.unpaid)}</td><td class="n ${x.over>0.5?'red':''}">${x.over>0.5?fmt(x.over):'–'}</td><td class="n">${x.last?dstr(x.last):'–'}</td></tr>`).join('')||'<tr><td colspan="13" class="empty">没有符合条件的合同</td></tr>')+'</tbody>';
+}
+$('lpotbl').addEventListener('click',e=>{const th=e.target.closest('th.s');if(th){const k=th.dataset.k;lSort=[k,lSort[0]===k?-lSort[1]:(['lpo','name','cat','type','costs'].includes(k)?1:-1)];drawLpo()}});
+['lq','lcat','lsup','ltype','lcost','lss'].forEach(id=>$(id).addEventListener('input',drawLpo));
+$('lclr').addEventListener('click',()=>{['lq','lcat','lsup','ltype','lcost','lss'].forEach(id=>$(id).value='');drawLpo()});
+
+/* ---------- 按成本代码统计 ---------- */
+let cSort=['all',-1];const CEXP=new Set();
+function drawCost(){
+  const q=$('cq').value.trim().toLowerCase(),fc=$('ccat').value,fsu=$('csup').value,ft=$('ctype').value,fst=$('cst').value,d1=toDate($('cd1').value),d2=toDate($('cd2').value);
+  const stk=fst?STAGES.find(s=>s[1]===fst)[0]:'';
+  const A=R.filter(r=>(!q||[costOf(r),r.name,r.lpo].join(' ').toLowerCase().includes(q))&&(!fc||r.cat===fc)&&(!fsu||r.name===fsu)&&(!ft||r.type===ft)&&(!stk||r.st===stk)&&(!d1||(r.invd&&r.invd>=d1))&&(!d2||(r.invd&&r.invd<=d2)));
+  const o={};
+  for(const r of A){const c=costOf(r),x=(o[c]??={code:c,n:0,sups:new Set(),lpos:{},jsd:0,all:0,paid:0,unpaid:0,over:0,cats:new Set()});
+    x.n++;x.sups.add(r.name);x.cats.add(r.cat);x.jsd+=r.jsd;x.all+=r.jfk;if(r.issued)x.paid+=r.jfk;if(r.unpaid)x.unpaid+=r.jfk;if(r.over)x.over+=r.jfk;
+    const l=(x.lpos[r.lpo+'|'+r.name]??={lpo:r.lpo,name:r.name,n:0,jsd:0,all:0,paid:0,unpaid:0,over:0});l.n++;l.jsd+=r.jsd;l.all+=r.jfk;if(r.issued)l.paid+=r.jfk;if(r.unpaid)l.unpaid+=r.jfk;if(r.over)l.over+=r.jfk}
+  let C=Object.values(o).map(x=>({...x,ns:x.sups.size,nl:Object.keys(x.lpos).length,cat:[...x.cats].join(' / ')}));
+  const [k,d]=cSort;C.sort((a,b)=>{const x=a[k],y=b[k];return (typeof x==='string'?x.localeCompare(y):(x??-1e9)-(y??-1e9))*d});
+  const tot=sum(C,x=>x.all)||1;
+  $('csum').innerHTML=`<span><b>${C.length}</b> 个成本代码</span><span><b>${A.length}</b> 笔</span><span>结算（不含税） <b>${fmt(sum(C,x=>x.jsd))}</b></span><span>应付（含税） <b>${fmt(sum(C,x=>x.all))}</b></span><span>已出票 <b>${fmt(sum(C,x=>x.paid))}</b></span><span>未付 <b>${fmt(sum(C,x=>x.unpaid))}</b></span><span class="red">逾期 <b>${fmt(sum(C,x=>x.over))}</b></span>`;
+  const top=[...C].sort((a,b)=>b.all-a.all).slice(0,12),tm=Math.max(...top.map(x=>x.all),1);
+  $('costrows').innerHTML=top.map(x=>`<button class="row" type="button" data-cost="${esc(x.code)}" data-tip="${esc(x.code)}：应付 AED ${fmt(x.all)}，已出票 ${fmt(x.paid)}，未付 ${fmt(x.unpaid)}，逾期 ${fmt(x.over)}"><span class="lab">${esc(x.code)}<small>${x.nl} 份合同 · ${x.ns} 家供应商</small></span><div class="track"><div style="width:${x.paid/tm*100}%;background:var(--s4)"></div><div style="width:${Math.max(x.unpaid-x.over,0)/tm*100}%;background:var(--s1)"></div><div style="width:${x.over/tm*100}%;background:var(--red)"></div></div><span class="v">${fmt(x.all)}</span></button>`).join('')||'<div class="empty">没有符合条件的明细</div>';
+  const H=[['code','成本代码'],['cat','类别'],['n','笔数',1],['nl','合同（LPO）',1],['ns','供应商',1],['jsd','结算（不含税）',1],['all','应付（含税）',1],['share','占比',1],['paid','已出支票',1],['unpaid','未付',1],['over','逾期',1]];
+  $('costtbl').innerHTML=`<thead><tr>${H.map(([kk,l,n])=>`<th class="s${n?' n':''}" tabindex="0" data-k="${kk==='share'?'all':kk}">${l}${k===kk?(d>0?' ↑':' ↓'):''}</th>`).join('')}</tr></thead><tbody>`+
+    (C.map(x=>{const open=CEXP.has(x.code),L=Object.values(x.lpos).sort((a,b)=>b.all-a.all);return `<tr><td><a class="sp" data-cost="${esc(x.code)}"><b>${esc(x.code)}</b></a> <button class="xbtn" type="button" data-cexp="${esc(x.code)}" aria-expanded="${open}">${open?'收起 ▾':'展开 ▸'}</button></td><td>${esc(x.cat)}</td><td class="n">${x.n}</td><td class="n">${x.nl}</td><td class="n">${x.ns}</td><td class="n">${fmt(x.jsd)}</td><td class="n">${fmt(x.all)}</td><td class="n">${(x.all/tot*100).toFixed(1)}%</td><td class="n">${fmt(x.paid)}</td><td class="n">${fmt(x.unpaid)}</td><td class="n ${x.over>0.5?'red':''}">${x.over>0.5?fmt(x.over):'–'}</td></tr>`+(open?L.map(l=>`<tr class="subr"><td>└ <a class="sp" data-lpo="${esc(l.lpo)}">${esc(l.lpo||'（无合同号）')}</a></td><td colspan="2">${esc(l.name)}</td><td class="n">${l.n} 笔</td><td></td><td class="n">${fmt(l.jsd)}</td><td class="n">${fmt(l.all)}</td><td></td><td class="n">${fmt(l.paid)}</td><td class="n">${fmt(l.unpaid)}</td><td class="n ${l.over>0.5?'red':''}">${l.over>0.5?fmt(l.over):'–'}</td></tr>`).join(''):'')}).join('')||'<tr><td colspan="11" class="empty">没有符合条件的成本代码</td></tr>')+'</tbody>';
+}
+$('costtbl').addEventListener('click',e=>{const x=e.target.closest('[data-cexp]');if(x){const c=x.dataset.cexp;CEXP.has(c)?CEXP.delete(c):CEXP.add(c);drawCost();return}const th=e.target.closest('th.s');if(th){const k=th.dataset.k;cSort=[k,cSort[0]===k?-cSort[1]:(k==='code'||k==='cat'?1:-1)];drawCost()}});
+['cq','ccat','csup','ctype','cst','cd1','cd2'].forEach(id=>$(id).addEventListener('input',drawCost));
+$('cclr').addEventListener('click',()=>{['cq','ccat','csup','ctype','cst','cd1','cd2'].forEach(id=>$(id).value='');drawCost()});
+
+/* ---------- 供应商对照 ---------- */
+function drawMap(){
+  const q=$('mq').value.trim().toLowerCase(),fc=$('mcat').value,miss=$('mmiss').checked;
+  if(!$('mcat').options.length)$('mcat').innerHTML=opt(CATS,'全部类别');
+  const sups=[...new Set(R.map(r=>r.name))].sort(),un=sups.filter(n=>!mapOf(n));
+  $('msups').innerHTML=sups.map(n=>`<option value="${esc(n)}">`).join('');
+  $('msum').innerHTML=`<span>对照 <b>${SMAP.rows.length}</b> 行${SMAP.file?' · 来自 '+esc(SMAP.file):''}</span><span>台账供应商 <b>${sups.length}</b> 家</span><span class="${un.length?'red':''}">未对照 <b>${un.length}</b> 家（按合同类型推断类别）</span>`;
+  const catSel=(i,v)=>`<select data-mi="${i}" data-f="cat" aria-label="类别" style="min-width:90px"><option value="">（推断）</option>${CATS.map(c=>`<option${c===v?' selected':''}>${c}</option>`).join('')}</select>`;
+  let rows=SMAP.rows.map((x,i)=>({...x,i})).filter(x=>(!q||(x.led+' '+x.dir).toLowerCase().includes(q))&&(!fc||x.cat===fc));
+  let h=`<thead><tr><th>台账供应商名</th><th>结算文件夹名</th><th>类别</th><th></th></tr></thead><tbody>`;
+  if(miss)h+=un.filter(n=>!q||n.toLowerCase().includes(q)).map(n=>{const r=R.find(x=>x.name===n);return `<tr><td>${esc(n)}</td><td class="small">（未对照）</td><td>${esc(guessCat(r))}（推断）</td><td><button class="xbtn" type="button" data-madd="${esc(n)}">加入对照</button></td></tr>`}).join('')||'<tr><td colspan="4" class="empty">台账供应商都已对照</td></tr>';
+  else h+=rows.map(x=>`<tr><td><input list="msups" data-mi="${x.i}" data-f="led" value="${esc(x.led)}" style="width:100%;min-width:240px;min-height:36px" aria-label="台账供应商名"></td><td><input data-mi="${x.i}" data-f="dir" value="${esc(x.dir)}" style="width:100%;min-width:240px;min-height:36px" aria-label="结算文件夹名"></td><td>${catSel(x.i,x.cat)}</td><td><button class="xbtn" type="button" data-mdel="${x.i}">删除</button></td></tr>`).join('')||'<tr><td colspan="4" class="empty">还没有对照：点“导入对照表”，选《输出》里的「供应商对照.xlsx」（列：台账供应商名、结算文件夹名、类别）。</td></tr>';
+  $('mtbl').innerHTML=h+'</tbody>';
+}
+function mapChanged(){saveMap();if(R.length)render(R,LASTMETA,LASTSRC);else drawMap()}
+$('mtbl').addEventListener('change',e=>{const t=e.target;if(t.dataset.mi==null)return;SMAP.rows[+t.dataset.mi][t.dataset.f]=t.value.trim();mapChanged()});
+$('mtbl').addEventListener('click',e=>{const d=e.target.closest('[data-mdel]');if(d){SMAP.rows.splice(+d.dataset.mdel,1);mapChanged();return}const a=e.target.closest('[data-madd]');if(a){const r=R.find(x=>x.name===a.dataset.madd);SMAP.rows.unshift({led:a.dataset.madd,dir:a.dataset.madd,cat:r?guessCat(r):''});$('mmiss').checked=false;mapChanged()}});
+['mq','mcat','mmiss'].forEach(id=>$(id).addEventListener('input',drawMap));
+$('madd').addEventListener('click',()=>{SMAP.rows.unshift({led:'',dir:'',cat:''});$('mmiss').checked=false;saveMap();drawMap()});
+$('mbtn').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('mfile').click()}});
+$('mfile').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+  f.arrayBuffer().then(buf=>{const wb=XLSX.read(buf,{type:'array'});const ws=wb.Sheets['供应商对照']||wb.Sheets['供应商名对照']||wb.Sheets[wb.SheetNames[0]];
+    const a=XLSX.utils.sheet_to_json(ws,{header:1,defval:'',raw:false});const hi=a.findIndex(r=>r.some(c=>/台账/.test(c))&&r.some(c=>/文件夹/.test(c)));
+    if(hi<0)throw new Error('没有找到“台账供应商名 / 结算文件夹名”表头');const H=a[hi].map(String),li=H.findIndex(h=>/台账/.test(h)),di=H.findIndex(h=>/文件夹/.test(h)),ci=H.findIndex(h=>/类别/.test(h));
+    const rows=a.slice(hi+1).map(r=>({led:String(r[li]||'').trim(),dir:String(r[di]||'').trim(),cat:ci>=0&&CATS.includes(String(r[ci]).trim())?String(r[ci]).trim():''})).filter(x=>x.led);
+    if(!rows.length)throw new Error('表里没有对照行');SMAP={file:f.name,rows};mapChanged()}).catch(err=>{$('msum').innerHTML=`<span class="red">对照表读取失败：${esc(err.message)}</span>`})});
 
 /* ---------- monthly chart ---------- */
 const MDATA={all:[],sup:[]};
@@ -476,7 +651,7 @@ function redraw(){drawMonth($('msvg'),MDATA.all);drawMonth($('psvg'),MDATA.sup)}
 const roM=new ResizeObserver(redraw);roM.observe($('msvg'));roM.observe(document.querySelector('main'));
 
 /* ---------- navigation ---------- */
-const VIEWS=['overview','chase','lines','aging','suppliers','supplier-pay','types','claims','method'];
+const VIEWS=['overview','chase','lines','lpo','cost','aging','suppliers','supplier-pay','types','claims','supmap','method'];
 function go(v){if(location.hash!=='#'+v)location.hash=v;else show()}
 function show(){
   let v=location.hash.slice(1);if(!VIEWS.includes(v))v='overview';
@@ -489,9 +664,13 @@ document.addEventListener('click',e=>{
   const sp=e.target.closest('[data-sup]');if(sp){e.preventDefault();selSup=sp.dataset.sup;drawPay();scrollTo='profile';go('supplier-pay');return}
   const st=e.target.closest('[data-st]');if(st){go('lines');setListFilter('lines',{st:st.dataset.st});return}
   const ag=e.target.closest('[data-age]');if(ag){go('lines');setListFilter('lines',{age:ag.dataset.age});return}
+  const lp=e.target.closest('[data-lpo]');if(lp){e.preventDefault();go('lines');setListFilter('lines',{q:lp.dataset.lpo});return}
+  const ct=e.target.closest('[data-cat]');if(ct){go('lines');setListFilter('lines',{cat:ct.dataset.cat});return}
+  const cc=e.target.closest('[data-cost]');if(cc){go('lines');setListFilter('lines',{cost:cc.dataset.cost});return}
 });
 
-window.PAYDASH={toDate,dstr,esc,fmt,fk,get R(){return R}};
+window.PAYDASH={toDate,dstr,esc,fmt,fk,r2,CATS,dirName,catOf,costOf,get R(){return R},get LPOS(){return LPOS}};
+let LASTMETA=null,LASTSRC='';
 /* ---------- loading ---------- */
 const KEY='payLedger.v1';
 function load(src,label,save){
@@ -533,6 +712,7 @@ let saved=null;try{saved=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){
 if(saved)load(saved,saved.label,false);else builtIn();
 }
 </script>
+<script src="plan.js"></script>
 <script src="claims.js"></script>
 </body>
 </html>
