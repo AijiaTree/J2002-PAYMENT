@@ -7,11 +7,11 @@ const pct = x => x == null || !isFinite(x) ? '–' : (x * 100).toFixed(1) + '%';
 const now = new Date(), today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
 const BASE_FROM = new Date(2026, 0, 1), BASE_TO = new Date(2026, 2, 31);
 const LS = {lib: 'warClaims.lib.v1', proj: 'warClaims.proj.v1', nmap: 'warClaims.nmap.v1', brk: 'warClaims.brk.v1', ovr: 'warClaims.ovr.v1', cdate: 'warClaims.cdate.v1'};
+const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return v ?? d; } catch (e) { return d; } };
+const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
 // 合同日期（LPO 签订日期）：从本机「合同日期对照」Excel 导入，只存在本浏览器
 let CDATE = load(LS.cdate, {file: '', map: {}});
 const cdOf = lpo => CDATE.map[String(lpo || '').toUpperCase().replace(/[^A-Z0-9]/g, '')] || null;
-const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return v ?? d; } catch (e) { return d; } };
-const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
 
 const TYPES = ['Material Price Increase', 'Energy Price Increase', 'Equipment Price Increase', 'Freight Cost Increase', 'Labor Shortage / Wage Increase', 'Supply Chain Disruption', 'Resource Substitution (Supply Side)', 'Other'];
 const S_KH0425 = 'https://www.alkhaleej.ae/2026-04-24/%D8%A7%D9%82%D8%AA%D8%B5%D8%A7%D8%AF/%D8%A3%D8%B3%D9%88%D8%A7%D9%82-%D8%A7%D9%84%D8%A5%D9%85%D8%A7%D8%B1%D8%A7%D8%AA/%D8%A3%D8%B3%D8%B9%D8%A7%D8%B1-%D8%A7%D9%84%D8%B4%D8%AD%D9%86-%D9%88%D8%A7%D9%84%D9%88%D9%82%D9%88%D8%AF-%D8%AA%D8%B9%D9%8A%D8%AF%D8%A7%D9%86-%D8%B1%D8%B3%D9%85-%D8%AA%D9%83%D8%A7%D9%84%D9%8A%D9%81-%D8%A7%D9%84%D8%A8%D9%86%D8%A7%D8%A1-%D9%81%D9%8A-%D8%AF%D8%A8%D9%8A';
