@@ -15,7 +15,7 @@
 :root{color-scheme:light dark;
 --bg:light-dark(#fff,#120d0b);--ink:light-dark(#111,#f3eeea);--mute:light-dark(#666,#a59c96);--line:light-dark(#e4e4e4,#2e2622);
 --red:light-dark(#ff4a1c,#ff6a42);--panel:light-dark(#f5f5f4,#1c1512);--side:light-dark(#111,#0a0706);--sideink:#f3eeea;
---s0:light-dark(#dcdcdc,#3a322e);--s1:light-dark(#b9b9b9,#5a504a);--s2:light-dark(#8a8a8a,#857a73);--s3:light-dark(#4d4d4d,#b8aea7);--s4:light-dark(#111,#f3eeea)}
+--s-:light-dark(#efe9e4,#2a221e);--s0:light-dark(#dcdcdc,#3a322e);--s1:light-dark(#b9b9b9,#5a504a);--s2:light-dark(#8a8a8a,#857a73);--s3:light-dark(#4d4d4d,#b8aea7);--s4:light-dark(#111,#f3eeea)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Instrument Sans","PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif;overflow-x:clip}
@@ -185,6 +185,7 @@ body.nodata .view{display:none!important}body.nodata #empty{display:block}
         <label>计划月份<select id="pm"></select></label>
         <label class="chk"><input type="checkbox" id="pprev" checked>包含此前月份仍未付</label>
         <label class="chk"><input type="checkbox" id="pnof">包含未填计划月份</label>
+        <label class="chk"><input type="checkbox" id="pprep" checked>包含结算准备中</label>
         <label>材料类归入<select id="pgm"></select></label>
         <label>机械类归入<select id="pgj"></select></label>
         <label>行政类归入<select id="pga"></select></label>
@@ -261,6 +262,7 @@ body.nodata .view{display:none!important}body.nodata #empty{display:block}
     <h2>计算口径</h2><p class="sub">金额单位 AED</p>
     <details open><summary class="small">展开 / 收起</summary><ul>
       <li>每一行台账算一笔明细。合并单元格（同一发票拆多个成本代码）会把供应商、合同号、日期、状态等向下补齐；金额列不补齐，避免重复计算。</li>
+      <li>台账里“DOCUMENT PREPARATION”标题行以下是准备中的结算：还在走线下审批签字，尚未上传 JSD，也还没有结算文件夹，阶段记为“结算准备中”（计入未付款）。</li>
       <li>阶段：JSD 未批 → 待结算；JSD 已批、JFK 未批 → 待支付审批；JFK 已批但无支票号 → 待出支票；有支票号且支票日期晚于今天 → 支票待兑付；支票日期已到或付款方式为 TT → 已付款。</li>
       <li>应付金额用“JFK 当期支付含税金额”；没有 JFK 金额的行按 JSD 不含税金额 × 1.05 估算。合同金额按合同/订单号去重后取最大值。</li>
       <li>逾期 = 尚未出支票且需付款日期早于今天。付款率 = 已出支票 ÷ 应付（含待结算）。</li>
@@ -287,7 +289,7 @@ const pct=x=>x==null?'–':Math.round(x*100)+'%';
 const now=new Date();const today=new Date(now.getFullYear(),now.getMonth(),now.getDate());
 const dstr=d=>d?`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`:'';
 const DAY=864e5,sum=(a,f)=>a.reduce((s,x)=>s+f(x),0),avg=a=>a.length?sum(a,x=>x)/a.length:null;
-const STAGES=[['s0','待结算'],['s1','待支付审批'],['s2','待出支票'],['s3','支票待兑付'],['s4','已付款']];
+const STAGES=[['s-','结算准备中'],['s0','待结算'],['s1','待支付审批'],['s2','待出支票'],['s3','支票待兑付'],['s4','已付款']];
 const stLabel=k=>STAGES.find(s=>s[0]===k)[1];
 const AGES=[['a1','逾期 30 天以上',r=>r.days!=null&&r.days<-30,1],['a2','逾期 1–30 天',r=>r.days!=null&&r.days<0&&r.days>=-30,1],['a3','10 天内到期',r=>r.days!=null&&r.days>=0&&r.days<=10],['a4','11–30 天到期',r=>r.days!=null&&r.days>10&&r.days<=30],['a5','30 天以后到期',r=>r.days!=null&&r.days>30],['a6','无到期日',r=>r.days==null]];
 const COLS={htd:/HTD Number/i,jsdno:/JSD Number/i,jfkno:/JFK\/CFK Number/i,hwsp:/HWSP/i,period:/Valuation Period/i,name:/Name of Subcontractor/i,scope:/Scope of Works/i,type:/SAP CONTRACT TYPE/i,lpo:/Contract\/LPO Ref/i,ptype:/Payment Type/i,lpoamt:/Contract\/LPO Amount/i,cost:/Cost code/i,ipc:/IPC NO/i,invdate:/Received Inv/i,terms:/Payment Terms/i,due:/Payment Due Date/i,fundm:/Expected Fund Plan/i,inv:/发票号|Invoice NO/i,jsd:/JSD Current/i,jsdst:/JSD STATUS/i,jfk:/JFK Current/i,jfkst:/JFK STATUS/i,chno:/Cheque No/i,chamt:/Cheque Amount/i,chdate:/Cheque Date/i,remark:/^Remark/i};
@@ -316,9 +318,11 @@ function analyse(src){
   const amtCols=new Set([...AMT].map(k=>idx[k]).filter(i=>i!=null));
   const cov=new Set();
   for(const [r0,c0,r1,c1] of merges||[])for(let c=c0;c<=c1;c++){if(amtCols.has(c)){for(let r=r0+1;r<=r1;r++)cov.add((r-1)+':'+c);continue}for(let r=r0+1;r<=r1;r++){if(rows[r-1]&&rows[r0-1])rows[r-1][c]=rows[r0-1][c]}}
-  const recs=[];
+  const recs=[];let prep=false;
   for(const [ri,r] of rows.entries()){
     const g=k=>idx[k]==null?null:r[idx[k]];
+    // 台账中“DOCUMENT PREPARATION”标题行以下是准备中的结算（线下审批签字中，尚未上传 JSD、尚无结算文件夹）
+    if(r.some(c=>typeof c==='string'&&/DOCUMENT\s*PREPARATION/i.test(c))){prep=true;continue}
     const name=String(g('name')??'').trim();
     if(/TOTAL|合计/i.test(name))break;
     if(!name&&!num(g('jsd'))&&!num(g('jfk')))continue;
@@ -326,7 +330,7 @@ function analyse(src){
     const jsdst=String(g('jsdst')??'').trim().toUpperCase(),jfkst=String(g('jfkst')??'').trim().toUpperCase();
     const chno=String(g('chno')??'').trim(),chraw=g('chdate'),chd=toDate(chraw);
     const tt=/^TT$/i.test(chno)||/^TT$/i.test(String(chraw??'').trim());
-    let st='s0';
+    let st=prep&&!String(g('jsdno')??'').trim()?'s-':'s0';
     if(jsdst==='APPROVED')st='s1';
     if(st==='s1'&&jfkst==='APPROVED')st='s2';
     if(chno&&chno!=='/'){st=(tt||!chd||chd<=today)?'s4':'s3'}
@@ -434,7 +438,8 @@ function render(recs,meta,source){
   const proj=(meta||[]).find(m=>/Project/i.test(m));$('proj').textContent=proj?proj.replace(/^.*?Project Name:\s*/i,''):'供应商结算与支付台账';
   $('meta').textContent=`${R.length} 笔明细 · ${new Set(R.map(r=>r.name)).size} 家供应商 · 货币 AED · 截至 ${dstr(today)}`;
   $('asof').textContent='数据：'+source;$('src').textContent='当前数据：'+source;
-  const K=[['已结算应付（含税）',pay,'JSD 已审批部分'],['已付款',paid,'支票已到期或 TT'],['支票待兑付',chq,'已开远期支票'],['未付款',unpaid,'尚未出支票'],['已逾期',over,`${nOver} 家供应商`,1],['10 天内到期',soon,'未出支票',1]];
+  const prepAmt=sum(R.filter(r=>r.st==='s-'),r=>r.jfk),nPrep=R.filter(r=>r.st==='s-').length;
+  const K=[['已结算应付（含税）',pay,'JSD 已审批部分'],['结算准备中',prepAmt,`${nPrep} 笔，线下审批签字中`],['已付款',paid,'支票已到期或 TT'],['支票待兑付',chq,'已开远期支票'],['未付款',unpaid,'尚未出支票'],['已逾期',over,`${nOver} 家供应商`,1],['10 天内到期',soon,'未出支票',1]];
   $('kpis').innerHTML=K.map(k=>`<div class="kpi${k[3]&&k[1]?' hot':''}"><div class="l">${k[0]}</div><div class="num">${fmt(k[1])}</div><div class="small">${k[2]}</div></div>`).join('');
   const tot=sum(R,r=>r.jfk)||1;
   const S=STAGES.map(([k,l])=>{const a=R.filter(r=>r.st===k);return{k,l,v:sum(a,r=>r.jfk),n:a.length}});
@@ -473,7 +478,7 @@ function render(recs,meta,source){
   const o={};
   for(const r of R){const s=(o[r.name]??={name:r.name,types:new Set(),lpos:{},n:0,pay:0,paid:0,unpaid:0,over:0,pend:0,terms:[],last:null,rows:[],delays:[],actuals:[],ontime:0,timed:0});
     s.n++;s.rows.push(r);s.types.add(r.type);if(r.lpo)s.lpos[r.lpo]=Math.max(s.lpos[r.lpo]||0,r.lpoamt);
-    if(r.st==='s0')s.pend+=r.jfk;else s.pay+=r.jfk;if(r.issued)s.paid+=r.jfk;if(r.unpaid&&r.st!=='s0')s.unpaid+=r.jfk;if(r.over)s.over+=r.jfk;if(r.terms)s.terms.push(r.terms);
+    if(r.st<'s1')s.pend+=r.jfk;else s.pay+=r.jfk;if(r.issued)s.paid+=r.jfk;if(r.unpaid&&r.st>='s1')s.unpaid+=r.jfk;if(r.over)s.over+=r.jfk;if(r.terms)s.terms.push(r.terms);
     if(r.chd&&r.issued&&(!s.last||r.chd>s.last))s.last=r.chd;
     if(r.delay!=null){s.delays.push(r.delay);s.timed++;if(r.delay<=0)s.ontime++}if(r.actual!=null)s.actuals.push(r.actual)}
   SUP=Object.values(o).map(s=>{const all=s.pay+s.pend;return{...s,cat:s.rows[0].cat,type:[...s.types].join(' / '),contract:sum(Object.values(s.lpos),x=>x),nlpo:Object.keys(s.lpos).length,all,unpaid:s.unpaid+s.pend,term:s.terms.length?Math.round(avg(s.terms)):null,rate:all?s.paid/all:null,onrate:s.timed?s.ontime/s.timed:null,delay:s.delays.length?avg(s.delays):null,actual:s.actuals.length?avg(s.actuals):null}});
@@ -561,7 +566,7 @@ function buildLpos(){
   const o={};
   for(const r of R){const k=r.lpo+'|'+r.name;const x=(o[k]??={lpo:r.lpo,name:r.name,cat:r.cat,type:r.type,scope:r.scope,costs:new Set(),pcs:new Set(),contract:0,jsd:0,pay:0,pend:0,paid:0,unpaid:0,over:0,n:0,terms:[],last:null});
     x.n++;x.contract=Math.max(x.contract,r.lpoamt);x.jsd+=r.jsd;if(r.cost)x.costs.add(costOf(r));if(r.ipc!==''&&r.ipc!=null)x.pcs.add(String(r.ipc));
-    if(r.st==='s0')x.pend+=r.jfk;else x.pay+=r.jfk;if(r.issued)x.paid+=r.jfk;if(r.unpaid)x.unpaid+=r.jfk;if(r.over)x.over+=r.jfk;if(r.terms)x.terms.push(r.terms);
+    if(r.st<'s1')x.pend+=r.jfk;else x.pay+=r.jfk;if(r.issued)x.paid+=r.jfk;if(r.unpaid)x.unpaid+=r.jfk;if(r.over)x.over+=r.jfk;if(r.terms)x.terms.push(r.terms);
     if(r.chd&&r.issued&&(!x.last||r.chd>x.last))x.last=r.chd}
   LPOS=Object.values(o).map(x=>({...x,costs:[...x.costs].sort(),npc:x.pcs.size||x.n,all:x.pay+x.pend,term:x.terms.length?Math.round(avg(x.terms)):null,rate:(x.pay+x.pend)?x.paid/(x.pay+x.pend):null}));
 }

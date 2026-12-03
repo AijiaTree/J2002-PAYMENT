@@ -94,6 +94,7 @@ function buildLines() {
       const dup = seen[norm(r.inv) + '|' + norm(it.desc)]; seen[norm(r.inv) + '|' + norm(it.desc)] = 1;
       const deadline = new Date(r.invd.getTime() + 28 * 864e5);
       const issues = [];
+      if (r.st === 's-') issues.push('结算准备中：线下审批未完成，JSD 未上传，暂无结算文件夹');
       if (!lib) issues.push('未匹配基准项');
       else if (brate == null) issues.push('基准价待补报价');
       if (qty == null) issues.push('缺数量（需材料分项）');
