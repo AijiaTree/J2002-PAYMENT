@@ -6,7 +6,10 @@ const f2 = n => n == null || isNaN(n) ? '' : (Math.round(n * 100) / 100).toLocal
 const pct = x => x == null || !isFinite(x) ? '–' : (x * 100).toFixed(1) + '%';
 const now = new Date(), today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
 const BASE_FROM = new Date(2026, 0, 1), BASE_TO = new Date(2026, 2, 31);
-const LS = {lib: 'warClaims.lib.v1', proj: 'warClaims.proj.v1', nmap: 'warClaims.nmap.v1', brk: 'warClaims.brk.v1', ovr: 'warClaims.ovr.v1'};
+const LS = {lib: 'warClaims.lib.v1', proj: 'warClaims.proj.v1', nmap: 'warClaims.nmap.v1', brk: 'warClaims.brk.v1', ovr: 'warClaims.ovr.v1', cdate: 'warClaims.cdate.v1'};
+// 合同日期（LPO 签订日期）：从本机「合同日期对照」Excel 导入，只存在本浏览器
+let CDATE = load(LS.cdate, {file: '', map: {}});
+const cdOf = lpo => CDATE.map[String(lpo || '').toUpperCase().replace(/[^A-Z0-9]/g, '')] || null;
 const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return v ?? d; } catch (e) { return d; } };
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
 
@@ -95,6 +98,7 @@ function buildLines() {
       const deadline = new Date(r.invd.getTime() + 28 * 864e5);
       const issues = [];
       if (r.st === 's-') issues.push('结算准备中：线下审批未完成，JSD 未上传，暂无结算文件夹');
+      if (!cdOf(r.lpo)) issues.push('缺合同日期（LPO 签订日期）');
       if (!lib) issues.push('未匹配基准项');
       else if (brate == null) issues.push('基准价待补报价');
       if (qty == null) issues.push('缺数量（需材料分项）');
@@ -125,7 +129,7 @@ function shell() {
   <div class="filters" style="grid-template-columns:repeat(auto-fill,minmax(min(100%,200px),1fr))">
     <label>索赔月份（按收到发票日）<select id="c-month"></select></label>
     <label>显示<select id="c-filt"><option value="all">全部明细</option><option value="inc">只看纳入索赔</option><option value="todo">只看待处理</option></select></label>
-    <div class="acts"><button class="btn ghost" type="button" id="c-tpl">下载材料分项模板</button><label class="btn ghost" for="c-lib" tabindex="0" id="c-libbtn">导入基准价格库</label><input type="file" id="c-lib" accept=".xlsx,.xls" hidden><label class="btn ghost" for="c-brk" tabindex="0" id="c-brkbtn">上传材料分项表</label><input type="file" id="c-brk" accept=".xlsx,.xls,.csv" hidden><button class="btn" type="button" id="c-exp">导出当月索赔依据 (.xlsx)</button></div>
+    <div class="acts"><button class="btn ghost" type="button" id="c-tpl">下载材料分项模板</button><label class="btn ghost" for="c-cd" tabindex="0" id="c-cdbtn">导入合同日期</label><input type="file" id="c-cd" accept=".xlsx,.xls" hidden><label class="btn ghost" for="c-lib" tabindex="0" id="c-libbtn">导入基准价格库</label><input type="file" id="c-lib" accept=".xlsx,.xls" hidden><label class="btn ghost" for="c-brk" tabindex="0" id="c-brkbtn">上传材料分项表</label><input type="file" id="c-brk" accept=".xlsx,.xls,.csv" hidden><button class="btn" type="button" id="c-exp">导出当月索赔依据 (.xlsx)</button></div>
   </div>
   <p class="small" id="c-msg"></p>
   <div class="kpis" id="c-kpis"></div>
@@ -137,6 +141,8 @@ function shell() {
   $('c-exp').addEventListener('click', () => exportX().catch(e => { $('c-msg').textContent = '导出失败：' + e.message; }));
   $('c-brk').addEventListener('change', e => { upload(e.target.files[0]); e.target.value = ''; });
   $('c-lib').addEventListener('change', e => { importLib(e.target.files[0]); e.target.value = ''; });
+  $('c-cd').addEventListener('change', e => { importCd(e.target.files[0]); e.target.value = ''; });
+  $('c-cdbtn').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('c-cd').click(); } });
   $('c-libbtn').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('c-lib').click(); } });
   $('c-brkbtn').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('c-brk').click(); } });
 }
@@ -193,6 +199,21 @@ root.addEventListener('click', e => {
 });
 
 /* ---------- 基准价格库导入（项目合同价） ---------- */
+function importCd(f) {
+  if (!f || !need()) return;
+  f.arrayBuffer().then(buf => {
+    const wb = XLSX.read(buf, {type: 'array', cellDates: true}); const ws = wb.Sheets['合同日期对照'] || wb.Sheets[wb.SheetNames[0]];
+    const a = XLSX.utils.sheet_to_json(ws, {header: 1, defval: '', raw: true});
+    const hi = a.findIndex(r => r.some(c => /合同|订单/.test(c)) && r.some(c => /LPO.*日期|签订日期/.test(c)));
+    if (hi < 0) throw new Error('没有找到“合同 / 订单号、LPO 签订日期”表头');
+    const H = a[hi].map(String), li = H.findIndex(h => /合同|订单/.test(h)), di = H.findIndex(h => /LPO.*日期|签订日期/.test(h)), bi = H.findIndex(h => /依据/.test(h) && !/文件/.test(h));
+    const map = {};
+    for (const r of a.slice(hi + 1)) { const d = toDate(r[di]); if (r[li] && d) map[String(r[li]).toUpperCase().replace(/[^A-Z0-9]/g, '')] = {date: dstr(d), basis: bi >= 0 ? String(r[bi]) : 'LPO'}; }
+    if (!Object.keys(map).length) throw new Error('表里没有日期');
+    CDATE = {file: f.name, map}; save(LS.cdate, CDATE); draw();
+    $('c-msg').textContent = `已导入合同日期：${f.name}（${Object.keys(map).length} 份合同）。`;
+  }).catch(err => { $('c-msg').textContent = '合同日期读取失败：' + err.message; });
+}
 function importLib(f) {
   if (!f || !need()) return;
   f.arrayBuffer().then(buf => {
@@ -281,14 +302,14 @@ async function exportX() {
   const W = [6, 11, 22, 14, 11, 36, 7, 10, 11, 13, 30, 11, 10, 11, 13, 32, 12, 10, 11, 13, 13, 11, 44, 10, 12, 10, 26, 16, 18, 22, 14, 12, 18, 13, 40, 34];
   W.forEach((w, i) => { ws.getColumn(i + 1).width = w; });
   const G = [[1, 1, 'No\n序号'], [2, 2, 'Impact Category\n影响类别'], [3, 3, 'Impact Type\n影响类型'], [4, 4, 'Impact Classification\n影响分类'], [5, 5, 'Impact Period\n影响周期'], [6, 6, 'Description\n描述'], [7, 7, 'Unit\n单位'], [8, 10, 'Standard Cost 标准成本'], [11, 15, 'Original Procurement Price 原采购价（基准期市场价）'], [16, 22, 'Actual Procurement Price 现采购价'], [23, 23, 'Supporting Documents\n支撑文件 / 附件'], [24, 24, 'Remark\n涨幅'], [25, 36, '追溯信息 Traceability（公司格式之外，供核对）']];
-  const S2 = {8: 'Qty 量', 9: 'Rate 单价', 10: 'Amount 总额', 11: 'Supplier / Source\n供应商 / 来源', 12: 'Price Date\n价格日期', 13: 'Qty 量', 14: 'Rate 单价', 15: 'Amount 总额', 16: 'Supplier\n供应商', 17: 'Contract Date\n合同录入日期', 18: 'Qty 量', 19: 'Rate 单价', 20: 'Amount 总额', 21: 'Difference\n差额', 22: 'Settlement\n结算月份', 25: '收到发票日', 26: '索赔月份', 27: '合同 / 订单号 LPO', 28: '发票号', 29: 'HWSP 收票登记号', 30: 'JSD 结算流程号', 31: 'JSD 当期结算\n（不含税）', 32: '核对差异\nT − JSD', 33: '付款状态 / 支票号', 34: '资料提交截止\n收票日 + 28 天', 35: '基准价来源', 36: '提示'};
+  const S2 = {8: 'Qty 量', 9: 'Rate 单价', 10: 'Amount 总额', 11: 'Supplier / Source\n供应商 / 来源', 12: 'Price Date\n价格日期', 13: 'Qty 量', 14: 'Rate 单价', 15: 'Amount 总额', 16: 'Supplier\n供应商', 17: 'Contract Date\n合同日期（LPO 签订）', 18: 'Qty 量', 19: 'Rate 单价', 20: 'Amount 总额', 21: 'Difference\n差额', 22: 'Settlement\n结算月份', 25: '收到发票日', 26: '索赔月份', 27: '合同 / 订单号 LPO', 28: '发票号', 29: 'HWSP 收票登记号', 30: 'JSD 结算流程号', 31: 'JSD 当期结算\n（不含税）', 32: '核对差异\nT − JSD', 33: '付款状态 / 支票号', 34: '资料提交截止\n收票日 + 28 天', 35: '基准价来源', 36: '提示'};
   for (const [a, b, t] of G) { if (b > a || a >= 25) { ws.mergeCells(4, a, 4, b); } else ws.mergeCells(4, a, 5, a); ws.getCell(4, a).value = t; }
   for (let c = 1; c <= 36; c++) { if (S2[c]) ws.getCell(5, c).value = S2[c]; head(ws.getCell(4, c), c >= 25 ? GREY : NAVY); head(ws.getCell(5, c), c >= 25 ? GREY : BLUE); }
   ws.getRow(4).height = 32; ws.getRow(5).height = 32;
   const first = 6;
   L.forEach((l, i) => {
     const r = l.r, b = l.lib || {}, n = first + i, row = ws.getRow(n);
-    const v = [i + 1, 'Direct', l.type, b.cls || '', U(period), l.it.desc, b.unit || l.it.unit, l.qty, l.brate, null, b.src ? b.src.split(/[；：]/)[0] : '', b.date || '', l.qty, l.brate, null, r.name, htdDate(r.htd), l.qty, l.rate, null, null, flowMonth(r.jsdno),
+    const v = [i + 1, 'Direct', l.type, b.cls || '', U(period), l.it.desc, b.unit || l.it.unit, l.qty, l.brate, null, b.src ? b.src.split(/[；：]/)[0] : '', b.date || '', l.qty, l.brate, null, r.name, cdOf(r.lpo) ? U(toDate(cdOf(r.lpo).date)) : null, l.qty, l.rate, null, null, flowMonth(r.jsdno),
       `付款包 ${pcDir(r)}（发票、送货单、Att.2）；LPO ${r.lpo}；HWSP ${r.hwsp}`, null, U(r.invd), month, r.lpo, r.inv, r.hwsp, r.jsdno, r.jsd, null, r.chno ? (r.tt ? 'TT' : '支票 ' + r.chno) : (r.jfkst ? 'JFK ' + r.jfkst : '未支付'), U(l.deadline), b.src || '', l.issues.join('；')];
     v.forEach((x, c) => { row.getCell(c + 1).value = x; });
     row.getCell(10).value = {formula: `H${n}*I${n}`, result: l.O}; row.getCell(15).value = {formula: `M${n}*N${n}`, result: l.O};
@@ -296,7 +317,7 @@ async function exportX() {
     row.getCell(24).value = {formula: `IF(O${n}=0,"",T${n}/O${n}-1)`}; row.getCell(32).value = {formula: `T${n}-AE${n}`};
     for (let c = 1; c <= 36; c++) {
       const cell = row.getCell(c);
-      body(cell, i, [8, 9, 10, 13, 14, 15, 18, 19, 20, 21, 31, 32].includes(c) ? NUM : c === 24 ? PCT : [5, 25, 34].includes(c) ? DATE : null);
+      body(cell, i, [8, 9, 10, 13, 14, 15, 18, 19, 20, 21, 31, 32].includes(c) ? NUM : c === 24 ? PCT : [5, 17, 25, 34].includes(c) ? DATE : null);
       if (c === 1) cell.alignment = {horizontal: 'center', vertical: 'top'};
       if (c === 21 && (l.U || 0) > 0) cell.font = F({bold: true, color: {argb: 'FFC00000'}});
       if (c === 36 && l.issues.length) cell.font = F({color: {argb: 'FFC00000'}});
