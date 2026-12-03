@@ -68,7 +68,8 @@ function buildLines() {
   for (const b of BRK.rows) { if (b.lpo && b.pc !== '' && b.pc != null) (byPC[norm(b.lpo) + '#' + pcNo(b.pc)] ??= []).push(b); else (byInv[norm(b.inv)] ??= []).push(b); }
   const out = [], seen = {};
   R.forEach((r, ri) => {
-    const parts = byPC[norm(r.lpo) + '#' + pcNo(r.ipc)] || (r.inv && byInv[norm(r.inv)]) || null;
+    let parts = byPC[norm(r.lpo) + '#' + pcNo(r.ipc)] || (r.inv && byInv[norm(r.inv)]) || null;
+    if (parts && parts.some(b => b.cost)) { parts = parts.filter(b => !b.cost || norm(b.cost) === norm(r.cost)); if (!parts.length) parts = null; }
     const items = parts ? parts.map((b, j) => ({src: 'brk', j, desc: b.desc || r.scope, unit: b.unit || '', qty: +b.qty || null, rate: +b.rate || null, amt: +b.amt || ((+b.qty || 0) * (+b.rate || 0)) || null, bid: b.bid || '', type: b.type || '', bremark: b.remark || ''}))
       : [{src: 'ledger', j: 0, desc: r.scope, unit: '', qty: null, rate: null, amt: r.jsd || null, bid: '', type: '', bremark: ''}];
     items.forEach(it => {
@@ -200,7 +201,7 @@ function upload(f) {
     const h = a.findIndex(r => r.some(c => /发票号|Invoice/i.test(String(c))));
     if (h < 0) throw new Error('没有找到“发票号”表头，请使用模板');
     const hd = a[h].map(String), col = re => hd.findIndex(x => re.test(x));
-    const c = {inv: col(/发票号|Invoice/i), lpo: col(/合同|LPO/i), pc: col(/期数|PC No/i), sup: col(/供应商|Supplier/i), desc: col(/描述|Description/i), unit: col(/单位|Unit/i), qty: col(/数量|Qty/i), rate: col(/单价|Rate/i), amt: col(/金额|Amount/i), bid: col(/基准|Baseline/i), type: col(/影响类型|Impact/i), remark: col(/备注|Remark/i)};
+    const c = {inv: col(/发票号|Invoice/i), lpo: col(/合同|LPO/i), pc: col(/期数|PC No/i), cost: col(/成本代码|Cost Code/i), sup: col(/供应商|Supplier/i), desc: col(/描述|Description/i), unit: col(/单位|Unit/i), qty: col(/数量|Qty/i), rate: col(/单价|Rate/i), amt: col(/金额|Amount/i), bid: col(/基准|Baseline/i), type: col(/影响类型|Impact/i), remark: col(/备注|Remark/i)};
     const rows = a.slice(h + 1).map(r => Object.fromEntries(Object.entries(c).map(([k, i]) => [k, i < 0 ? '' : r[i]]))).filter(r => String(r.inv).trim() && (r.desc || r.qty || r.amt));
     BRK = {file: f.name, rows}; save(LS.brk, BRK); view = 'lines'; draw();
   }).catch(err => { $('c-msg').textContent = '材料分项表读取失败：' + err.message; });
