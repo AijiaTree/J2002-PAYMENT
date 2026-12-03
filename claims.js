@@ -125,9 +125,7 @@ function shell() {
   <div class="filters" style="grid-template-columns:repeat(auto-fill,minmax(min(100%,200px),1fr))">
     <label>索赔月份（按收到发票日）<select id="c-month"></select></label>
     <label>显示<select id="c-filt"><option value="all">全部明细</option><option value="inc">只看纳入索赔</option><option value="todo">只看待处理</option></select></label>
-    <div class="acts"><button class="btn ghost" type="button" id="c-tpl">下载材料分项模板</button></div>
-    <div class="acts"><label class="btn ghost" for="c-lib" tabindex="0" id="c-libbtn">导入基准价格库</label><input type="file" id="c-lib" accept=".xlsx,.xls" hidden><label class="btn ghost" for="c-brk" tabindex="0" id="c-brkbtn">上传材料分项表</label><input type="file" id="c-brk" accept=".xlsx,.xls,.csv" hidden></div>
-    <div class="acts"><button class="btn" type="button" id="c-exp">导出当月索赔依据 (.xlsx)</button></div>
+    <div class="acts"><button class="btn ghost" type="button" id="c-tpl">下载材料分项模板</button><label class="btn ghost" for="c-lib" tabindex="0" id="c-libbtn">导入基准价格库</label><input type="file" id="c-lib" accept=".xlsx,.xls" hidden><label class="btn ghost" for="c-brk" tabindex="0" id="c-brkbtn">上传材料分项表</label><input type="file" id="c-brk" accept=".xlsx,.xls,.csv" hidden><button class="btn" type="button" id="c-exp">导出当月索赔依据 (.xlsx)</button></div>
   </div>
   <p class="small" id="c-msg"></p>
   <div class="kpis" id="c-kpis"></div>
