@@ -296,45 +296,56 @@ async function exportX() {
   };
   const SUB = `项目 J2002 · 索赔月份 ${month}（按收到发票日归月） · 基准期 2026-01-01 至 2026-03-31 · 金额单位 AED（不含税） · 生成日期 ${dstr(today)}`;
 
-  /* 明细表 Details：按 2026-04 定稿格式（A–U 公司列 + V–Y 追溯列） */
-  const ws = wb.addWorksheet('明细表|Details', {views: [{state: 'frozen', xSplit: 6, ySplit: 5, zoomScale: 90}], pageSetup: {orientation: 'landscape', paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0}});
-  title(ws, '战争索赔成本明细表  Detailed Cost Statements for War Reparations Claims', SUB, 21);
-  [6, 11, 22, 14, 11, 40, 8, 28, 12, 10, 11, 13, 32, 12, 10, 11, 13, 13, 11, 9, 46, 12, 10, 26, 22].forEach((w, i) => { ws.getColumn(i + 1).width = w; });
+  /* 明细表 Details：格式完全按 2026-04 定稿文件（字体、字号、行高、填充、数字格式） */
+  const YEL = 'FFFFFF00', SONG = '宋体', NUMF = '#,##0.00;\-#,##0.00;"-"', PCTF = '0.0%;\-0.0%;"-"', DMY = 'yyyy/m/d;@', ISO = 'yyyy\-mm\-dd';
+  const CC = {horizontal: 'center', vertical: 'middle'}, CCW = {...CC, wrapText: true};
+  const ws = wb.addWorksheet('明细表|Details', {views: [{state: 'frozen', xSplit: 7, ySplit: 2, zoomScale: 85}],
+    pageSetup: {orientation: 'landscape', paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0, margins: {left: 0.7, right: 0.7, top: 0.75, bottom: 0.75, header: 0.3, footer: 0.3}}});
+  ws.mergeCells(1, 1, 1, 21); Object.assign(ws.getCell(1, 1), {value: '战争索赔成本明细表  Detailed Cost Statements for War Reparations Claims', font: F({size: 16, bold: true, color: {argb: NAVY}}), alignment: CC}); ws.getRow(1).height = 28;
+  ws.mergeCells(2, 1, 2, 21); Object.assign(ws.getCell(2, 1), {value: SUB, font: F({size: 10, color: {argb: MUTE}}), alignment: CC});
+  [6, 11, 22, 14, 11, 36, 9.8, 30, 11, 10, 11, 13, 32, 15.93, 10, 11, 13, 13, 11, 10, 44, 12, 10, 26, 22].forEach((w, i) => { ws.getColumn(i + 1).width = w; });
   const G = [[1, 1, 'No\n序号'], [2, 2, 'Impact Category\n影响类别'], [3, 3, 'Impact Type\n影响类型'], [4, 4, 'Impact Classification\n影响分类'], [5, 5, 'Impact Period\n影响周期'], [6, 6, 'Description\n描述'], [7, 7, 'Unit\n单位'], [8, 12, 'Original Procurement Price 原采购价（基准期市场价）'], [13, 19, 'Actual Procurement Price 现采购价'], [20, 20, 'Remark\n涨幅'], [21, 21, 'Supporting Documents\n支撑文件 / 附件'], [22, 25, '追溯信息 Traceability（公司格式之外，供核对）']];
   const S2 = {8: 'Supplier / Source\n供应商 / 来源', 9: 'Price Date\n价格日期', 10: 'Qty 量', 11: 'Rate 单价', 12: 'Amount 总额', 13: 'Supplier\n供应商', 14: 'LPO Date\n合同签订日期', 15: 'Qty 量', 16: 'Rate 单价', 17: 'Amount 总额', 18: 'Difference\n差额', 19: 'Settlement\n结算月份', 22: '收到发票日', 23: '索赔月份', 24: '合同 / 订单号 LPO', 25: 'JSD 结算流程号'};
   for (const [a, b, t] of G) { if (b > a || a >= 22) ws.mergeCells(4, a, 4, b); else ws.mergeCells(4, a, 5, a); ws.getCell(4, a).value = t; }
-  for (let c = 1; c <= 25; c++) { if (S2[c]) ws.getCell(5, c).value = S2[c]; head(ws.getCell(4, c), c >= 22 ? GREY : NAVY); head(ws.getCell(5, c), c >= 22 ? GREY : BLUE); }
+  const hd = (cell, bg) => { cell.font = F({bold: true, color: {argb: bg === NAVY ? 'FFFFFFFF' : INK}}); cell.fill = fill(bg); cell.alignment = CCW; cell.border = BOX; };
+  for (let c = 1; c <= 25; c++) {
+    if (S2[c]) ws.getCell(5, c).value = S2[c];
+    hd(ws.getCell(4, c), c >= 22 ? GREY : (c >= 8 && c <= 20) ? NAVY : BLUE);
+    if (S2[c] || c >= 22) hd(ws.getCell(5, c), c >= 22 ? GREY : BLUE); else ws.getCell(5, c).border = BOX;
+  }
   ws.getRow(4).height = 32; ws.getRow(5).height = 32;
   const first = 6;
   L.forEach((l, i) => {
     const r = l.r, b = l.lib || {}, n = first + i, row = ws.getRow(n), has = l.brate != null, cd = cdOf(r.lpo);
+    const doc = `付款包 ${pcDir(r)}（发票、送货单、Att.2）；LPO ${r.lpo}；HWSP ${r.hwsp}`;
     const v = [i + 1, 'Direct', l.type, has ? (b.cls || '') : '', U(period), l.it.desc, l.it.unit || b.unit || '',
       has ? (b.src ? b.src.split(/[；：]/)[0] : '') : '需补报价', has ? (toDate(b.date) ? U(toDate(b.date)) : (b.date || '')) : '', null, has ? l.brate : null, null,
       r.name, cd ? U(toDate(cd.date)) : null, l.qty, l.rate, null, null, flowMonth(r.jsdno), null,
-      `付款包 ${pcDir(r)}（发票、送货单、Att.2）；LPO ${r.lpo}；HWSP ${r.hwsp}`, U(r.invd), month, r.lpo, r.jsdno];
+      doc, U(r.invd), month, r.lpo, r.jsdno];
     v.forEach((x, c) => { row.getCell(c + 1).value = x; });
     row.getCell(10).value = {formula: `O${n}`, result: l.qty}; row.getCell(12).value = {formula: `J${n}*K${n}`, result: l.O};
     row.getCell(17).value = {formula: `O${n}*P${n}`, result: l.amt}; row.getCell(18).value = {formula: `Q${n}-L${n}`, result: l.U};
     row.getCell(20).value = {formula: `IF(L${n}=0,"",Q${n}/L${n}-1)`};
     for (let c = 1; c <= 25; c++) {
-      const cell = row.getCell(c);
-      body(cell, i, [10, 11, 12, 15, 16, 17, 18].includes(c) ? NUM : c === 20 ? PCT : [5, 9, 14, 22].includes(c) ? DATE : null);
-      if (c === 1) cell.alignment = {horizontal: 'center', vertical: 'top'};
-      if (c === 8 && !has) cell.font = F({color: {argb: 'FFC00000'}});
-      if (c === 18 && (l.U || 0) > 0) cell.font = F({bold: true, color: {argb: 'FFC00000'}});
+      const cell = row.getCell(c), num = [10, 11, 12, 15, 16, 17, 18].includes(c);
+      cell.font = F({size: 11, name: (c === 4 || c === 21 || (c === 8 && !has)) ? SONG : 'Calibri'});
+      cell.border = BOX; cell.alignment = (num || c === 1 || c === 5 || c === 20 || c === 22) ? CC : CCW;
+      if (i % 2 && c !== 20) cell.fill = fill(ZEB);
+      if (c === 8 && (!has || !b.proj)) cell.fill = fill(YEL);
+      if (num) cell.numFmt = NUMF; else if (c === 20) cell.numFmt = PCTF; else if (c === 5 || c === 22) cell.numFmt = ISO; else if (c === 9 || c === 14) cell.numFmt = DMY;
     }
+    row.height = doc.length > 140 || String(l.it.desc).length > 60 ? 72 : 57.6;
   });
   const tr = first + L.length;
   ws.mergeCells(tr, 1, tr, 6); ws.getCell(tr, 1).value = 'Total 总和';
   for (const c of ['L', 'Q', 'R']) ws.getCell(c + tr).value = L.length ? {formula: `SUM(${c}${first}:${c}${tr - 1})`} : 0;
   ws.getCell('T' + tr).value = {formula: `IF(L${tr}=0,"",Q${tr}/L${tr}-1)`};
-  for (let c = 1; c <= 25; c++) { const cell = ws.getCell(tr, c); cell.font = F({bold: true}); cell.fill = fill(TOT); cell.border = BOX; if ([12, 17, 18].includes(c)) cell.numFmt = NUM; if (c === 20) cell.numFmt = PCT; }
+  for (let c = 1; c <= 25; c++) { const cell = ws.getCell(tr, c); cell.font = F({bold: true}); cell.fill = fill(TOT); cell.border = BOX; cell.alignment = CC; if ([12, 17, 18].includes(c)) cell.numFmt = NUMF; if (c === 20) cell.numFmt = PCTF; }
   ws.getRow(tr).height = 22;
   ws.autoFilter = {from: {row: 5, column: 1}, to: {row: Math.max(tr - 1, 5), column: 25}};
   const note = tr + 2;
-  ['说明：', '1. 原采购价取基准期（2026-01-01 至 2026-03-31）项目合同价或公开市场价；“需补报价”表示尚无基准期价格。现采购价取付款包 Att.2 / 发票分项单价，原采购数量同现采购数量。', '2. 差额 R = Q − L；涨幅 T = Q / L − 1。V–Y 为追溯列，提交公司时可隐藏。'].forEach((t, k) => { ws.mergeCells(note + k, 1, note + k, 21); const c = ws.getCell(note + k, 1); c.value = t; c.font = F({size: 9, color: {argb: MUTE}, bold: k === 0}); });
+  ['说明：', '1. 原采购价取基准期（2026-01-01 至 2026-03-31）项目合同价或公开市场价；“需补报价”表示尚无基准期价格。现采购价取付款包 Att.2 / 发票分项单价，原采购数量同现采购数量。', '2. 差额 R = Q − L；涨幅 T = Q / L − 1。V–Y 为追溯列，提交公司时可隐藏。'].forEach((t, k) => { ws.mergeCells(note + k, 1, note + k, 21); const c = ws.getCell(note + k, 1); c.value = t; c.font = F({size: 9, color: {argb: MUTE}, bold: k === 0}); c.alignment = CC; ws.getRow(note + k).height = 14.4; });
 
-  for (const sh of wb.worksheets) sh.properties.defaultRowHeight = 18;
   const buf = await wb.xlsx.writeBuffer();
   const url = URL.createObjectURL(new Blob([buf], {type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
   const a = document.createElement('a'); a.href = url; a.download = `战争索赔依据-J2002-${month}.xlsx`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000);
