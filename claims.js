@@ -6,7 +6,7 @@ const f2 = n => n == null || isNaN(n) ? '' : (Math.round(n * 100) / 100).toLocal
 const pct = x => x == null || !isFinite(x) ? '–' : (x * 100).toFixed(1) + '%';
 const now = new Date(), today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
 const BASE_FROM = new Date(2026, 0, 1), BASE_TO = new Date(2026, 2, 31);
-const LS = {lib: 'warClaims.lib.v1', proj: 'warClaims.proj.v1', brk: 'warClaims.brk.v1', ovr: 'warClaims.ovr.v1'};
+const LS = {lib: 'warClaims.lib.v1', proj: 'warClaims.proj.v1', nmap: 'warClaims.nmap.v1', brk: 'warClaims.brk.v1', ovr: 'warClaims.ovr.v1'};
 const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return v ?? d; } catch (e) { return d; } };
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
 
@@ -64,7 +64,10 @@ function matchLib(text) {
 }
 const libById = id => LIB.find(b => b.id === id);
 const pcNo = v => { const m = String(v ?? '').match(/\d+/); return m ? String(+m[0]) : ''; };
-const pcDir = r => `${r.name}/${String(r.lpo).replace(/\//g, '-')}/PC${pcNo(r.ipc).padStart(2, '0')}/`;
+// 供应商名对照（台账写法 → 结算文件夹写法），只存在本浏览器
+let NMAP = load(LS.nmap, {file: '', rows: []});
+const dirName = n => { const k = norm(n); const m = NMAP.rows.find(x => norm(x.led) === k); return m && m.dir ? m.dir : String(n || '').trim(); };
+const pcDir = r => `${dirName(r.name)}/${String(r.lpo).replace(/\//g, '-')}/PC${pcNo(r.ipc).padStart(2, '0')}/`;
 
 /* 生成当月明细行：台账发票 × 材料分项 */
 function buildLines() {
@@ -128,7 +131,7 @@ function shell() {
   </div>
   <p class="small" id="c-msg"></p>
   <div class="kpis" id="c-kpis"></div>
-  <div class="chips" style="margin-top:18px"><button class="chip" type="button" data-cv="lines">当月明细表</button><button class="chip" type="button" data-cv="lib">基准价格库</button><button class="chip" type="button" data-cv="brk">材料分项表</button></div>
+  <div class="chips" style="margin-top:18px"><button class="chip" type="button" data-cv="lines">当月明细表</button><button class="chip" type="button" data-cv="lib">基准价格库</button><button class="chip" type="button" data-cv="brk">材料分项表</button><button class="chip" type="button" data-cv="nmap">供应商名对照</button></div>
   <div id="c-body"></div>`;
   $('c-month').addEventListener('input', e => { month = e.target.value; draw(); });
   $('c-filt').addEventListener('input', e => { filt = e.target.value; draw(); });
@@ -156,7 +159,7 @@ function draw() {
   const K = [['当月收到发票', new Set(LINES.map(l => l.r.inv || l.key)).size + ' 张', `${LINES.length} 行明细`], ['纳入索赔', inc.length + ' 行', '可在表中勾选调整'], ['索赔差额合计', fmt(P.R.length ? inc.reduce((s, l) => s + (l.U || 0), 0) : 0), 'AED，不含税', 1], ['待处理', todo.length + ' 行', '缺数量、缺基准价等'], ['资料提交截止', month ? dstr(new Date(eom(month).getTime() + 28 * 864e5)) : '–', '最晚一张发票 +28 天']];
   $('c-kpis').innerHTML = K.map(k => `<div class="kpi${k[3] ? ' hot' : ''}"><div class="l">${k[0]}</div><div class="num">${esc(k[1])}</div><div class="small">${k[2]}</div></div>`).join('');
   $('c-msg').textContent = BRK.rows.length ? `已载入材料分项表：${BRK.file}（${BRK.rows.length} 行）。没有分项的发票按整张发票一行列出，需补数量。` : '尚未上传材料分项表：每期付款先按一行列出。下载模板后，按付款包里的 Att.2 结算清单填每种材料的本期数量和单价（合计应等于 JSD 金额）。';
-  $('c-body').innerHTML = view === 'lib' ? libHTML() : view === 'brk' ? brkHTML() : linesHTML();
+  $('c-body').innerHTML = view === 'lib' ? libHTML() : view === 'brk' ? brkHTML() : view === 'nmap' ? nmapHTML() : linesHTML();
 }
 function linesHTML() {
   let A = LINES; if (filt === 'inc') A = A.filter(l => l.inc); if (filt === 'todo') A = A.filter(l => l.issues.length);
@@ -171,6 +174,26 @@ function libHTML() {
   LIB.map((b, i) => `<tr><td>${esc(b.id)}</td><td>${esc(b.cls)}</td><td>${esc(b.name)}</td><td><input data-li="${i}" data-f="unit" value="${esc(b.unit)}" style="width:70px;min-height:36px" aria-label="单位"></td><td class="n"><input type="number" step="any" data-li="${i}" data-f="rate" value="${b.rate ?? ''}" placeholder="待补" style="width:100px;min-height:36px" aria-label="基准单价"></td><td><input data-li="${i}" data-f="date" value="${esc(b.date)}" style="width:110px;min-height:36px" aria-label="价格日期"></td><td><input data-li="${i}" data-f="kw" value="${esc(b.kw)}" style="width:150px;min-height:36px" aria-label="匹配关键词"></td><td class="small"><input data-li="${i}" data-f="src" value="${esc(b.src)}" style="width:260px;min-height:36px" aria-label="来源">${b.url ? `<br><a href="${esc(b.url)}" target="_blank" rel="noopener">查看来源</a>` : ''}</td></tr>`).join('') +
   `</tbody></table></div><p style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost" type="button" id="c-addlib">新增基准项</button><button class="btn ghost" type="button" id="c-resetlib">恢复内置市场价</button>${PROJ.rows.length ? '<button class="btn ghost" type="button" id="c-clrproj">清除项目合同价</button>' : ''}</p>`;
 }
+function nmapHTML() {
+  const sups = [...new Set(P.R.map(r => String(r.name || '').trim()).filter(Boolean))].sort();
+  return `<p class="sub" style="margin-top:12px">台账里的供应商名和结算文件夹名写法不同时，在这里对应，导出“附件索引”和付款包路径时会换成文件夹的写法。${NMAP.file ? '已导入：' + esc(NMAP.file) + '。' : ''}只保存在本浏览器。</p>
+  <div class="scroll"><table class="stack"><thead><tr><th>台账供应商名</th><th>结算文件夹名</th><th></th></tr></thead><tbody>` +
+  (NMAP.rows.map((x, i) => `<tr><td><input list="c-sups" data-ni="${i}" data-f="led" value="${esc(x.led)}" style="width:100%;min-width:260px;min-height:36px" aria-label="台账供应商名"></td><td><input data-ni="${i}" data-f="dir" value="${esc(x.dir)}" style="width:100%;min-width:260px;min-height:36px" aria-label="结算文件夹名"></td><td><button class="btn ghost" type="button" data-ndel="${i}">删除</button></td></tr>`).join('') || '<tr><td colspan="3" class="empty">还没有对照。可以逐行新增，或导入对照表（两列：台账供应商名、结算文件夹名）。</td></tr>') +
+  `</tbody></table></div><datalist id="c-sups">${sups.map(n => `<option value="${esc(n)}">`).join('')}</datalist>
+  <p style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost" type="button" id="c-addn">新增一行</button><label class="btn ghost" for="c-nfile" tabindex="0" id="c-nbtn">导入对照表</label><input type="file" id="c-nfile" accept=".xlsx,.xls,.csv" hidden>${NMAP.rows.length ? '<button class="btn ghost" type="button" id="c-clrn">清空对照</button>' : ''}</p>`;
+}
+function importNmap(f) {
+  if (!f || !need()) return;
+  f.arrayBuffer().then(buf => {
+    const wb = XLSX.read(buf, {type: 'array'}); const ws = wb.Sheets['供应商名对照'] || wb.Sheets[wb.SheetNames[0]];
+    const a = XLSX.utils.sheet_to_json(ws, {header: 1, defval: '', raw: false});
+    const hi = a.findIndex(r => r.some(c => /台账/.test(c)) && r.some(c => /文件夹/.test(c)));
+    const H = hi >= 0 ? a[hi].map(String) : [], li = hi >= 0 ? H.findIndex(h => /台账/.test(h)) : 0, di = hi >= 0 ? H.findIndex(h => /文件夹/.test(h)) : 1;
+    const rows = a.slice(hi + 1).map(r => ({led: String(r[li] || '').trim(), dir: String(r[di] || '').trim()})).filter(x => x.led && x.dir);
+    if (!rows.length) throw new Error('没有找到“台账供应商名 / 结算文件夹名”两列');
+    NMAP = {file: f.name, rows}; save(LS.nmap, NMAP); view = 'nmap'; draw();
+  }).catch(err => { $('c-msg').textContent = '对照表读取失败：' + err.message; });
+}
 function brkHTML() {
   if (!BRK.rows.length) return '<p class="empty">还没有上传材料分项表。点“下载材料分项模板”，按发票逐行填写每种材料的数量和单价后上传。</p>';
   return `<p class="sub" style="margin-top:12px">${esc(BRK.file)} · ${BRK.rows.length} 行。按“发票号”与付款台账对应。</p><div class="scroll"><table class="stack"><thead><tr><th>发票号</th><th>合同/订单号</th><th>期数</th><th>供应商</th><th>物料描述</th><th>单位</th><th class="n">数量</th><th class="n">单价</th><th class="n">金额</th><th>基准库编号</th><th>台账中找到</th></tr></thead><tbody>` +
@@ -180,14 +203,20 @@ function brkHTML() {
 function onEdit(e) {
   const t = e.target;
   if (t.dataset.k) { const o = OVR[t.dataset.k] ??= {}; o[t.dataset.f] = t.type === 'checkbox' ? t.checked : t.value; save(LS.ovr, OVR); draw(); return; }
+  if (t.dataset.ni != null) { NMAP.rows[+t.dataset.ni][t.dataset.f] = t.value.trim(); save(LS.nmap, NMAP); return; }
+  if (t.id === 'c-nfile') { importNmap(t.files[0]); t.value = ''; return; }
   if (t.dataset.li != null) { const b = LIB[+t.dataset.li]; b[t.dataset.f] = t.dataset.f === 'rate' ? (t.value === '' ? null : +t.value) : t.value; if (b.proj) save(LS.proj, PROJ); else save(LS.lib, MKT); }
 }
 root.addEventListener('change', e => onEdit(e));
+root.addEventListener('keydown', e => { if (e.target.id === 'c-nbtn' && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); $('c-nfile').click(); } });
 root.addEventListener('click', e => {
   const cv = e.target.closest('[data-cv]'); if (cv) { view = cv.dataset.cv; draw(); return; }
   if (e.target.id === 'c-addlib') { const n = 'B' + String(MKT.length + 1).padStart(2, '0'); MKT.push({id: n, cls: '其它Others', name: '新基准项（请修改品名）', unit: '', rate: null, date: '', type: 'Material Price Increase', kw: '', src: '', url: ''}); save(LS.lib, MKT); relib(); draw(); }
   if (e.target.id === 'c-resetlib') { MKT = LIB0.map(x => ({...x})); save(LS.lib, MKT); relib(); draw(); }
   if (e.target.id === 'c-clrproj') { PROJ = {file: '', rows: []}; save(LS.proj, PROJ); relib(); draw(); }
+  if (e.target.id === 'c-addn') { NMAP.rows.push({led: '', dir: ''}); save(LS.nmap, NMAP); draw(); }
+  if (e.target.dataset.ndel != null) { NMAP.rows.splice(+e.target.dataset.ndel, 1); save(LS.nmap, NMAP); draw(); }
+  if (e.target.id === 'c-clrn') { NMAP = {file: '', rows: []}; save(LS.nmap, NMAP); draw(); }
   if (e.target.id === 'c-clrbrk') { BRK = {file: '', rows: []}; save(LS.brk, BRK); draw(); }
 });
 
