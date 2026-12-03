@@ -6,7 +6,7 @@ const f2 = n => n == null || isNaN(n) ? '' : (Math.round(n * 100) / 100).toLocal
 const pct = x => x == null || !isFinite(x) ? '–' : (x * 100).toFixed(1) + '%';
 const now = new Date(), today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
 const BASE_FROM = new Date(2026, 0, 1), BASE_TO = new Date(2026, 2, 31);
-const LS = {lib: 'warClaims.lib.v1', brk: 'warClaims.brk.v1', ovr: 'warClaims.ovr.v1'};
+const LS = {lib: 'warClaims.lib.v1', proj: 'warClaims.proj.v1', brk: 'warClaims.brk.v1', ovr: 'warClaims.ovr.v1'};
 const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return v ?? d; } catch (e) { return d; } };
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
 
@@ -42,7 +42,11 @@ const LIB0 = [
   {id: 'B22', cls: '设备Equipment', name: '柴油罐车 Diesel tanker', unit: 'MONTH', rate: null, date: '', type: 'Equipment Price Increase', kw: 'DIESEL TANKER', src: '需补报价', url: ''},
   {id: 'B23', cls: '其它Others', name: '平地机（带司机）Grader', unit: 'WEEK', rate: null, date: '', type: 'Equipment Price Increase', kw: 'GRADER', src: '需补报价', url: ''},
 ];
-let LIB = load(LS.lib, null) || LIB0.map(x => ({...x}));
+let MKT = load(LS.lib, null) || LIB0.map(x => ({...x}));
+// 项目合同价：只从本机上传的「基准价格库」Excel 导入，存在本浏览器，不进线上代码
+let PROJ = load(LS.proj, {file: '', rows: []});
+let LIB = [...PROJ.rows, ...MKT];
+const relib = () => { LIB = [...PROJ.rows, ...MKT]; };
 let BRK = load(LS.brk, {file: '', rows: []});      // 材料分项表：[{inv,lpo,sup,desc,unit,qty,rate,amt,bid,type,remark}]
 let OVR = load(LS.ovr, {});                         // 每行人工调整：{key:{inc,bid,qty,type}}
 let month = '', view = 'lines', filt = 'all';
@@ -53,9 +57,10 @@ const eom = m => { const [y, mo] = m.split('-').map(Number); return new Date(y, 
 const htdDate = s => { const m = String(s).match(/HTD\d{4}(\d{4})(\d{2})(\d{2})/); return m ? `${m[1]}-${m[2]}-${m[3]}` : ''; };
 const flowMonth = s => { const m = String(s).match(/[A-Z]{3}\d{4}(\d{4})(\d{2})/); return m ? `${m[1]}-${m[2]}` : ''; };
 function matchLib(text) {
-  const t = String(text || '').toUpperCase(); let best = null, len = 0;
-  for (const b of LIB) for (const k of String(b.kw || '').split('|').filter(Boolean)) if (t.includes(k.toUpperCase()) && k.length > len) { best = b; len = k.length; }
-  return best;
+  // 先在项目合同价里找（基准期内的才有关键词），找不到再用公开市场价；各自取最长关键词
+  const t = String(text || '').toUpperCase();
+  const pick = arr => { let best = null, len = 0; for (const b of arr) for (const k of String(b.kw || '').split('|').filter(Boolean)) if (t.includes(k.toUpperCase()) && k.length > len) { best = b; len = k.length; } return best; };
+  return pick(PROJ.rows) || pick(MKT);
 }
 const libById = id => LIB.find(b => b.id === id);
 const pcNo = v => { const m = String(v ?? '').match(/\d+/); return m ? String(+m[0]) : ''; };
@@ -118,7 +123,7 @@ function shell() {
     <label>索赔月份（按收到发票日）<select id="c-month"></select></label>
     <label>显示<select id="c-filt"><option value="all">全部明细</option><option value="inc">只看纳入索赔</option><option value="todo">只看待处理</option></select></label>
     <div class="acts"><button class="btn ghost" type="button" id="c-tpl">下载材料分项模板</button></div>
-    <div class="acts"><label class="btn ghost" for="c-brk" tabindex="0" id="c-brkbtn">上传材料分项表</label><input type="file" id="c-brk" accept=".xlsx,.xls,.csv" hidden></div>
+    <div class="acts"><label class="btn ghost" for="c-lib" tabindex="0" id="c-libbtn">导入基准价格库</label><input type="file" id="c-lib" accept=".xlsx,.xls" hidden><label class="btn ghost" for="c-brk" tabindex="0" id="c-brkbtn">上传材料分项表</label><input type="file" id="c-brk" accept=".xlsx,.xls,.csv" hidden></div>
     <div class="acts"><button class="btn" type="button" id="c-exp">导出当月索赔依据 (.xlsx)</button></div>
   </div>
   <p class="small" id="c-msg"></p>
@@ -130,6 +135,8 @@ function shell() {
   $('c-tpl').addEventListener('click', template);
   $('c-exp').addEventListener('click', exportX);
   $('c-brk').addEventListener('change', e => { upload(e.target.files[0]); e.target.value = ''; });
+  $('c-lib').addEventListener('change', e => { importLib(e.target.files[0]); e.target.value = ''; });
+  $('c-libbtn').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('c-lib').click(); } });
   $('c-brkbtn').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('c-brk').click(); } });
 }
 function months() {
@@ -159,9 +166,10 @@ function linesHTML() {
 }
 function libHTML() {
   return `<p class="sub" style="margin-top:12px">基准期 2026-01-01 至 2026-03-31。单价可直接修改；空白表示公开渠道查不到，需补该期间的供应商报价（填入后自动用于计算）。修改只保存在本浏览器，导出文件里会带上这张表。</p>
+  <p class="sub" style="margin-top:6px">${PROJ.rows.length ? `已导入项目合同价：${esc(PROJ.file)}，${PROJ.rows.length} 项（其中 ${PROJ.rows.filter(b => b.ok).length} 项在基准期内，参与自动匹配并优先于市场价；期外价格只作参考，需补基准期报价）。` : '项目合同价未导入：点上方“导入基准价格库”，选《输出》里的「基准价格库」Excel。线上版本只内置公开市场价。'}</p>
   <div class="scroll"><table class="stack"><thead><tr><th>编号</th><th>影响分类</th><th>品名</th><th>单位</th><th class="n">基准单价 (AED)</th><th>价格日期</th><th>匹配关键词</th><th>来源</th></tr></thead><tbody>` +
   LIB.map((b, i) => `<tr><td>${esc(b.id)}</td><td>${esc(b.cls)}</td><td>${esc(b.name)}</td><td><input data-li="${i}" data-f="unit" value="${esc(b.unit)}" style="width:70px;min-height:36px" aria-label="单位"></td><td class="n"><input type="number" step="any" data-li="${i}" data-f="rate" value="${b.rate ?? ''}" placeholder="待补" style="width:100px;min-height:36px" aria-label="基准单价"></td><td><input data-li="${i}" data-f="date" value="${esc(b.date)}" style="width:110px;min-height:36px" aria-label="价格日期"></td><td><input data-li="${i}" data-f="kw" value="${esc(b.kw)}" style="width:150px;min-height:36px" aria-label="匹配关键词"></td><td class="small"><input data-li="${i}" data-f="src" value="${esc(b.src)}" style="width:260px;min-height:36px" aria-label="来源">${b.url ? `<br><a href="${esc(b.url)}" target="_blank" rel="noopener">查看来源</a>` : ''}</td></tr>`).join('') +
-  `</tbody></table></div><p style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost" type="button" id="c-addlib">新增基准项</button><button class="btn ghost" type="button" id="c-resetlib">恢复内置基准库</button></p>`;
+  `</tbody></table></div><p style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost" type="button" id="c-addlib">新增基准项</button><button class="btn ghost" type="button" id="c-resetlib">恢复内置市场价</button>${PROJ.rows.length ? '<button class="btn ghost" type="button" id="c-clrproj">清除项目合同价</button>' : ''}</p>`;
 }
 function brkHTML() {
   if (!BRK.rows.length) return '<p class="empty">还没有上传材料分项表。点“下载材料分项模板”，按发票逐行填写每种材料的数量和单价后上传。</p>';
@@ -172,15 +180,46 @@ function brkHTML() {
 function onEdit(e) {
   const t = e.target;
   if (t.dataset.k) { const o = OVR[t.dataset.k] ??= {}; o[t.dataset.f] = t.type === 'checkbox' ? t.checked : t.value; save(LS.ovr, OVR); draw(); return; }
-  if (t.dataset.li != null) { const b = LIB[+t.dataset.li]; b[t.dataset.f] = t.dataset.f === 'rate' ? (t.value === '' ? null : +t.value) : t.value; save(LS.lib, LIB); }
+  if (t.dataset.li != null) { const b = LIB[+t.dataset.li]; b[t.dataset.f] = t.dataset.f === 'rate' ? (t.value === '' ? null : +t.value) : t.value; if (b.proj) save(LS.proj, PROJ); else save(LS.lib, MKT); }
 }
 root.addEventListener('change', e => onEdit(e));
 root.addEventListener('click', e => {
   const cv = e.target.closest('[data-cv]'); if (cv) { view = cv.dataset.cv; draw(); return; }
-  if (e.target.id === 'c-addlib') { const n = 'B' + String(LIB.length + 1).padStart(2, '0'); LIB.push({id: n, cls: '其它Others', name: '新基准项（请修改品名）', unit: '', rate: null, date: '', type: 'Material Price Increase', kw: '', src: '', url: ''}); save(LS.lib, LIB); draw(); }
-  if (e.target.id === 'c-resetlib') { LIB = LIB0.map(x => ({...x})); save(LS.lib, LIB); draw(); }
+  if (e.target.id === 'c-addlib') { const n = 'B' + String(MKT.length + 1).padStart(2, '0'); MKT.push({id: n, cls: '其它Others', name: '新基准项（请修改品名）', unit: '', rate: null, date: '', type: 'Material Price Increase', kw: '', src: '', url: ''}); save(LS.lib, MKT); relib(); draw(); }
+  if (e.target.id === 'c-resetlib') { MKT = LIB0.map(x => ({...x})); save(LS.lib, MKT); relib(); draw(); }
+  if (e.target.id === 'c-clrproj') { PROJ = {file: '', rows: []}; save(LS.proj, PROJ); relib(); draw(); }
   if (e.target.id === 'c-clrbrk') { BRK = {file: '', rows: []}; save(LS.brk, BRK); draw(); }
 });
+
+/* ---------- 基准价格库导入（项目合同价） ---------- */
+function importLib(f) {
+  if (!f || !need()) return;
+  f.arrayBuffer().then(buf => {
+    const wb = XLSX.read(buf, {type: 'array', cellFormula: true});
+    const ws = wb.Sheets['基准价格库'] || wb.Sheets[wb.SheetNames[0]];
+    const a = XLSX.utils.sheet_to_json(ws, {header: 1, defval: '', raw: true});
+    const hi = a.findIndex(r => r.some(c => /编号/.test(c)) && r.some(c => /单价/.test(c)));
+    if (hi < 0) throw new Error('没有找到“编号 / 单价”表头');
+    const H = a[hi].map(String), col = re => H.findIndex(h => re.test(h));
+    const c = {id: col(/编号/), cls: col(/分类/), name: col(/品名|规格/), unit: col(/单位/), rate: col(/单价/), date: col(/日期/), ok: col(/基准期/), sup: col(/供应商/), ref: col(/合同|报价编号/), file: col(/依据文件|文件/), kw: col(/关键词/), type: col(/影响类型/)};
+    const rows = [];
+    for (let i = hi + 1; i < a.length; i++) {
+      const r = a[i], g = k => c[k] >= 0 ? r[c[k]] : '';
+      if (!g('id') && !g('name')) continue;
+      let date = g('date'); if (typeof date === 'number') date = dstr(new Date(Math.round((date - 25569) * 864e5)));
+      date = String(date).slice(0, 10);
+      const d = toDate(date), inWin = d ? d >= BASE_FROM && d <= BASE_TO : /^是/.test(String(g('ok')));
+      // 依据文件列可能是 HYPERLINK 公式：取路径
+      let file = ''; if (c.file >= 0) { const cell = ws[XLSX.utils.encode_cell({r: i, c: c.file})]; const m = cell && cell.f && cell.f.match(/HYPERLINK\(\s*"([^"]+)"/i); file = m ? m[1] : String(g('file')); }
+      const rate = g('rate') === '' ? null : +g('rate');
+      rows.push({id: String(g('id') || 'P' + rows.length), cls: String(g('cls')), name: String(g('name')), unit: String(g('unit')), rate: isNaN(rate) ? null : rate, date, type: String(g('type') || 'Material Price Increase'),
+        kw: inWin ? String(g('kw')) : '', ok: inWin, proj: true, url: '',
+        src: [g('sup'), g('ref')].filter(Boolean).join('；') + (inWin ? '' : '；价格日期不在基准期内，仅作参考，需补基准期报价') + (file ? '；依据：' + file : '')});
+    }
+    if (!rows.length) throw new Error('表里没有价格行');
+    PROJ = {file: f.name, rows}; save(LS.proj, PROJ); relib(); view = 'lib'; draw();
+  }).catch(err => { $('c-msg').textContent = '基准价格库读取失败：' + err.message; });
+}
 
 /* ---------- 材料分项表：模板与上传 ---------- */
 const BH = ['发票号 Invoice No', '合同/订单号 LPO Ref', '期数 PC No', '供应商 Supplier', '物料描述 Description', '单位 Unit', '数量 Qty', '单价(不含税) Rate', '金额(不含税) Amount', '基准库编号 Baseline ID(可选)', '影响类型 Impact Type(可选)', '备注 Remark'];
