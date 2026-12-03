@@ -296,84 +296,43 @@ async function exportX() {
   };
   const SUB = `项目 J2002 · 索赔月份 ${month}（按收到发票日归月） · 基准期 2026-01-01 至 2026-03-31 · 金额单位 AED（不含税） · 生成日期 ${dstr(today)}`;
 
-  /* 1. 明细表 Details：公司 A–X 列 + 追溯列 Y–AJ */
+  /* 明细表 Details：按 2026-04 定稿格式（A–U 公司列 + V–Y 追溯列） */
   const ws = wb.addWorksheet('明细表|Details', {views: [{state: 'frozen', xSplit: 6, ySplit: 5, zoomScale: 90}], pageSetup: {orientation: 'landscape', paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0}});
-  title(ws, '战争索赔成本明细表  Detailed Cost Statements for War Reparations Claims', SUB, 24);
-  const W = [6, 11, 22, 14, 11, 36, 7, 10, 11, 13, 30, 11, 10, 11, 13, 32, 12, 10, 11, 13, 13, 11, 44, 10, 12, 10, 26, 16, 18, 22, 14, 12, 18, 13, 40, 34];
-  W.forEach((w, i) => { ws.getColumn(i + 1).width = w; });
-  const G = [[1, 1, 'No\n序号'], [2, 2, 'Impact Category\n影响类别'], [3, 3, 'Impact Type\n影响类型'], [4, 4, 'Impact Classification\n影响分类'], [5, 5, 'Impact Period\n影响周期'], [6, 6, 'Description\n描述'], [7, 7, 'Unit\n单位'], [8, 10, 'Standard Cost 标准成本'], [11, 15, 'Original Procurement Price 原采购价（基准期市场价）'], [16, 22, 'Actual Procurement Price 现采购价'], [23, 23, 'Supporting Documents\n支撑文件 / 附件'], [24, 24, 'Remark\n涨幅'], [25, 36, '追溯信息 Traceability（公司格式之外，供核对）']];
-  const S2 = {8: 'Qty 量', 9: 'Rate 单价', 10: 'Amount 总额', 11: 'Supplier / Source\n供应商 / 来源', 12: 'Price Date\n价格日期', 13: 'Qty 量', 14: 'Rate 单价', 15: 'Amount 总额', 16: 'Supplier\n供应商', 17: 'Contract Date\n合同日期（LPO 签订）', 18: 'Qty 量', 19: 'Rate 单价', 20: 'Amount 总额', 21: 'Difference\n差额', 22: 'Settlement\n结算月份', 25: '收到发票日', 26: '索赔月份', 27: '合同 / 订单号 LPO', 28: '发票号', 29: 'HWSP 收票登记号', 30: 'JSD 结算流程号', 31: 'JSD 当期结算\n（不含税）', 32: '核对差异\nT − JSD', 33: '付款状态 / 支票号', 34: '资料提交截止\n收票日 + 28 天', 35: '基准价来源', 36: '提示'};
-  for (const [a, b, t] of G) { if (b > a || a >= 25) { ws.mergeCells(4, a, 4, b); } else ws.mergeCells(4, a, 5, a); ws.getCell(4, a).value = t; }
-  for (let c = 1; c <= 36; c++) { if (S2[c]) ws.getCell(5, c).value = S2[c]; head(ws.getCell(4, c), c >= 25 ? GREY : NAVY); head(ws.getCell(5, c), c >= 25 ? GREY : BLUE); }
+  title(ws, '战争索赔成本明细表  Detailed Cost Statements for War Reparations Claims', SUB, 21);
+  [6, 11, 22, 14, 11, 40, 8, 28, 12, 10, 11, 13, 32, 12, 10, 11, 13, 13, 11, 9, 46, 12, 10, 26, 22].forEach((w, i) => { ws.getColumn(i + 1).width = w; });
+  const G = [[1, 1, 'No\n序号'], [2, 2, 'Impact Category\n影响类别'], [3, 3, 'Impact Type\n影响类型'], [4, 4, 'Impact Classification\n影响分类'], [5, 5, 'Impact Period\n影响周期'], [6, 6, 'Description\n描述'], [7, 7, 'Unit\n单位'], [8, 12, 'Original Procurement Price 原采购价（基准期市场价）'], [13, 19, 'Actual Procurement Price 现采购价'], [20, 20, 'Remark\n涨幅'], [21, 21, 'Supporting Documents\n支撑文件 / 附件'], [22, 25, '追溯信息 Traceability（公司格式之外，供核对）']];
+  const S2 = {8: 'Supplier / Source\n供应商 / 来源', 9: 'Price Date\n价格日期', 10: 'Qty 量', 11: 'Rate 单价', 12: 'Amount 总额', 13: 'Supplier\n供应商', 14: 'LPO Date\n合同签订日期', 15: 'Qty 量', 16: 'Rate 单价', 17: 'Amount 总额', 18: 'Difference\n差额', 19: 'Settlement\n结算月份', 22: '收到发票日', 23: '索赔月份', 24: '合同 / 订单号 LPO', 25: 'JSD 结算流程号'};
+  for (const [a, b, t] of G) { if (b > a || a >= 22) ws.mergeCells(4, a, 4, b); else ws.mergeCells(4, a, 5, a); ws.getCell(4, a).value = t; }
+  for (let c = 1; c <= 25; c++) { if (S2[c]) ws.getCell(5, c).value = S2[c]; head(ws.getCell(4, c), c >= 22 ? GREY : NAVY); head(ws.getCell(5, c), c >= 22 ? GREY : BLUE); }
   ws.getRow(4).height = 32; ws.getRow(5).height = 32;
   const first = 6;
   L.forEach((l, i) => {
-    const r = l.r, b = l.lib || {}, n = first + i, row = ws.getRow(n);
-    const v = [i + 1, 'Direct', l.type, b.cls || '', U(period), l.it.desc, b.unit || l.it.unit, l.qty, l.brate, null, b.src ? b.src.split(/[；：]/)[0] : '', b.date || '', l.qty, l.brate, null, r.name, cdOf(r.lpo) ? U(toDate(cdOf(r.lpo).date)) : null, l.qty, l.rate, null, null, flowMonth(r.jsdno),
-      `付款包 ${pcDir(r)}（发票、送货单、Att.2）；LPO ${r.lpo}；HWSP ${r.hwsp}`, null, U(r.invd), month, r.lpo, r.inv, r.hwsp, r.jsdno, r.jsd, null, r.chno ? (r.tt ? 'TT' : '支票 ' + r.chno) : (r.jfkst ? 'JFK ' + r.jfkst : '未支付'), U(l.deadline), b.src || '', l.issues.join('；')];
+    const r = l.r, b = l.lib || {}, n = first + i, row = ws.getRow(n), has = l.brate != null, cd = cdOf(r.lpo);
+    const v = [i + 1, 'Direct', l.type, has ? (b.cls || '') : '', U(period), l.it.desc, l.it.unit || b.unit || '',
+      has ? (b.src ? b.src.split(/[；：]/)[0] : '') : '需补报价', has ? (toDate(b.date) ? U(toDate(b.date)) : (b.date || '')) : '', null, has ? l.brate : null, null,
+      r.name, cd ? U(toDate(cd.date)) : null, l.qty, l.rate, null, null, flowMonth(r.jsdno), null,
+      `付款包 ${pcDir(r)}（发票、送货单、Att.2）；LPO ${r.lpo}；HWSP ${r.hwsp}`, U(r.invd), month, r.lpo, r.jsdno];
     v.forEach((x, c) => { row.getCell(c + 1).value = x; });
-    row.getCell(10).value = {formula: `H${n}*I${n}`, result: l.O}; row.getCell(15).value = {formula: `M${n}*N${n}`, result: l.O};
-    row.getCell(20).value = {formula: `R${n}*S${n}`, result: l.amt}; row.getCell(21).value = {formula: `T${n}-O${n}`, result: l.U};
-    row.getCell(24).value = {formula: `IF(O${n}=0,"",T${n}/O${n}-1)`}; row.getCell(32).value = {formula: `T${n}-AE${n}`};
-    for (let c = 1; c <= 36; c++) {
+    row.getCell(10).value = {formula: `O${n}`, result: l.qty}; row.getCell(12).value = {formula: `J${n}*K${n}`, result: l.O};
+    row.getCell(17).value = {formula: `O${n}*P${n}`, result: l.amt}; row.getCell(18).value = {formula: `Q${n}-L${n}`, result: l.U};
+    row.getCell(20).value = {formula: `IF(L${n}=0,"",Q${n}/L${n}-1)`};
+    for (let c = 1; c <= 25; c++) {
       const cell = row.getCell(c);
-      body(cell, i, [8, 9, 10, 13, 14, 15, 18, 19, 20, 21, 31, 32].includes(c) ? NUM : c === 24 ? PCT : [5, 17, 25, 34].includes(c) ? DATE : null);
+      body(cell, i, [10, 11, 12, 15, 16, 17, 18].includes(c) ? NUM : c === 20 ? PCT : [5, 9, 14, 22].includes(c) ? DATE : null);
       if (c === 1) cell.alignment = {horizontal: 'center', vertical: 'top'};
-      if (c === 21 && (l.U || 0) > 0) cell.font = F({bold: true, color: {argb: 'FFC00000'}});
-      if (c === 36 && l.issues.length) cell.font = F({color: {argb: 'FFC00000'}});
+      if (c === 8 && !has) cell.font = F({color: {argb: 'FFC00000'}});
+      if (c === 18 && (l.U || 0) > 0) cell.font = F({bold: true, color: {argb: 'FFC00000'}});
     }
   });
   const tr = first + L.length;
   ws.mergeCells(tr, 1, tr, 6); ws.getCell(tr, 1).value = 'Total 总和';
-  for (const c of ['J', 'O', 'T', 'U']) ws.getCell(c + tr).value = L.length ? {formula: `SUM(${c}${first}:${c}${tr - 1})`} : 0;
-  ws.getCell('X' + tr).value = {formula: `IF(O${tr}=0,"",T${tr}/O${tr}-1)`};
-  for (let c = 1; c <= 36; c++) { const cell = ws.getCell(tr, c); cell.font = F({bold: true}); cell.fill = fill(TOT); cell.border = BOX; if ([10, 15, 20, 21].includes(c)) cell.numFmt = NUM; if (c === 24) cell.numFmt = PCT; }
+  for (const c of ['L', 'Q', 'R']) ws.getCell(c + tr).value = L.length ? {formula: `SUM(${c}${first}:${c}${tr - 1})`} : 0;
+  ws.getCell('T' + tr).value = {formula: `IF(L${tr}=0,"",Q${tr}/L${tr}-1)`};
+  for (let c = 1; c <= 25; c++) { const cell = ws.getCell(tr, c); cell.font = F({bold: true}); cell.fill = fill(TOT); cell.border = BOX; if ([12, 17, 18].includes(c)) cell.numFmt = NUM; if (c === 20) cell.numFmt = PCT; }
   ws.getRow(tr).height = 22;
-  ws.autoFilter = {from: {row: 5, column: 1}, to: {row: Math.max(tr - 1, 5), column: 36}};
+  ws.autoFilter = {from: {row: 5, column: 1}, to: {row: Math.max(tr - 1, 5), column: 25}};
   const note = tr + 2;
-  ['说明：', '1. 原采购价取基准期（2026-01-01 至 2026-03-31）市场价或项目合同价，来源见“基准价格库”；现采购价取付款包 Att.2 / 发票的分项单价。', '2. 差额 U = T − O；涨幅 X = T / O − 1。追溯列 Y–AJ 为核对用，提交公司时可隐藏。'].forEach((t, k) => { ws.mergeCells(note + k, 1, note + k, 24); const c = ws.getCell(note + k, 1); c.value = t; c.font = F({size: 9, color: {argb: MUTE}, bold: k === 0}); });
-
-  /* 2. 汇总 Summary */
-  const ss = wb.addWorksheet('汇总 Summary', {views: [{showGridLines: false}]});
-  title(ss, '汇总 Summary', SUB, 6);
-  const tot = {O: L.reduce((s, l) => s + (l.O || 0), 0), T: L.reduce((s, l) => s + (l.amt || 0), 0), U: L.reduce((s, l) => s + (l.U || 0), 0)};
-  const kp = [['纳入索赔行数', L.length, '0'], ['原采购总额', tot.O, NUM], ['现采购总额', tot.T, NUM], ['索赔差额', tot.U, NUM], ['平均涨幅', tot.O ? tot.U / tot.O : 0, PCT]];
-  kp.forEach(([k, v, f], c) => { const a = ss.getCell(4, c + 1), b = ss.getCell(5, c + 1); a.value = k; a.font = F({color: {argb: MUTE}}); b.value = v; b.numFmt = f; b.font = F({size: 16, bold: true, color: {argb: c === 3 ? 'FFC00000' : NAVY}}); b.border = {bottom: {style: 'medium', color: {argb: NAVY}}}; });
-  ss.getRow(5).height = 26;
-  const grp = f => { const o = {}; for (const l of L) { const k = f(l); (o[k] ??= {n: 0, O: 0, T: 0, U: 0}); o[k].n++; o[k].O += l.O || 0; o[k].T += l.amt || 0; o[k].U += l.U || 0; } return Object.entries(o).sort((a, b) => b[1].U - a[1].U).map(([k, v]) => [k, v.n, v.O, v.T, v.U, v.O ? v.U / v.O : 0]); };
-  const cols = n => [[n, 40], ['行数', 8, '0'], ['原采购总额', 18, NUM], ['现采购总额', 18, NUM], ['差额', 18, NUM], ['涨幅', 10, PCT]];
-  let r = 7; ss.getCell(r, 1).value = '按影响类型'; ss.getCell(r, 1).font = F({size: 12, bold: true, color: {argb: NAVY}});
-  r = table(ss, r + 1, cols('影响类型 Impact Type'), grp(l => l.type)) + 2;
-  ss.getCell(r, 1).value = '按类别（材料 / 机械 / 行政）'; ss.getCell(r, 1).font = F({size: 12, bold: true, color: {argb: NAVY}});
-  r = table(ss, r + 1, cols('类别'), grp(l => l.r.cat || '')) + 2;
-  ss.getCell(r, 1).value = '按供应商'; ss.getCell(r, 1).font = F({size: 12, bold: true, color: {argb: NAVY}});
-  r = table(ss, r + 1, cols('供应商'), grp(l => l.r.name)) + 2;
-  const todo = LINES.filter(l => l.issues.length);
-  ss.getCell(r, 1).value = `待处理（${todo.length} 行：未纳入或有提示）`; ss.getCell(r, 1).font = F({size: 12, bold: true, color: {argb: 'FFC00000'}});
-  table(ss, r + 1, [['发票号', 40], ['供应商', 8], ['合同 / 订单号', 18], ['材料', 18], ['提示', 18], ['是否纳入', 10]], todo.map(l => [l.r.inv, l.r.name, l.r.lpo, l.it.desc, l.issues.join('；'), l.inc ? '是' : '否']));
-  ss.getColumn(2).width = 34; ss.getColumn(3).width = 26; ss.getColumn(4).width = 36; ss.getColumn(5).width = 40;
-
-  /* 3. 发票追溯清单 */
-  const wi = wb.addWorksheet('发票追溯清单', {views: [{state: 'frozen', xSplit: 3, ySplit: 4}]});
-  title(wi, '发票追溯清单', SUB, 10);
-  const seen = new Set(), IR = [];
-  for (const l of LINES) { const x = l.r, k = x.inv + '|' + x.lpo + '|' + x.jsdno + '|' + x.jsd; if (seen.has(k)) continue; seen.add(k); IR.push([x.invd, x.name, x.lpo, x.cat || '', x.scope, x.type, x.htd, x.cost, x.ipc, x.period, x.inv, x.hwsp, x.jsd, x.jsdno, x.jsdst, x.jfk, x.jfkno, x.jfkst, x.chno, x.tt ? 'TT' : x.chd, LINES.some(y => y.r === x && y.inc) ? '是' : '否']); }
-  table(wi, 4, [['收到发票日', 12, DATE], ['供应商', 34], ['合同 / 订单号', 26], ['类别', 8], ['工作范围', 24], ['合同类型', 12], ['HTD 合同录入流程号', 24], ['成本代码', 14], ['期数', 6], ['计量周期', 12, DATE], ['发票号', 18], ['HWSP 收票登记号', 20], ['JSD 当期结算（不含税）', 16, NUM], ['JSD 流程号', 22], ['JSD 状态', 11], ['JFK 当期支付（含税）', 16, NUM], ['JFK 流程号', 22], ['JFK 状态', 11], ['支票号', 12], ['支票日期', 12, DATE], ['纳入索赔', 9]], IR);
-  wi.autoFilter = {from: {row: 4, column: 1}, to: {row: 4 + IR.length, column: 21}};
-
-  /* 4. 基准价格库 */
-  const wl = wb.addWorksheet('基准价格库', {views: [{state: 'frozen', ySplit: 4}]});
-  title(wl, '基准价格库（基准期 2026-01-01 至 2026-03-31）', '项目合同价来自本机导入的「基准价格库」；公开市场价为内置；期外价格仅作参考', 9);
-  const used = new Set(L.map(l => l.lib && l.lib.id).filter(Boolean));
-  table(wl, 4, [['编号', 8], ['影响分类', 14], ['品名', 36], ['单位', 8], ['基准单价 (AED)', 14, NUM], ['价格日期', 12], ['本月是否引用', 10], ['影响类型', 24], ['来源 / 依据文件', 90]], LIB.map(b => [b.id, b.cls, b.name, b.unit, b.rate ?? '待补报价', b.date, used.has(b.id) ? '是' : '', b.type, [b.src, b.url].filter(Boolean).join('；')]));
-  wl.autoFilter = {from: {row: 4, column: 1}, to: {row: 4 + LIB.length, column: 9}};
-
-  /* 5. 附件索引 */
-  const wa = wb.addWorksheet('附件索引', {views: [{state: 'frozen', ySplit: 4}]});
-  title(wa, '附件索引', '结算文件夹路径为《输入》下的类别目录（01-材料 / 02-机械 / 03-行政）之后的部分', 5);
-  const CD = {'材料': '01-材料采购-付款凭证', '机械': '02-机械采购-付款凭证', '行政': '03-行政采购-付款凭证'};
-  const AX = L.flatMap((l, i) => { const d = (CD[l.r.cat] ? CD[l.r.cat] + '/' : '') + pcDir(l.r); return [['付款包：发票（RECEIVED 收票章）', d], ['付款包：送货单（QC CHECKED）', d], ['付款包：Att.2 结算清单', d], ['现合同 LPO', d.replace(/PC\d+\/$/, '')], ['基准期报价 / 市场价依据', (l.lib && (l.lib.url || (l.lib.src || '').split('依据：')[1])) || '']].map(([n, p]) => [i + 1, l.r.inv, n, p, '']); });
-  table(wa, 4, [['明细序号', 9, '0'], ['发票号', 18], ['文件类型', 30], ['结算文件夹路径', 90], ['页码 / 说明（请填写）', 26]], AX);
+  ['说明：', '1. 原采购价取基准期（2026-01-01 至 2026-03-31）项目合同价或公开市场价；“需补报价”表示尚无基准期价格。现采购价取付款包 Att.2 / 发票分项单价，原采购数量同现采购数量。', '2. 差额 R = Q − L；涨幅 T = Q / L − 1。V–Y 为追溯列，提交公司时可隐藏。'].forEach((t, k) => { ws.mergeCells(note + k, 1, note + k, 21); const c = ws.getCell(note + k, 1); c.value = t; c.font = F({size: 9, color: {argb: MUTE}, bold: k === 0}); });
 
   for (const sh of wb.worksheets) sh.properties.defaultRowHeight = 18;
   const buf = await wb.xlsx.writeBuffer();
