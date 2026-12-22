@@ -1,16 +1,26 @@
 /* ===== 可修改的选项清单 =====
-   区域来自《ROAD NAME WITH PART》分区图；工作类别为初稿，可增删。
+   位置来自 ZONE 图纸和 ROAD NAME WITH PART 分区图；工作类别为初稿，可增删。
    每项都有中文 zh 和英文 en。改完保存、推送到 GitHub 即生效。 */
 window.LISTS = {
-  /* 区域分组 */
-  areaGroups: [
-    { id: 'road', zh: '道路', en: 'Roads',
-      items: [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,28,29,30,31,32,33,34,35].map(n => 'ROAD ' + n) },
-    { id: 'ra', zh: '环岛', en: 'Roundabouts', items: Array.from({length: 12}, (_, i) => 'RA ' + (i + 1)) },
-    { id: 'ta', zh: 'TA', en: 'TA', items: ['TA 01', 'TA 02'] },
-    { id: 'site', zh: '场区设施', en: 'Site facilities',
-      items: ['Site Office', 'Office Road', 'Store Area', 'Rest Area', 'Military Area'] }
+  /* 操作手点选的位置：Zone / Phase / 场区（来自 ZONE 图纸）。
+     roads = 这一块包含的道路（来自 ROAD NAME WITH PART，目测对照的初稿，可改），工长补细位置时优先显示。 */
+  zones: [
+    { id: 'Z01', name: 'Zone 01', sub: 'Phase 2A / 2B',
+      roads: ['ROAD 4', 'ROAD 5', 'ROAD 6', 'ROAD 7', 'ROAD 8', 'ROAD 9', 'RA 1', 'RA 2', 'RA 3', 'RA 4'] },
+    { id: 'Z02', name: 'Zone 02', sub: 'Phase 1A / 1B / 1C',
+      roads: ['ROAD 1', 'ROAD 19', 'ROAD 20', 'ROAD 21', 'ROAD 22', 'ROAD 23', 'ROAD 25', 'RA 9', 'RA 11', 'RA 12'] },
+    { id: 'P3B', name: 'Phase 3B', sub: '3B / 3B-A-1', roads: 'GREEN' },
+    { id: 'P4A', name: 'Phase 4A', sub: '4A-1 / 4A-2', roads: 'GREEN' },
+    { id: 'P4B', name: 'Phase 4B', sub: '', roads: 'GREEN' },
+    { id: 'STORE', name: 'Store', sub: '', roads: [] },
+    { id: 'PRECAST', name: 'Precast', sub: '', roads: [] }
   ],
+  /* 绿色区域（Priority 3）的道路，3B/4A/4B 共用 */
+  greenRoads: ['ROAD 2', 'ROAD 3', 'ROAD 10', 'ROAD 11', 'ROAD 12', 'ROAD 13', 'ROAD 14', 'ROAD 15', 'ROAD 16', 'ROAD 17', 'ROAD 18', 'ROAD 24',
+    'ROAD 28', 'ROAD 29', 'ROAD 30', 'ROAD 31', 'ROAD 32', 'ROAD 33', 'ROAD 34', 'ROAD 35', 'RA 5', 'RA 6', 'RA 7', 'RA 8', 'RA 10', 'TA 01', 'TA 02'],
+  /* 全部道路（工长选“其他道路”时用） */
+  allRoads: [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,28,29,30,31,32,33,34,35].map(n => 'ROAD ' + n)
+    .concat(Array.from({length: 12}, (_, i) => 'RA ' + (i + 1)), ['TA 01', 'TA 02']),
   /* 有分段（PART）的道路 */
   parts: {
     'ROAD 1': ['PART-01', 'PART-02', 'PART-03', 'PART-04'],

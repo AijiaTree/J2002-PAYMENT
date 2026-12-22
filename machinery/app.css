@@ -145,3 +145,29 @@ table.sum{width:100%;border-collapse:collapse;background:var(--card);border-radi
 }
 @media(max-width:600px){.sum .sup{display:none}.sum th,.sum td{padding:7px 5px}}
 @media(max-width:420px){.tb{grid-template-columns:3.6em 1fr auto 1fr 2.4em;gap:5px}.tm{font-size:21px}.hbar b{font-size:24px}}
+/* 换地方 / 时间轴 / 水车趟数 / 工长分段核对 */
+.now{border:3px solid var(--ink)}
+.nowz{font-size:34px;font-weight:900;line-height:1.1}
+.nowf{font-size:16px;color:var(--mut);margin:2px 0 4px}.nowf b{color:var(--ink)}
+.moved{min-height:70px;font-size:24px;margin-top:10px}
+b.q{display:block;font-size:22px;margin-bottom:10px}
+.sgr{display:grid;grid-template-columns:5.4em 1fr auto auto;gap:8px;align-items:center;padding:7px 0;border-bottom:1px dashed var(--line)}
+.sgr:last-child{border:0}
+.tm.sm{min-height:46px;font-size:18px;border-radius:12px}
+.sgz{text-align:left;background:var(--bg);border-radius:12px;padding:6px 10px;min-height:46px;width:100%}
+.sgz b{display:block;font-size:17px}.sgz small{display:block;font-size:13px;color:var(--mut)}
+.sgz:disabled{opacity:1;background:none}
+.tripg{display:grid;gap:8px}
+.trip{display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center;background:var(--bg);border-radius:14px;padding:8px 10px;border:3px solid transparent}
+.trip.on{border-color:var(--yel);background:var(--yel2)}
+.trip b{display:block;font-size:18px}.trip small{color:var(--mut);font-weight:700}
+.st.plus{width:70px;font-size:22px}
+.sgc{border:2px solid var(--line);border-radius:14px;padding:10px;margin:8px 0}
+.sgc.other{opacity:.6;background:var(--bg)}.sgc.ok{border-color:var(--ok)}
+.sgh{display:grid;grid-template-columns:5.4em 1fr auto;gap:8px;align-items:center}
+.sgb .wfb.need{background:var(--red2);color:#8a140c}
+.sgs{font-size:13px;color:var(--mut);margin-top:6px;font-weight:700}.sgc.ok .sgs{color:var(--ok)}
+.chip.todo{background:var(--red);color:#fff}
+.st-open{background:#eef3ff;color:#2a4a9a}
+@media(max-width:420px){.nowz{font-size:28px}.sgr,.sgh{grid-template-columns:4.6em 1fr auto auto}}
+.mrowb{flex-wrap:wrap}.mrowb>span:first-child{flex:1 1 55%}.mrowb .r{margin-left:auto;flex-wrap:wrap;justify-content:flex-end}
