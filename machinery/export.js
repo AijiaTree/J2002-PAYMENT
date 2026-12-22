@@ -1,6 +1,6 @@
 /* 月度导出：CID-EP-F-03 月度工时卡（加 B/D 栏）、结算汇总、分析数据、二维码 */
 window.EXPORT = (() => {
-  const { t, esc, pad, r2, fh, gross, bdHours, wfLabel, toast, download } = U;
+  const { t, esc, pad, r2, fh, gross, bdHours, segLabel, segCalc, zoneName, toast, download } = U;
   const L = LISTS;
   const E = { month: '', ts: [], bds: [], sel: null, unapproved: false, loaded: '' };
   const zh = () => U.lang() === 'zh';
@@ -32,12 +32,15 @@ window.EXPORT = (() => {
       if (!use(ts)) { rows.push({ d, sunday }); continue; }
       const g = gross(ts), bd = bdHours(E.bds, m.id, date), wh = Math.max(0, r2(g - bd));
       if (wh > 0) wd++; tot += wh; tbd += bd;
-      const lines = (ts.lines || []).map(l => { const wf = S.wfs.find(w => w.id === l.wf); return wfLabelEn(wf) + (m.by_trip ? ` (${l.trips || 0} trip)` : (ts.lines.length > 1 ? ` (${fh(l.hours)}h)` : '')); }).join('; ');
-      rows.push({ d, sunday, am: ts.am, pm: ts.pm, nt: ts.nt, wh, bd, sup: pname(ts.foreman_id), op: pname(ts.operator_id || m.operator), work: lines + (ts.ot ? ` [OT: ${t2en(ts.ot)}]` : ''), status: ts.status });
+      const segs = segsOf(ts, m), hrs = segCalc(ts, m.by_trip, E.bds.filter(b => b.machine_id === m.id && b.date === date && b.status === 'confirmed'));
+      const lines = segs.map(({ sg, i }) => segLabel(sg, true) + (m.by_trip ? ` (${sg.n} trip)` : (segs.length > 1 ? ` (${fh(hrs[i].h)}h)` : ''))).join('; ');
+      const sups = [...new Set(segs.map(({ sg }) => pname(sg.foreman || m.foreman)).filter(Boolean))].join(', ');
+      rows.push({ d, sunday, am: ts.am, pm: ts.pm, nt: ts.nt, wh, bd, sup: sups, op: pname(ts.operator_id || m.operator), work: lines + (ts.ot ? ` [OT: ${t2en(ts.ot)}]` : ''), status: ts.status });
     }
     return { m, rows, wd, tot: r2(tot), tbd: r2(tbd), skipped, amount: r2(tot * rateH(m)), operator: pname(m.operator) };
   }
-  const wfLabelEn = wf => { if (!wf) return ''; const c = L.cats.find(x => x.id === wf.cat); return [wf.area + (wf.part ? ' ' + wf.part : ''), c ? c.en : wf.cat, wf.detail].filter(Boolean).join(' · '); };
+  /* 有效的段：普通机械按开始时间排序；水车只取趟数 > 0 的 */
+  const segsOf = (ts, m) => { const a = (ts.segs || []).map((sg, i) => ({ sg, i })); return m.by_trip ? a.filter(x => x.sg.n > 0) : a.sort((x, y) => U.mins(x.sg.from || '00:00') - U.mins(y.sg.from || '00:00')); };
   const t2en = k => ({ ot1: 'No lunch break', ot2: 'Urgent work', ot3: 'Night work', ot4: 'Other' }[k] || k);
 
   function view(S) {
@@ -129,18 +132,17 @@ window.EXPORT = (() => {
     for (const ts of E.ts.filter(use).sort((a, b) => (a.date + a.machine_id).localeCompare(b.date + b.machine_id))) {
       const m = S.machines.find(x => x.id === ts.machine_id) || { reg: ts.machine_id };
       const g = gross(ts), bd = bdHours(E.bds, ts.machine_id, ts.date), n = Math.max(0, r2(g - bd));
-      const lines = ts.lines && ts.lines.length ? ts.lines : [{ wf: '' }];
-      const tripSum = lines.reduce((s, l) => s + (+l.trips || 0), 0), hourSum = lines.reduce((s, l) => s + (+l.hours || 0), 0);
-      for (const l of lines) {
-        const wf = S.wfs.find(w => w.id === l.wf) || {}, c = L.cats.find(x => x.id === wf.cat) || {};
-        const alloc = m.by_trip ? (tripSum ? n * (+l.trips || 0) / tripSum : n / lines.length) : (hourSum ? n * (+l.hours || 0) / hourSum : n / lines.length);
-        out.push([ts.date, m.reg, m.type, m.capacity || '', m.supplier || '', m.hire || '', m.lpo || '', pname(ts.operator_id || m.operator), pname(ts.foreman_id), pname(ts.se_id),
-          wf.area || '', wf.part || '', c.en || wf.cat || '', c.zh || '', wf.detail || '', m.by_trip ? (+l.trips || 0) : '', r2(alloc), r2(g), r2(bd), r2(n), ts.ot ? t2en(ts.ot) : '', ts.status]);
+      const segs = segsOf(ts, m), hrs = segCalc(ts, m.by_trip, E.bds.filter(b => b.machine_id === ts.machine_id && b.date === ts.date && b.status === 'confirmed'));
+      for (const { sg, i } of segs) {
+        const c = L.cats.find(x => x.id === sg.cat) || {};
+        out.push([ts.date, m.reg, m.type, m.capacity || '', m.supplier || '', m.hire || '', m.lpo || '', pname(ts.operator_id || m.operator),
+          m.by_trip ? '' : sg.from || '', zoneName(sg.zone), pname(sg.foreman || m.foreman), sg.road || '', sg.part || '', c.en || sg.cat || '', c.zh || '', sg.detail || '',
+          m.by_trip ? (+sg.n || 0) : '', hrs[i].h, r2(hrs[i].bd), r2(g), r2(bd), r2(n), pname(sg.ok_by), pname(ts.se_id), ts.ot ? t2en(ts.ot) : '', ts.status]);
       }
     }
     return out;
   }
-  const HEAD = ['Date', 'Reg No.', 'Machine', 'Capacity', 'Supplier', 'Hire', 'LPO', 'Operator', 'Foreman', 'Approved by (SE)', 'Area', 'Part', 'Work type', '工作类别', 'Detail', 'Trips', 'Allocated hours', 'Day gross hours', 'Day B/D hours', 'Day billable hours', 'Overtime reason', 'Status'];
+  const HEAD = ['Date', 'Reg No.', 'Machine', 'Capacity', 'Supplier', 'Hire', 'LPO', 'Operator', 'From', 'Zone', 'Called by (foreman)', 'Road', 'Part', 'Work type', '工作类别', 'Detail', 'Trips', 'Segment hours', 'Segment B/D', 'Day gross hours', 'Day B/D hours', 'Day billable hours', 'Checked by', 'Approved by (SE)', 'Overtime reason', 'Status'];
   async function data(S) {
     const rows = analysisRows(S);
     if (!rows.length) return toast(t('empty'));
@@ -148,7 +150,7 @@ window.EXPORT = (() => {
       const wb = new ExcelJS.Workbook(), ws = wb.addWorksheet('Machinery ' + E.month);
       ws.addRow(HEAD); rows.forEach(r => ws.addRow(r));
       ws.getRow(1).font = { bold: true }; ws.views = [{ state: 'frozen', ySplit: 1 }];
-      ws.columns.forEach((c, i) => { c.width = [11, 10, 18, 10, 30, 9, 22, 22, 14, 14, 13, 9, 24, 12, 16, 7, 10, 10, 10, 10, 16, 10][i] || 12; });
+      ws.columns.forEach((c, i) => { c.width = [11, 10, 18, 10, 30, 9, 22, 22, 7, 10, 16, 10, 9, 24, 12, 16, 7, 10, 10, 10, 10, 10, 14, 14, 16, 10][i] || 12; });
       const buf = await wb.xlsx.writeBuffer();
       return download(`Machinery-Data-J2002-${E.month}.xlsx`, new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
     }

@@ -33,7 +33,15 @@ window.U = (() => {
     confirmBd: ['确认扣除', 'Confirm deduction'], rejectBd: ['不算故障', 'Not a breakdown'], bd_open: ['故障中', 'Open'], bd_pending: ['待确认', 'To confirm'], bd_confirmed: ['已确认', 'Confirmed'], bd_rejected: ['不扣除', 'Rejected'],
     reportedBy: ['上报人', 'Reported by'], saved: ['已保存', 'Saved'], submitted: ['已提交', 'Submitted'], failed: ['保存失败，请检查网络再试', 'Could not save. Check the network and retry.'],
     empty: ['暂无', 'Nothing yet'], all: ['全部', 'All'], month: ['月份', 'Month'], active: ['在用', 'Active'], inactive: ['停用', 'Inactive'],
-    loading: ['正在读取…', 'Loading…'], refresh: ['刷新', 'Refresh']
+    loading: ['正在读取…', 'Loading…'], refresh: ['刷新', 'Refresh'],
+    moved: ['换地方', 'Moved'], nowAt: ['现在在', 'Now at'], calledBy: ['谁叫的', 'Called by'], whereToday: ['今天在哪里？', 'Where are you today?'],
+    pickZone: ['去了哪里？', 'Where are you now?'], pickFm: ['哪位工长叫的？', 'Which foreman called you?'], timeline: ['今天的记录', "Today's record"],
+    forFm: ['现在给谁干活', 'Working for'], callMachine: ['调用机械', 'Call a machine'], toCheck: ['待你核对', 'To check'], road: ['道路（选填）', 'Road (optional)'],
+    otherRoads: ['其他道路', 'Other roads'], split: ['+ 插入一次换地方', '+ Insert a move'], st_open: ['填写中', 'In progress'], segOk: ['已核对', 'Checked'],
+    segTodo: ['待核对', 'To check'], needCat: ['每段都要选工作类别', 'Choose a work type for every segment'], fromTime: ['几点开始', 'From'],
+    change: ['改', 'Change'], delSeg: ['删除这段', 'Delete'], notSet: ['未选', 'Not set'], tripsTap: ['每到一个地方，点那个地方的 +1', 'Tap +1 at each stop'],
+    confirmMine: ['确认我的部分', 'Confirm my part'], pickMachine: ['选机械', 'Choose machine'], mine: ['我的', 'Mine'], segs: ['段', 'segments'],
+    waitOthers: ['等其他工长核对', 'Waiting for other foremen'], whatWork: ['干什么活？', 'What work?'], callTime: ['从几点开始？', 'From what time?']
   };
   let lang = localStorage.getItem('mts_lang') || 'zh';
   const t = k => (DICT[k] || [k, k])[lang === 'zh' ? 0 : 1];
@@ -71,7 +79,32 @@ window.U = (() => {
   const bdPending = (bds, mid, date) => bds.filter(b => b.machine_id === mid && b.date === date && (b.status === 'open' || b.status === 'pending')).length;
 
   const catOf = id => L.cats.find(c => c.id === id);
-  const wfLabel = wf => wf ? [wf.area + (wf.part ? ' ' + wf.part : ''), L2(catOf(wf.cat)) || wf.cat, wf.detail].filter(Boolean).join(' · ') : '—';
+  const zoneOf = id => L.zones.find(z => z.id === id);
+  const zoneName = id => (zoneOf(id) || {}).name || id || '';
+  const roadsOf = id => { const z = zoneOf(id); if (!z) return []; return z.roads === 'GREEN' ? L.greenRoads : (z.roads || []); };
+  /* 一段的说明：Zone · 道路 · 工作类别 · 细节 */
+  const segLabel = (sg, en) => sg ? [zoneName(sg.zone), sg.road ? sg.road + (sg.part ? ' ' + sg.part : '') : '', (en ? (catOf(sg.cat) || {}).en : L2(catOf(sg.cat))) || '', sg.detail].filter(Boolean).join(' · ') : '—';
+
+  /* 每段的工时：段的时间区间 ∩ 上班时间段（午休自动不算）− 落在这段里的已确认故障。
+     水车（按趟）：当天计费工时按趟数比例分。返回与 ts.segs 同顺序的 [{g, bd, h}]。 */
+  const ovl = (a, b, c, d) => Math.max(0, Math.min(b, d) - Math.max(a, c));
+  function blocksOf(ts) { return ['am', 'pm', 'nt'].map(k => ts && ts[k]).filter(x => x && x[0] && x[1]).map(([s, e]) => { const x = mins(s); let y = mins(e); if (y < x) y += 1440; return [x, y]; }); }
+  function segCalc(ts, byTrip, bdsConfirmed) {
+    const segs = (ts && ts.segs) || [], B = blocksOf(ts);
+    const G = B.reduce((s, [x, y]) => s + (y - x), 0) / 60, BD = bdsConfirmed.reduce((s, b) => s + (+b.hours || 0), 0);
+    if (byTrip) {
+      const n = segs.reduce((s, x) => s + (+x.n || 0), 0), net = Math.max(0, G - BD);
+      return segs.map(x => ({ g: n ? G * (+x.n || 0) / n : 0, bd: n ? BD * (+x.n || 0) / n : 0, h: r2(n ? net * (+x.n || 0) / n : 0) }));
+    }
+    const order = segs.map((x, i) => ({ i, t: mins(x.from) ?? 0 })).sort((a, b) => a.t - b.t);
+    const iv = {}; order.forEach((o, k) => { iv[o.i] = [k === 0 ? 0 : o.t, k + 1 < order.length ? order[k + 1].t : 2880]; });
+    const bdi = bdsConfirmed.map(b => { const x = mins(b.start); let y = mins(b.end); if (x == null || y == null) return null; if (y < x) y += 1440; const O = B.reduce((s, [p, q]) => s + ovl(x, y, p, q), 0); return { x, y, O, h: +b.hours || 0 }; }).filter(Boolean);
+    return segs.map((_, i) => {
+      const [a, b] = iv[i]; let g = 0, bd = 0;
+      for (const [p, q] of B) { const s0 = Math.max(a, p), e0 = Math.min(b, q); if (e0 <= s0) continue; g += e0 - s0; for (const d of bdi) if (d.O > 0) bd += d.h * ovl(s0, e0, d.x, d.y) / d.O; }
+      g /= 60; return { g: r2(g), bd: r2(bd), h: r2(Math.max(0, g - bd)) };
+    });
+  }
 
   /* ---------- 弹窗 ---------- */
   function sheet(html, onClick, onClose) {
@@ -132,35 +165,6 @@ window.U = (() => {
       (k, b, close) => { const v = $('#tx').value.trim(); close(); if (k === 'ok') cb(v); });
     setTimeout(() => $('#tx') && $('#tx').focus(), 60);
   }
-  /* 选择/新建工作面 */
-  function pickWorkface(wfs, cb) {
-    const act = wfs.filter(w => w.active !== false).sort((a, b) => wfLabel(a).localeCompare(wfLabel(b)));
-    sheet(`<h3>${t('pickWf')}</h3><div class="wflist">${act.map(w => `<button class="wfb" data-k="w:${esc(w.id)}">${esc(wfLabel(w))}</button>`).join('') || `<p class="hint">${t('empty')}</p>`}</div>
-      <div class="brow"><button class="btn" data-k="x">${t('cancel')}</button><button class="btn go" data-k="new">${t('newWf')}</button></div>`,
-      (k, b, close) => { if (k === 'x') return close(); if (k === 'new') return newWorkface(cb); close(); cb(k.slice(2), null); });
-  }
-  function newWorkface(cb) {
-    const st = { g: L.areaGroups[0].id, area: '', part: '', cat: '', detail: '' };
-    const draw = () => {
-      const grp = L.areaGroups.find(g => g.id === st.g), parts = L.parts[st.area] || [];
-      sheet(`<h3>${t('newWf')}</h3>
-        <div class="seg">${L.areaGroups.map(g => `<button data-k="g:${g.id}" class="${g.id === st.g ? 'on' : ''}">${esc(L2(g))}</button>`).join('')}</div>
-        <div class="grid sm">${grp.items.map(a => `<button class="tile ${a === st.area ? 'on' : ''}" data-k="a:${esc(a)}">${esc(a)}</button>`).join('')}</div>
-        ${parts.length ? `<p class="lbl">${t('part')}</p><div class="grid sm"><button class="tile ${!st.part ? 'on' : ''}" data-k="p:">${t('none')}</button>${parts.map(p => `<button class="tile ${p === st.part ? 'on' : ''}" data-k="p:${esc(p)}">${esc(p)}</button>`).join('')}</div>` : ''}
-        <p class="lbl">${t('cat')}</p><div class="grid">${L.cats.map(c => `<button class="tile ${c.id === st.cat ? 'on' : ''}" data-k="c:${c.id}">${esc(L2(c))}</button>`).join('')}</div>
-        <button class="add" data-k="d">${st.detail ? esc(st.detail) : t('detail')}</button>
-        <div class="brow"><button class="btn" data-k="x">${t('cancel')}</button><button class="btn go" data-k="ok" ${st.area && st.cat ? '' : 'disabled'}>${t('save')}</button></div>`,
-        (k, b, close) => {
-          const [a, v] = [k.split(':')[0], k.slice(k.indexOf(':') + 1)];
-          if (k === 'x') return close();
-          if (k === 'd') return pickText(t('detail'), st.detail, x => { st.detail = x; draw(); }, 'MH-12 / CH 0+700');
-          if (k === 'ok') { close(); return cb(null, { id: uid('wf'), area: st.area, part: st.part, cat: st.cat, detail: st.detail, active: true }); }
-          if (a === 'g') { st.g = v; } else if (a === 'a') { st.area = v; st.part = ''; } else if (a === 'p') st.part = v; else if (a === 'c') st.cat = v;
-          draw();
-        });
-    };
-    draw();
-  }
   /* 压缩照片 */
   function shrink(file, max = 1280) {
     return new Promise((res, rej) => {
@@ -174,6 +178,6 @@ window.U = (() => {
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000);
   }
 
-  return { t, setLang, lang: () => lang, L2, $, esc, pad, ymd, today, shift, dow, fmtDate, nowHM, mins, span, r2, fh, uid, gross, bdOverlap, bdHours, bdPending, catOf, wfLabel,
-    sheet, toast, pickTime, pickNum, pickOne, pickText, pickWorkface, shrink, download };
+  return { t, setLang, lang: () => lang, L2, $, esc, pad, ymd, today, shift, dow, fmtDate, nowHM, mins, span, r2, fh, uid, gross, bdOverlap, bdHours, bdPending, catOf, zoneOf, zoneName, roadsOf, segLabel, segCalc,
+    sheet, toast, pickTime, pickNum, pickOne, pickText, shrink, download };
 })();

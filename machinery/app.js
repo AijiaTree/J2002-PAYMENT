@@ -1,13 +1,15 @@
-/* 主程序：登录、各角色页面 */
+/* 主程序：登录、各角色页面
+   流程：操作手按“换地方”记录一天的轨迹（Zone + 哪位工长叫的）→ 提交
+        → 每位工长核对自己叫过的那几段（补工作类别、道路）→ 全部确认后 SE 审核 */
 {
-const { t, L2, $, esc, today, shift, fmtDate, nowHM, r2, fh, uid, gross, bdOverlap, bdHours, bdPending, wfLabel, sheet, toast, pickTime, pickNum, pickOne, pickText, pickWorkface } = U;
+const { t, L2, $, esc, today, shift, fmtDate, nowHM, r2, fh, uid, gross, bdOverlap, bdHours, bdPending, zoneName, roadsOf, segLabel, segCalc, sheet, toast, pickTime, pickNum, pickOne, pickText } = U;
 const L = LISTS;
 const TABS = {
   operator: ['op'], foreman: ['fm'], mechanic: ['bd'],
-  se: ['dispatch', 'approve', 'fm', 'wf', 'export'],
-  admin: ['dispatch', 'fm', 'approve', 'bd', 'export', 'machines', 'people', 'wf', 'op']
+  se: ['approve', 'fm', 'export'],
+  admin: ['fm', 'approve', 'bd', 'export', 'machines', 'people', 'op']
 };
-const S = { me: null, tab: '', date: today(), machines: [], people: [], wfs: [], ts: [], disp: [], bds: [], drafts: {}, opM: '', fmOpen: '', fmAll: false, bdFilter: 'todo', loading: false };
+const S = { me: null, tab: '', date: today(), machines: [], people: [], ts: [], recent: [], bds: [], drafts: {}, opM: '', fmOpen: '', fmAll: false, bdFilter: 'todo', loading: false, showNt: false };
 window.APP = S;
 const qm = new URLSearchParams(location.search).get('m') || '';
 
@@ -15,34 +17,59 @@ const byId = (arr, id) => arr.find(x => x.id === id);
 const person = id => byId(S.people, id);
 const pname = id => (person(id) || {}).name || '—';
 const mach = id => byId(S.machines, id);
-const mlabel = m => m ? `${m.reg} · ${m.type}${m.capacity ? ' ' + m.capacity : ''}` : '—';
 const tsOf = (mid, date = S.date) => S.ts.find(x => x.machine_id === mid && x.date === date);
-const dispOf = (mid, date = S.date) => S.disp.find(x => x.machine_id === mid && x.date === date);
 const isAdmin = () => S.me && S.me.role === 'admin';
-const canFm = () => ['foreman', 'se', 'admin'].includes(S.me.role);
+const isBoss = () => S.me && ['se', 'admin'].includes(S.me.role);
 const stChip = st => `<span class="chip st-${st || 'none'}">${t('st_' + (st || 'none'))}</span>`;
-const net = (ts, mid, date) => Math.max(0, r2(gross(ts) - bdHours(S.bds, mid, date)));
+const owner = (sg, m) => sg.foreman || m.foreman || '';
+const bdsOk = (mid, date) => S.bds.filter(b => b.machine_id === mid && b.date === date && b.status === 'confirmed');
+const calc = (ts, m) => segCalc(ts, m.by_trip, bdsOk(m.id, ts.date));
+const foremen = () => S.people.filter(p => ['foreman', 'se'].includes(p.role) && p.active !== false);
+const sortedIdx = ts => (ts.segs || []).map((sg, i) => ({ sg, i })).sort((a, b) => U.mins(a.sg.from || '00:00') - U.mins(b.sg.from || '00:00'));
 
 async function save(tbl, o, msg) {
   try { await DB.put(tbl, o); if (msg) toast(msg); return true; }
   catch (e) { console.error(e); toast(t('failed'), true); return false; }
 }
 function upsertLocal(arr, o) { const i = arr.findIndex(x => x.id === o.id); if (i >= 0) arr[i] = o; else arr.push(o); }
+async function saveTs(ts, msg) {
+  if (ts.status === 'none' || !ts.status) ts.status = 'open';
+  ts.updated = new Date().toISOString();
+  upsertLocal(S.ts, ts); delete S.drafts[ts.id];
+  render();
+  return save('timesheets', ts, msg);
+}
 
 /* ---------- 读取数据 ---------- */
 async function loadBase() {
-  [S.machines, S.people, S.wfs] = await Promise.all([DB.list('machines'), DB.list('profiles'), DB.list('workfaces')]);
+  [S.machines, S.people] = await Promise.all([DB.list('machines'), DB.list('profiles')]);
   S.machines.sort((a, b) => String(a.reg).localeCompare(String(b.reg), 'en', { numeric: true }));
 }
 async function loadDay() {
   S.loading = true; render();
   try {
-    const from = shift(S.date, -14);
-    const [ts, disp, bds] = await Promise.all([DB.list('timesheets', { date: S.date }), DB.list('dispatch', { from, to: S.date }), DB.list('breakdowns', { from: shift(S.date, -60), to: shift(S.date, 1) })]);
-    S.ts = ts; S.disp = disp; S.bds = bds;
+    const [ts, recent, bds] = await Promise.all([DB.list('timesheets', { date: S.date }), DB.list('timesheets', { from: shift(S.date, -10), to: shift(S.date, -1) }), DB.list('breakdowns', { from: shift(S.date, -60), to: shift(S.date, 1) })]);
+    S.ts = ts; S.recent = recent; S.bds = bds;
   } catch (e) { console.error(e); toast(t('failed'), true); }
   S.loading = false; render();
 }
+/* 上一次的位置和工长（默认接着用） */
+function lastPlace(m) {
+  const prev = S.recent.filter(x => x.machine_id === m.id && x.date < S.date && x.segs && x.segs.length).sort((a, b) => a.date.localeCompare(b.date)).pop();
+  if (!prev) return null;
+  const sg = m.by_trip ? prev.segs[prev.segs.length - 1] : sortedIdx(prev).pop().sg;
+  return { zone: sg.zone, foreman: sg.foreman || '' };
+}
+function newTs(m, by) {
+  const d = L.defaultBlocks, key = S.date + '_' + m.id;
+  const ts = { id: key, date: S.date, machine_id: m.id, operator_id: m.operator || '', am: [...d.am], pm: [...d.pm], nt: [...d.nt], meter: ['', ''], status: 'none', segs: [] };
+  if (by) ts.filled_by = by;
+  const lp = lastPlace(m);
+  if (lp && lp.zone && !m.by_trip) ts.segs.push({ id: uid('sg'), from: d.am[0], zone: lp.zone, foreman: lp.foreman });
+  if (m.by_trip) ts.tripFm = (lp && lp.foreman) || m.foreman || '';
+  return ts;
+}
+function getTs(mid) { const have = tsOf(mid); if (have) return have; const key = S.date + '_' + mid; return S.drafts[key] || (S.drafts[key] = newTs(mach(mid))); }
 
 /* ---------- 外框 ---------- */
 function render() {
@@ -54,25 +81,13 @@ function render() {
   $('#lang').textContent = U.lang() === 'zh' ? 'EN' : '中文';
   $('#tabs').innerHTML = tabs.length > 1 ? tabs.map(k => `<button data-a="tab" data-v="${k}" class="${k === S.tab ? 'on' : ''}">${t('tab_' + k)}</button>`).join('') : '';
   $('#tabs').style.display = tabs.length > 1 ? '' : 'none';
-  const v = { op: vOp, fm: vFm, dispatch: vDispatch, approve: vApprove, bd: vBd, wf: vWf, export: vExport, machines: vMachines, people: vPeople }[S.tab];
+  const v = { op: vOp, fm: vFm, approve: vApprove, bd: vBd, export: vExport, machines: vMachines, people: vPeople }[S.tab];
   app.innerHTML = (S.loading ? `<p class="hint">${t('loading')}</p>` : '') + v();
 }
-function dateNav(allowFuture) {
+function dateNav() {
   return `<div class="dnav"><button data-a="day" data-v="-1" aria-label="prev">‹</button>
     <button class="d" data-a="dayPick">${esc(fmtDate(S.date))}${S.date === today() ? ` · ${t('today')}` : ''}</button>
-    <button data-a="day" data-v="1" aria-label="next" ${!allowFuture && S.date >= today() ? 'disabled' : ''}>›</button></div>`;
-}
-
-/* ================= 操作手 ================= */
-function myMachines() {
-  if (isAdmin()) return S.machines.filter(m => m.active !== false);
-  return S.machines.filter(m => m.active !== false && m.operator === S.me.id);
-}
-function draftTs(mid) {
-  const key = S.date + '_' + mid, have = tsOf(mid);
-  if (have) return have;
-  if (!S.drafts[key]) { const d = L.defaultBlocks; S.drafts[key] = { id: key, date: S.date, machine_id: mid, operator_id: S.me.id, am: [...d.am], pm: [...d.pm], nt: [...d.nt], meter: ['', ''], status: 'none', lines: [] }; }
-  return S.drafts[key];
+    <button data-a="day" data-v="1" aria-label="next" ${S.date >= today() ? 'disabled' : ''}>›</button></div>`;
 }
 function timesBlock(ts, edit, pre) {
   const row = (k, lb) => `<div class="tb"><span class="tl">${t(lb)}</span>
@@ -86,102 +101,149 @@ function hoursBar(ts, mid, date) {
   const g = gross(ts), bd = bdHours(S.bds, mid, date), pend = bdPending(S.bds, mid, date);
   return `<div class="hbar"><div><b>${fh(g)}</b>${t('total')}</div><div class="${bd ? 'red' : ''}"><b>${fh(bd)}</b>${t('bdHours')}${pend ? `<small>+${pend} ${t('pendingBd')}</small>` : ''}</div><div class="big"><b>${fh(Math.max(0, g - bd))}</b>${t('net')}</div></div>`;
 }
+/* 选位置 / 选工长 */
+function pickZone(cur, cb) { pickOne(t('pickZone'), L.zones.map(z => ({ v: z.id, l: z.name, s: z.sub })), cur, cb); }
+function pickFm(cur, cb) { pickOne(t('pickFm'), [...foremen().map(p => ({ v: p.id, l: p.name })), { v: '', l: t('notSet') }], cur, cb); }
+function pickRoad(sg, cb) {
+  let all = false;
+  const draw = () => {
+    const list = all ? L.allRoads : roadsOf(sg.zone);
+    sheet(`<h3>${t('road')}</h3><div class="grid sm">${list.map(r => `<button class="tile ${r === sg.road ? 'on' : ''}" data-k="r:${esc(r)}">${esc(r)}</button>`).join('')}</div>
+      ${all ? '' : `<button class="add" data-k="all">${t('otherRoads')}</button>`}
+      <div class="brow"><button class="btn" data-k="clear">${t('clear')}</button><button class="btn" data-k="x">${t('cancel')}</button></div>`,
+      (k, b, close) => {
+        if (k === 'x') return close();
+        if (k === 'all') { all = true; return draw(); }
+        if (k === 'clear') { close(); return cb('', ''); }
+        const r = k.slice(2), parts = L.parts[r];
+        close();
+        if (parts) pickOne(r, [{ v: '', l: t('none') }, ...parts.map(p => ({ v: p, l: p }))], sg.part, p => cb(r, p)); else cb(r, '');
+      });
+  };
+  if (!roadsOf(sg.zone).length) all = true;
+  draw();
+}
+
+/* ================= 操作手 ================= */
+function myMachines() {
+  if (isAdmin()) return S.machines.filter(m => m.active !== false);
+  return S.machines.filter(m => m.active !== false && m.operator === S.me.id);
+}
+const opEditable = ts => ['none', 'open', 'submitted', 'returned'].includes(ts.status || 'none');
 function vOp() {
   const ms = myMachines();
   if (!ms.length) return `<p class="empty">${t('noMachines')}</p>`;
   if (!ms.find(m => m.id === S.opM)) S.opM = (ms.find(m => m.reg === qm) || ms[0]).id;
-  const m = mach(S.opM), ts = draftTs(m.id), st = ts.status, edit = ['none', 'submitted', 'returned'].includes(st);
-  const d = dispOf(m.id), open = S.bds.filter(b => b.machine_id === m.id && b.status === 'open');
+  const m = mach(S.opM), ts = getTs(m.id), st = ts.status, edit = opEditable(ts);
+  const open = S.bds.filter(b => b.machine_id === m.id && b.status === 'open');
   const old = open.find(b => b.date < S.date), cur = open.find(b => b.date === S.date);
-  let h = `<div class="seg">${S.date === today() ? '' : ''}<button data-a="opday" data-v="0" class="${S.date === today() ? 'on' : ''}">${t('today')}</button><button data-a="opday" data-v="-1" class="${S.date === shift(today(), -1) ? 'on' : ''}">${t('yesterday')}</button></div>`;
+  let h = `<div class="seg"><button data-a="opday" data-v="0" class="${S.date === today() ? 'on' : ''}">${t('today')}</button><button data-a="opday" data-v="-1" class="${S.date === shift(today(), -1) ? 'on' : ''}">${t('yesterday')}</button></div>`;
   if (ms.length > 1) h += `<div class="mchips">${ms.map(x => `<button data-a="opM" data-v="${esc(x.id)}" class="${x.id === m.id ? 'on' : ''}">${esc(x.reg)}<small>${esc(x.type)}</small></button>`).join('')}</div>`;
   h += `<div class="mhead"><div><b>${esc(m.reg)}</b> ${esc(m.type)} ${esc(m.capacity || '')}<br><small>${esc(m.supplier || '')}</small></div>${stChip(st)}</div>`;
-  h += `<div class="card info"><span class="lbl">${t('todayWork')}</span>${d && d.wfs && d.wfs.length ? d.wfs.map(id => `<div class="wfline">${esc(wfLabel(byId(S.wfs, id)))}</div>`).join('') : `<div class="hint">${t('noDispatch')}</div>`}</div>`;
   if (st === 'returned') h += `<div class="err">${t('returnedWhy')}：${esc(ts.return_reason || '')}</div>`;
   if (old) h += `<div class="card alarm"><b>${t('stillBroken')}</b><small>${esc(fmtDate(old.date))} ${esc(old.start)} · ${esc(L2(L.bdParts.find(p => p.id === old.part)))}</small>
     <div class="brow"><button class="btn red" data-a="bdStill" data-v="${esc(old.id)}">${t('stillBrokenYes')}</button><button class="btn" data-a="bdFixedBefore" data-v="${esc(old.id)}">${t('fixedEarlier')}</button></div></div>`;
   if (cur) h += `<div class="card alarm"><b>${t('bdSince')} ${esc(cur.start)}</b><small>${esc(L2(L.bdParts.find(p => p.id === cur.part)))}</small><button class="btn ok wide" data-a="bdFix" data-v="${esc(cur.id)}">${t('fixed')}</button></div>`;
   else if (S.date === today() && !old) h += `<button class="broke" data-a="bdNew">${t('broke')}</button>`;
+  h += m.by_trip ? opTrips(m, ts, edit) : opMoves(m, ts, edit);
   h += timesBlock(ts, edit, 'op');
   h += `<div class="card meter"><span class="lbl">${t('meter')}</span><div class="mrow2"><button class="tm" data-a="opMeter" data-v="0" ${edit ? '' : 'disabled'}>${esc(ts.meter?.[0] || t('mStart'))}</button><span class="to">→</span><button class="tm" data-a="opMeter" data-v="1" ${edit ? '' : 'disabled'}>${esc(ts.meter?.[1] || t('mEnd'))}</button></div></div>`;
   h += hoursBar(ts, m.id, S.date);
   const todays = S.bds.filter(b => b.machine_id === m.id && b.date === S.date && b.status !== 'open');
   if (todays.length) h += `<div class="card"><span class="lbl">${t('bdTime')}</span>${todays.map(b => `<div class="bdl">${esc(b.start)}–${esc(b.end)} · ${esc(L2(L.bdParts.find(p => p.id === b.part)))} · ${t('bd_' + b.status)}${b.status === 'confirmed' ? ` ${fh(b.hours)}h` : ''}</div>`).join('')}</div>`;
   if (edit) h += `<button class="add" data-a="bdAdd">${t('addBd')}</button>`;
-  h += edit ? `<div class="bar"><button class="btn go" data-a="opSubmit">${st === 'none' ? t('submit') : t('save')}</button></div>` : '';
+  if (edit) h += `<div class="bar"><button class="btn go" data-a="opSubmit" ${(ts.segs || []).length ? '' : 'disabled'}>${['none', 'open'].includes(st) ? t('submit') : t('save')}</button></div>`;
+  return h;
+}
+/* 普通机械：现在在哪 + 换地方 + 时间轴 */
+function opMoves(m, ts, edit) {
+  const idx = sortedIdx(ts);
+  if (!idx.length) return `<div class="card info"><b class="q">${t('whereToday')}</b><div class="grid">${L.zones.map(z => `<button class="tile" data-a="opFirst" data-v="${z.id}" ${edit ? '' : 'disabled'}>${esc(z.name)}${z.sub ? `<small>${esc(z.sub)}</small>` : ''}</button>`).join('')}</div></div>`;
+  const now = idx[idx.length - 1].sg, hrs = calc(ts, m);
+  let h = `<div class="card now"><span class="lbl">${t('nowAt')}</span><div class="nowz">${esc(zoneName(now.zone))}</div><div class="nowf">${t('calledBy')}: <b>${esc(pname(now.foreman))}</b></div>
+    ${edit ? `<button class="btn go wide moved" data-a="opMove">${t('moved')}</button>` : ''}</div>`;
+  h += `<div class="card"><span class="lbl">${t('timeline')}</span>` + idx.map(({ sg, i }, k) => `<div class="sgr">
+    <button class="tm sm" data-a="sgFrom" data-v="${i}" ${edit && k > 0 ? '' : 'disabled'}>${esc(k === 0 ? (ts.am[0] || sg.from) : sg.from)}</button>
+    <button class="sgz" data-a="sgZone" data-v="${i}" ${edit ? '' : 'disabled'}><b>${esc(zoneName(sg.zone))}</b><small>${esc(pname(sg.foreman))}</small></button>
+    <span class="th">${fh(hrs[i].h)}h</span>
+    ${edit && idx.length > 1 ? `<button class="x" data-a="sgDel" data-v="${i}" aria-label="delete">×</button>` : ''}</div>`).join('') + '</div>';
+  return h;
+}
+/* 水车：给谁干活 + 每个地方 +1 趟 */
+function opTrips(m, ts, edit) {
+  const fm = ts.tripFm ?? m.foreman ?? '';
+  let h = `<div class="card info"><span class="lbl">${t('forFm')}</span><button class="fld" data-a="tripFm" ${edit ? '' : 'disabled'}><b>${esc(pname(fm))}</b><span>${t('change')}</span></button>
+    <p class="hint">${t('tripsTap')}</p><div class="tripg">`;
+  h += L.zones.map(z => { const sg = (ts.segs || []).find(x => x.zone === z.id && (x.foreman || '') === fm); const n = sg ? sg.n : 0;
+    return `<div class="trip ${n ? 'on' : ''}"><span><b>${esc(z.name)}</b><small>${n} ${t('trips')}</small></span>
+      <button class="st" data-a="trip" data-v="${z.id}" data-d="-1" ${edit && n ? '' : 'disabled'}>−</button><button class="st p plus" data-a="trip" data-v="${z.id}" data-d="1" ${edit ? '' : 'disabled'}>+1</button></div>`; }).join('');
+  h += '</div></div>';
+  const rows = (ts.segs || []).filter(x => x.n > 0);
+  if (rows.length) { const hrs = calc(ts, m); h += `<div class="card"><span class="lbl">${t('timeline')}</span>${ts.segs.map((x, i) => x.n > 0 ? `<div class="bdl">${esc(zoneName(x.zone))} · ${esc(pname(x.foreman))} · <b>${x.n} ${t('trips')}</b> · ${fh(hrs[i].h)}h</div>` : '').join('')}</div>`; }
   return h;
 }
 
 /* ================= 工长核对 ================= */
-function fmMachines() {
-  const all = S.me.role !== 'foreman' || S.fmAll;
-  return S.machines.filter(m => m.active !== false && (all || m.foreman === S.me.id));
+function involved(m) {
+  const ts = tsOf(m.id);
+  if (m.foreman === S.me.id) return true;
+  return !!(ts && (ts.segs || []).some(sg => owner(sg, m) === S.me.id));
 }
-function defaultLines(m, ts) {
-  const d = dispOf(m.id), ids = (d && d.wfs) || [];
-  if (!ids.length) return [];
-  const n = net(ts, m.id, S.date);
-  return ids.map((id, i) => m.by_trip ? { wf: id, trips: 0 } : { wf: id, hours: i === 0 ? n : 0 });
-}
+const mineTodo = (ts, m) => (ts.segs || []).filter(sg => (m.by_trip ? sg.n > 0 : true) && owner(sg, m) === S.me.id && !sg.ok_by).length;
 function vFm() {
   if (S.fmOpen && mach(S.fmOpen)) return vFmDetail(mach(S.fmOpen));
-  const ms = fmMachines();
+  const all = S.me.role !== 'foreman' || S.fmAll;
+  const ms = S.machines.filter(m => m.active !== false && (all || involved(m)));
   let h = dateNav();
-  if (S.me.role === 'foreman') h += `<div class="seg"><button data-a="fmAll" data-v="0" class="${!S.fmAll ? 'on' : ''}">${esc(S.me.name)}</button><button data-a="fmAll" data-v="1" class="${S.fmAll ? 'on' : ''}">${t('all')}</button></div>`;
-  const order = { submitted: 0, returned: 1, none: 2, checked: 3, approved: 4 };
-  const rows = ms.map(m => ({ m, ts: tsOf(m.id) })).sort((a, b) => order[a.ts?.status || 'none'] - order[b.ts?.status || 'none']);
-  h += rows.map(({ m, ts }) => `<button class="mrowb" data-a="fmOpen" data-v="${esc(m.id)}">
-    <span><b>${esc(m.reg)}</b> ${esc(m.type)}<small>${esc(pname(m.operator))}</small></span>
-    <span class="r">${ts ? `<b>${fh(gross(ts))}h</b>` : ''}${bdPending(S.bds, m.id, S.date) ? '<i class="dotr"></i>' : ''}${stChip(ts?.status)}</span></button>`).join('') || `<p class="empty">${t('empty')}</p>`;
+  if (['foreman', 'se'].includes(S.me.role)) h += `<button class="btn go wide" data-a="callM">${t('callMachine')}</button>`;
+  if (S.me.role === 'foreman') h += `<div class="seg"><button data-a="fmAll" data-v="0" class="${!S.fmAll ? 'on' : ''}">${t('mine')}</button><button data-a="fmAll" data-v="1" class="${S.fmAll ? 'on' : ''}">${t('all')}</button></div>`;
+  const order = { submitted: 0, returned: 1, open: 2, none: 3, checked: 4, approved: 5 };
+  const rows = ms.map(m => ({ m, ts: tsOf(m.id) })).map(r => ({ ...r, todo: r.ts ? mineTodo(r.ts, r.m) : 0 }))
+    .sort((a, b) => (b.todo > 0) - (a.todo > 0) || order[a.ts?.status || 'none'] - order[b.ts?.status || 'none']);
+  h += rows.map(({ m, ts, todo }) => { const now = ts && ts.segs && ts.segs.length ? (m.by_trip ? null : sortedIdx(ts).pop().sg) : null;
+    return `<button class="mrowb" data-a="fmOpen" data-v="${esc(m.id)}">
+    <span><b>${esc(m.reg)}</b> ${esc(m.type)}<small>${esc(pname(m.operator))}${now ? ` · ${esc(zoneName(now.zone))} · ${esc(pname(now.foreman))}` : ''}</small></span>
+    <span class="r">${todo && ts.status !== 'open' ? `<span class="chip todo">${t('toCheck')} ${todo}</span>` : ''}${ts ? `<b>${fh(gross(ts))}h</b>` : ''}${bdPending(S.bds, m.id, S.date) ? '<i class="dotr"></i>' : ''}${stChip(ts?.status)}</span></button>`; }).join('') || `<p class="empty">${t('empty')}</p>`;
   return h;
 }
 function vFmDetail(m) {
-  let ts = tsOf(m.id);
+  let ts = tsOf(m.id) || S.drafts[S.date + '_' + m.id];
   let h = `<button class="backb" data-a="fmClose">‹ ${t('back')}</button>
     <div class="mhead"><div><b>${esc(m.reg)}</b> ${esc(m.type)} ${esc(m.capacity || '')}<br><small>${esc(fmtDate(S.date))} · ${t('operator')}: ${esc(pname(m.operator))}</small></div>${stChip(ts?.status)}</div>`;
-  if (!ts) {
-    const key = S.date + '_' + m.id;
-    if (!S.drafts[key]) return h + `<button class="wide btn" data-a="fmFill" data-v="${esc(m.id)}">${t('fillFor')}</button>`;
-    ts = S.drafts[key];
-  }
+  if (!ts) return h + `<button class="wide btn" data-a="fmFill" data-v="${esc(m.id)}">${t('fillFor')}</button>`;
   const locked = ts.status === 'approved' && !isAdmin();
-  const edit = !locked;
-  if (!ts.lines || !ts.lines.length) ts.lines = defaultLines(m, ts);
-  h += timesBlock(ts, edit, 'fm');
+  const timesEdit = !locked && (isBoss() || m.foreman === S.me.id);
+  h += timesBlock(ts, timesEdit, 'fm');
   h += hoursBar(ts, m.id, S.date);
-  const n = net(ts, m.id, S.date);
-  h += `<div class="card"><span class="lbl">${t('lines')}</span>`;
-  h += ts.lines.map((ln, i) => `<div class="ln"><button class="wfb" data-a="lnWf" data-v="${i}" ${edit ? '' : 'disabled'}>${esc(wfLabel(byId(S.wfs, ln.wf)))}</button>
-    <div class="lnq">${m.by_trip
-      ? `<button class="st" data-a="lnQ" data-v="${i}" data-d="-1" ${edit ? '' : 'disabled'}>−</button><button class="num" data-a="lnN" data-v="${i}" ${edit ? '' : 'disabled'}>${ln.trips || 0}</button><button class="st p" data-a="lnQ" data-v="${i}" data-d="1" ${edit ? '' : 'disabled'}>+</button><span>${t('trips')}</span>`
-      : `<button class="st" data-a="lnQ" data-v="${i}" data-d="-0.5" ${edit ? '' : 'disabled'}>−</button><button class="num" data-a="lnN" data-v="${i}" ${edit ? '' : 'disabled'}>${fh(ln.hours || 0)}</button><button class="st p" data-a="lnQ" data-v="${i}" data-d="0.5" ${edit ? '' : 'disabled'}>+</button><span>${t('hrs')}</span>`}
-      ${edit ? `<button class="x" data-a="lnDel" data-v="${i}" aria-label="remove">×</button>` : ''}</div></div>`).join('');
-  if (edit) h += `<button class="add" data-a="lnAdd">${t('addLine')}</button>`;
-  if (!m.by_trip) { const sum = r2(ts.lines.reduce((s, l) => s + (+l.hours || 0), 0)), diff = r2(n - sum); h += `<p class="alloc ${diff ? 'bad' : 'good'}">${diff > 0 ? `${t('remaining')} ${fh(diff)}h` : diff < 0 ? `${t('over')} ${fh(-diff)}h` : t('allocOk')}</p>`; }
+  const hrs = calc(ts, m);
+  const list = m.by_trip ? ts.segs.map((sg, i) => ({ sg, i })).filter(x => x.sg.n > 0) : sortedIdx(ts);
+  h += `<div class="card"><span class="lbl">${t('timeline')}</span>`;
+  h += list.map(({ sg, i }, k) => {
+    const mine = isBoss() || owner(sg, m) === S.me.id, ed = mine && !locked;
+    return `<div class="sgc ${mine ? '' : 'other'} ${sg.ok_by ? 'ok' : ''}">
+      <div class="sgh">${m.by_trip ? `<b>${sg.n} ${t('trips')}</b>` : `<button class="tm sm" data-a="fsFrom" data-v="${i}" ${ed && k > 0 ? '' : 'disabled'}>${esc(k === 0 ? (ts.am[0] || sg.from) : sg.from)}</button>`}
+        <button class="sgz" data-a="fsZone" data-v="${i}" ${ed ? '' : 'disabled'}><b>${esc(zoneName(sg.zone))}</b><small>${t('calledBy')}: ${esc(pname(owner(sg, m)))}${sg.foreman ? '' : ' *'}</small></button>
+        <span class="th">${fh(hrs[i].h)}h</span></div>
+      ${mine ? `<div class="sgb"><button class="wfb ${sg.cat ? '' : 'need'}" data-a="fsCat" data-v="${i}" ${ed ? '' : 'disabled'}>${sg.cat ? esc(L2(U.catOf(sg.cat))) : t('whatWork')}</button>
+        <div class="chips"><button data-a="fsRoad" data-v="${i}" ${ed ? '' : 'disabled'}>${sg.road ? esc(sg.road + (sg.part ? ' ' + sg.part : '')) : t('road')}</button>
+        <button data-a="fsDetail" data-v="${i}" ${ed ? '' : 'disabled'}>${sg.detail ? esc(sg.detail) : t('detail')}</button>
+        ${ed && !m.by_trip && list.length > 1 ? `<button data-a="fsDel" data-v="${i}">${t('delSeg')}</button>` : ''}</div></div>`
+      : `<div class="hint">${sg.cat ? esc(L2(U.catOf(sg.cat))) : ''}</div>`}
+      <div class="sgs">${sg.ok_by ? `✓ ${t('segOk')} · ${esc(pname(sg.ok_by))}` : t('segTodo')}</div></div>`;
+  }).join('');
+  if (!locked && !m.by_trip) h += `<button class="add" data-a="fsSplit">${t('split')}</button>`;
   h += '</div>';
-  if (gross(ts) > 10) h += `<div class="card"><span class="lbl">${t('otReason')}</span><div class="chips">${['ot1', 'ot2', 'ot3', 'ot4'].map(k => `<button data-a="ot" data-v="${k}" class="${ts.ot === k ? 'on' : ''}" ${edit ? '' : 'disabled'}>${t(k)}</button>`).join('')}</div></div>`;
+  if (gross(ts) > 10) h += `<div class="card"><span class="lbl">${t('otReason')}</span><div class="chips">${['ot1', 'ot2', 'ot3', 'ot4'].map(k => `<button data-a="ot" data-v="${k}" class="${ts.ot === k ? 'on' : ''}" ${timesEdit ? '' : 'disabled'}>${t(k)}</button>`).join('')}</div></div>`;
   if (ts.status === 'returned') h += `<div class="err">${t('returnedWhy')}：${esc(ts.return_reason || '')}</div>`;
-  const ok = ts.lines.length && (m.by_trip ? ts.lines.some(l => l.trips > 0) : Math.abs(r2(ts.lines.reduce((s, l) => s + (+l.hours || 0), 0)) - n) < 0.01) && ts.lines.every(l => l.wf);
-  if (edit) h += `<div class="bar"><button class="btn" data-a="fmReturn">${t('doReturn')}</button><button class="btn go" data-a="fmConfirm" ${ok ? '' : 'disabled'}>${['se', 'admin'].includes(S.me.role) && ts.status === 'checked' ? t('save') : t('doConfirm')}</button></div>`;
+  const mineSegs = list.filter(({ sg }) => isBoss() || owner(sg, m) === S.me.id);
+  const ready = mineSegs.length && mineSegs.every(({ sg }) => sg.cat);
+  const waitingOp = ts.status === 'open' && S.date >= today() && !ts.filled_by;
+  if (waitingOp) h += `<p class="hint">${t('st_open')} — ${t('operator')}</p>`;
+  else if (mineSegs.length && !ready) h += `<p class="hint red">${t('needCat')}</p>`;
+  else if (!mineSegs.some(({ sg }) => !sg.ok_by) && ts.status === 'submitted') h += `<p class="hint">${t('waitOthers')}</p>`;
+  if (!locked && ts.status !== 'checked') h += `<div class="bar"><button class="btn" data-a="fmReturn">${t('doReturn')}</button><button class="btn go" data-a="fmConfirm" ${ready && !waitingOp ? '' : 'disabled'}>${t('confirmMine')}</button></div>`;
+  else if (!locked && isBoss()) h += `<div class="bar"><button class="btn go" data-a="fmSave">${t('save')}</button></div>`;
   return h;
-}
-
-/* ================= SE 派工 ================= */
-function vDispatch() {
-  const ms = S.machines.filter(m => m.active !== false).sort((a, b) => String(a.foreman).localeCompare(String(b.foreman)));
-  let h = dateNav(true) + `<button class="add" data-a="dCopy">${t('copyPrev')}</button>`;
-  h += ms.map(m => { const d = dispOf(m.id) || {}; const fm = d.foreman || m.foreman;
-    return `<div class="card drow"><div class="dtop"><span><b>${esc(m.reg)}</b> ${esc(m.type)}<small>${esc(pname(m.operator))}</small></span>
-      <button class="chip fmchip" data-a="dFm" data-v="${esc(m.id)}">${t('foreman')}: ${esc(pname(fm))}</button></div>
-      <div class="chips">${(d.wfs || []).map((id, i) => `<span class="wfc">${esc(wfLabel(byId(S.wfs, id)))}<button data-a="dDel" data-v="${esc(m.id)}" data-i="${i}" aria-label="remove">×</button></span>`).join('')}
-      <button class="chip addc" data-a="dAdd" data-v="${esc(m.id)}">${t('addLine')}</button></div></div>`; }).join('');
-  return h;
-}
-async function setDispatch(mid, fn) {
-  const cur = dispOf(mid) || { id: S.date + '_' + mid, date: S.date, machine_id: mid, foreman: mach(mid).foreman || '', wfs: [] };
-  const o = JSON.parse(JSON.stringify(cur)); fn(o); o.by = S.me.id;
-  upsertLocal(S.disp, o); render();
-  await save('dispatch', o);
 }
 
 /* ================= SE 审核 ================= */
@@ -190,15 +252,15 @@ function vApprove() {
   const ms = S.machines.filter(m => m.active !== false);
   const checked = ms.filter(m => tsOf(m.id)?.status === 'checked');
   if (checked.length > 1) h += `<button class="btn go wide" data-a="apAll">${t('approveAll')} (${checked.length})</button>`;
-  const order = { checked: 0, submitted: 1, returned: 2, none: 3, approved: 4 };
+  const order = { checked: 0, submitted: 1, returned: 2, open: 3, none: 4, approved: 5 };
   h += ms.map(m => ({ m, ts: tsOf(m.id) })).sort((a, b) => order[a.ts?.status || 'none'] - order[b.ts?.status || 'none']).map(({ m, ts }) => {
     if (!ts) return `<div class="card ap dim"><div class="dtop"><span><b>${esc(m.reg)}</b> ${esc(m.type)}<small>${esc(pname(m.operator))}</small></span>${stChip('none')}</div></div>`;
-    const bd = bdHours(S.bds, m.id, S.date);
-    return `<div class="card ap"><div class="dtop"><span><b>${esc(m.reg)}</b> ${esc(m.type)}<small>${esc(pname(m.operator))} · ${t('foreman')}: ${esc(pname(ts.foreman_id))}</small></span>${stChip(ts.status)}</div>
+    const bd = bdHours(S.bds, m.id, S.date), hrs = calc(ts, m);
+    return `<div class="card ap"><div class="dtop"><span><b>${esc(m.reg)}</b> ${esc(m.type)}<small>${esc(pname(m.operator))}</small></span>${stChip(ts.status)}</div>
       <div class="apt">${['am', 'pm', 'nt'].filter(k => ts[k] && ts[k][0]).map(k => `${esc(ts[k][0])}–${esc(ts[k][1])}`).join(' · ')}　<b>${fh(gross(ts))}h</b>${bd ? ` − B/D ${fh(bd)}h` : ''}${bdPending(S.bds, m.id, S.date) ? ` <span class="red">(${t('pendingBd')})</span>` : ''}${ts.ot ? ` · ${t(ts.ot)}` : ''}</div>
-      ${(ts.lines || []).map(l => `<div class="wfline">${esc(wfLabel(byId(S.wfs, l.wf)))} — ${m.by_trip ? `${l.trips || 0} ${t('trips')}` : `${fh(l.hours)}h`}</div>`).join('')}
+      ${(m.by_trip ? ts.segs.map((sg, i) => ({ sg, i })).filter(x => x.sg.n > 0) : sortedIdx(ts)).map(({ sg, i }) => `<div class="wfline">${m.by_trip ? `${sg.n} ${t('trips')}` : esc(sg.from)} · ${esc(segLabel(sg))} · ${esc(pname(owner(sg, m)))} — ${fh(hrs[i].h)}h ${sg.ok_by ? '✓' : ''}</div>`).join('')}
       ${ts.status === 'checked' ? `<div class="brow"><button class="btn" data-a="apRet" data-v="${esc(m.id)}">${t('doReturn')}</button><button class="btn go" data-a="apOk" data-v="${esc(m.id)}">${t('doApprove')}</button></div>` : ''}
-      ${['submitted', 'returned', 'checked'].includes(ts.status) ? `<button class="linkb" data-a="apEdit" data-v="${esc(m.id)}">${t('edit')} ›</button>` : ''}</div>`;
+      ${['open', 'submitted', 'returned', 'checked'].includes(ts.status) ? `<button class="linkb" data-a="apEdit" data-v="${esc(m.id)}">${t('edit')} ›</button>` : ''}</div>`;
   }).join('');
   return h;
 }
@@ -216,13 +278,6 @@ function vBd() {
       ${b.photo && (/^https:\/\//.test(b.photo) || /^data:image\//.test(b.photo)) ? `<img class="ph" src="${esc(b.photo)}" alt="photo" data-a="bdPh" data-v="${esc(b.id)}">` : ''}
       ${b.status !== 'confirmed' && b.status !== 'rejected' ? `<div class="brow"><button class="btn" data-a="bdRej" data-v="${esc(b.id)}">${t('rejectBd')}</button><button class="btn go" data-a="bdOk" data-v="${esc(b.id)}" ${b.end ? '' : 'disabled'}>${t('confirmBd')}</button></div>` : `<p class="hint">${b.status === 'confirmed' ? `${t('bdHours')} ${fh(b.hours)}h` : ''}</p>`}</div>`; }).join('') || `<p class="empty">${t('empty')}</p>`;
   return h;
-}
-
-/* ================= 工作面 ================= */
-function vWf() {
-  const list = [...S.wfs].sort((a, b) => (b.active !== false) - (a.active !== false) || wfLabel(a).localeCompare(wfLabel(b)));
-  return `<button class="btn go wide" data-a="wfNew">${t('newWf')}</button>` + list.map(w => `<div class="card wfrow ${w.active === false ? 'dim' : ''}"><span>${esc(wfLabel(w))}</span>
-    <button class="chip" data-a="wfTog" data-v="${esc(w.id)}">${w.active === false ? t('inactive') : t('active')}</button></div>`).join('');
 }
 
 /* ================= 机械（管理员） ================= */
@@ -289,27 +344,46 @@ function personSheet(p, isNew) {
     });
 }
 
+
 /* ================= 月度导出 ================= */
 function vExport() { return EXPORT.view(S); }
 
 /* ================= 点击处理 ================= */
+const fmTs = () => tsOf(S.fmOpen) || S.drafts[S.date + '_' + S.fmOpen];
+const clearOk = sg => { delete sg.ok_by; delete sg.ok_at; };
+/* 记一次换地方：先选位置，再选工长，时间 = 现在（补填昨天时选时间） */
+function addMove(ts, defFm, after) {
+  const go = from => pickZone('', z => pickFm(defFm, f => { ts.segs.push({ id: uid('sg'), from, zone: z, foreman: f }); after(); }));
+  if (S.date === today()) go(nowHM()); else pickTime(t('callTime'), '', v => v && go(v));
+}
 const A = {
   tab: v => { S.tab = v; S.fmOpen = ''; if (v === 'export') EXPORT._E.loaded = ''; render(); if (v === 'export') EXPORT.load(S); },
-  day: v => { S.date = shift(S.date, +v); S.fmOpen = ''; loadDay(); },
-  dayPick: () => { const i = document.createElement('input'); i.type = 'date'; i.value = S.date; i.style.cssText = 'position:fixed;opacity:0;top:0'; document.body.appendChild(i); i.onchange = () => { if (i.value) { S.date = i.value; loadDay(); } i.remove(); }; i.showPicker ? i.showPicker() : i.click(); setTimeout(() => i.remove(), 60000); },
-  opday: v => { S.date = shift(today(), +v); loadDay(); },
+  day: v => { S.date = shift(S.date, +v); S.fmOpen = ''; S.drafts = {}; loadDay(); },
+  dayPick: () => { const i = document.createElement('input'); i.type = 'date'; i.value = S.date; i.max = today(); i.style.cssText = 'position:fixed;opacity:0;top:0'; document.body.appendChild(i); i.onchange = () => { if (i.value) { S.date = i.value; S.drafts = {}; loadDay(); } i.remove(); }; i.showPicker ? i.showPicker() : i.click(); setTimeout(() => i.remove(), 60000); },
+  opday: v => { S.date = shift(today(), +v); S.drafts = {}; loadDay(); },
   opM: v => { S.opM = v; render(); },
   night: () => { S.showNt = true; render(); },
-  optime: (v, el) => timeEdit(draftTs(S.opM), el.dataset.f, false),
-  fmtime: (v, el) => timeEdit(curFmTs(), el.dataset.f, true),
-  opMeter: v => { const ts = draftTs(S.opM); pickNum(t(v === '0' ? 'mStart' : 'mEnd'), ts.meter?.[v], x => { ts.meter = ts.meter || ['', '']; ts.meter[+v] = x; render(); }); },
-  opSubmit: async () => {
-    const ts = draftTs(S.opM); const o = { ...ts, status: 'submitted', operator_id: ts.operator_id || S.me.id, submitted_at: new Date().toISOString() };
-    if (ts.status === 'returned') o.return_reason = ts.return_reason;
-    if (await save('timesheets', o, t('submitted'))) { upsertLocal(S.ts, o); delete S.drafts[o.id]; render(); }
+  /* 操作手 */
+  opFirst: v => { const ts = getTs(S.opM); pickFm(mach(S.opM).foreman, f => { ts.segs.push({ id: uid('sg'), from: ts.am[0] || L.defaultBlocks.am[0], zone: v, foreman: f }); saveTs(ts, t('saved')); }); },
+  opMove: () => { const ts = getTs(S.opM); addMove(ts, '', () => saveTs(ts, t('saved'))); },
+  sgFrom: v => { const ts = getTs(S.opM), sg = ts.segs[+v]; pickTime(t('fromTime'), sg.from, x => { if (x) { sg.from = x; saveTs(ts); } }); },
+  sgZone: v => { const ts = getTs(S.opM), sg = ts.segs[+v]; pickZone(sg.zone, z => pickFm(sg.foreman, f => { if (z !== sg.zone || f !== sg.foreman) clearOk(sg); sg.zone = z; sg.foreman = f; saveTs(ts); })); },
+  sgDel: v => { const ts = getTs(S.opM); ts.segs.splice(+v, 1); saveTs(ts); },
+  tripFm: () => { const ts = getTs(S.opM); pickFm(ts.tripFm, f => { ts.tripFm = f; render(); }); },
+  trip: (v, el) => {
+    const ts = getTs(S.opM), fm = ts.tripFm ?? mach(S.opM).foreman ?? '', d = +el.dataset.d;
+    let sg = ts.segs.find(x => x.zone === v && (x.foreman || '') === fm);
+    if (!sg) { if (d < 0) return; sg = { id: uid('sg'), zone: v, foreman: fm, n: 0 }; ts.segs.push(sg); }
+    sg.n = Math.max(0, (sg.n || 0) + d); clearOk(sg);
+    if (!sg.n) ts.segs = ts.segs.filter(x => x !== sg);
+    saveTs(ts);
   },
+  optime: (v, el) => timeEdit(getTs(S.opM), el.dataset.f),
+  opMeter: v => { const ts = getTs(S.opM); pickNum(t(v === '0' ? 'mStart' : 'mEnd'), ts.meter?.[v], x => { ts.meter = ts.meter || ['', '']; ts.meter[+v] = x; saveTs(ts); }); },
+  opSubmit: async () => { const ts = getTs(S.opM); ts.status = 'submitted'; ts.operator_id = ts.operator_id || S.me.id; ts.submitted_at = new Date().toISOString(); await saveTs(ts, t('submitted')); },
+  /* 故障 */
   bdNew: () => bdReport(S.opM),
-  bdFix: async v => { const b = byId(S.bds, v); b.end = U.nowHM(); b.status = 'pending'; await save('breakdowns', b, t('saved')); render(); },
+  bdFix: async v => { const b = byId(S.bds, v); b.end = nowHM(); b.status = 'pending'; render(); await save('breakdowns', b, t('saved')); },
   bdAdd: () => pickTime(t('bdTime') + ' – ' + t('in'), '', a => a && pickTime(t('bdTime') + ' – ' + t('out'), '', e => e && pickOne(t('bdPart'), L.bdParts.map(p => ({ v: p.id, l: L2(p) })), '', async p => {
     const b = { id: uid('bd'), machine_id: S.opM, date: S.date, start: a, end: e, part: p, note: '', photo: '', reported_by: S.me.id, status: 'pending', created_at: new Date().toISOString() };
     S.bds.push(b); render(); await save('breakdowns', b, t('saved'));
@@ -321,35 +395,41 @@ const A = {
     S.bds.push(b); render(); await save('breakdowns', old); await save('breakdowns', b, t('saved'));
   },
   bdFixedBefore: async v => { const old = byId(S.bds, v); old.end = old.end || L.defaultBlocks.pm[1]; old.status = 'pending'; render(); await save('breakdowns', old, t('saved')); },
+  /* 工长 */
   fmAll: v => { S.fmAll = v === '1'; render(); },
   fmOpen: v => { S.fmOpen = v; render(); },
   fmClose: () => { S.fmOpen = ''; render(); },
-  fmFill: v => { const d = L.defaultBlocks, key = S.date + '_' + v; S.drafts[key] = { id: key, date: S.date, machine_id: v, operator_id: mach(v).operator || '', am: [...d.am], pm: [...d.pm], nt: [...d.nt], meter: ['', ''], status: 'none', lines: [], filled_by: S.me.id }; render(); },
-  lnWf: v => pickWf(id => { curFmTs().lines[+v].wf = id; render(); }),
-  lnAdd: () => pickWf(id => { const m = mach(S.fmOpen); curFmTs().lines.push(m.by_trip ? { wf: id, trips: 1 } : { wf: id, hours: 0 }); render(); }),
-  lnDel: v => { curFmTs().lines.splice(+v, 1); render(); },
-  lnQ: (v, el) => { const ln = curFmTs().lines[+v], d = +el.dataset.d, k = mach(S.fmOpen).by_trip ? 'trips' : 'hours'; ln[k] = Math.max(0, r2((+ln[k] || 0) + d)); render(); },
-  lnN: v => { const ln = curFmTs().lines[+v], k = mach(S.fmOpen).by_trip ? 'trips' : 'hours'; pickNum(t(k === 'trips' ? 'trips' : 'hrs'), ln[k], x => { ln[k] = x === '' ? 0 : (k === 'trips' ? Math.round(x) : r2(x)); render(); }); },
-  ot: v => { const ts = curFmTs(); ts.ot = ts.ot === v ? '' : v; render(); },
+  fmFill: v => { const ts = newTs(mach(v), S.me.id); S.drafts[ts.id] = ts; if (!ts.segs.length && !mach(v).by_trip) ts.segs.push({ id: uid('sg'), from: ts.am[0], zone: L.zones[0].id, foreman: S.me.id }); render(); },
+  callM: () => pickOne(t('pickMachine'), S.machines.filter(m => m.active !== false && !m.by_trip).map(m => { const ts = tsOf(m.id), now = ts && ts.segs && ts.segs.length ? sortedIdx(ts).pop().sg : null; return { v: m.id, l: `${m.reg} ${m.type}`, s: now ? `${zoneName(now.zone)} · ${pname(now.foreman)}` : '' }; }), '', mid => {
+    const ts = getTs(mid);
+    const go = from => pickZone('', z => { ts.segs.push({ id: uid('sg'), from, zone: z, foreman: S.me.id }); saveTs(ts, t('saved')); });
+    if (S.date === today()) go(nowHM()); else pickTime(t('callTime'), '', v => v && go(v));
+  }),
+  fmtime: (v, el) => timeEdit(fmTs(), el.dataset.f),
+  fsFrom: v => { const ts = fmTs(), sg = ts.segs[+v]; pickTime(t('fromTime'), sg.from, x => { if (x) { sg.from = x; render(); } }); },
+  fsZone: v => { const ts = fmTs(), sg = ts.segs[+v]; pickZone(sg.zone, z => pickFm(owner(sg, mach(S.fmOpen)), f => { if (z !== sg.zone) { sg.road = ''; sg.part = ''; } sg.zone = z; sg.foreman = f; clearOk(sg); render(); })); },
+  fsCat: v => { const sg = fmTs().segs[+v]; pickOne(t('whatWork'), L.cats.map(c => ({ v: c.id, l: L2(c) })), sg.cat, c => { sg.cat = c; render(); }); },
+  fsRoad: v => { const sg = fmTs().segs[+v]; pickRoad(sg, (r, p) => { sg.road = r; sg.part = p; render(); }); },
+  fsDetail: v => { const sg = fmTs().segs[+v]; pickText(t('detail'), sg.detail, x => { sg.detail = x; render(); }, 'MH-12 / CH 0+700'); },
+  fsDel: v => { fmTs().segs.splice(+v, 1); render(); },
+  fsSplit: () => { const ts = fmTs(); addMove(ts, S.me.role === 'foreman' ? S.me.id : '', () => render()); },
+  ot: v => { const ts = fmTs(); ts.ot = ts.ot === v ? '' : v; render(); },
   fmConfirm: async () => {
-    const ts = curFmTs(), keep = ts.status === 'checked' && ['se', 'admin'].includes(S.me.role);
-    const o = { ...ts, status: keep ? 'checked' : 'checked', foreman_id: keep ? ts.foreman_id : S.me.id, checked_at: keep ? ts.checked_at : new Date().toISOString(), return_reason: '' };
-    if (await save('timesheets', o, t('saved'))) { upsertLocal(S.ts, o); delete S.drafts[o.id]; S.fmOpen = ''; render(); }
+    const ts = fmTs(), m = mach(S.fmOpen), now = new Date().toISOString();
+    ts.segs.forEach(sg => { if ((m.by_trip ? sg.n > 0 : true) && (isBoss() || owner(sg, m) === S.me.id)) { sg.ok_by = S.me.id; sg.ok_at = now; } });
+    const all = ts.segs.filter(sg => m.by_trip ? sg.n > 0 : true).every(sg => sg.ok_by);
+    if (all) ts.status = 'checked'; else if (['open', 'none', 'returned'].includes(ts.status)) ts.status = 'submitted';
+    ts.return_reason = '';
+    if (await saveTs(ts, t('saved'))) { S.fmOpen = ''; render(); }
   },
-  fmReturn: () => pickText(t('returnedWhy'), '', async r => { const ts = curFmTs(); const o = { ...ts, status: 'returned', return_reason: r, returned_by: S.me.id }; if (await save('timesheets', o, t('saved'))) { upsertLocal(S.ts, o); S.fmOpen = ''; render(); } }),
-  dCopy: async () => {
-    const prev = S.disp.filter(d => d.date < S.date && d.wfs && d.wfs.length).map(d => d.date).sort().pop();
-    if (!prev) return toast(t('empty'));
-    for (const d of S.disp.filter(x => x.date === prev)) { if (dispOf(d.machine_id)) continue; const o = { ...d, id: S.date + '_' + d.machine_id, date: S.date, by: S.me.id }; upsertLocal(S.disp, o); await save('dispatch', o); }
-    toast(t('saved') + ' ← ' + fmtDate(prev)); render();
-  },
-  dFm: v => pickOne(t('foreman'), S.people.filter(p => ['foreman', 'se'].includes(p.role)).map(p => ({ v: p.id, l: p.name })), (dispOf(v) || {}).foreman || mach(v).foreman, x => setDispatch(v, o => o.foreman = x)),
-  dAdd: v => pickWf(id => setDispatch(v, o => { if (!o.wfs.includes(id)) o.wfs.push(id); })),
-  dDel: (v, el) => setDispatch(v, o => o.wfs.splice(+el.dataset.i, 1)),
-  apOk: async v => { const ts = tsOf(v); const o = { ...ts, status: 'approved', se_id: S.me.id, approved_at: new Date().toISOString() }; if (await save('timesheets', o, t('saved'))) { upsertLocal(S.ts, o); render(); } },
-  apAll: async () => { for (const m of S.machines) { const ts = tsOf(m.id); if (ts && ts.status === 'checked') { const o = { ...ts, status: 'approved', se_id: S.me.id, approved_at: new Date().toISOString() }; if (await save('timesheets', o)) upsertLocal(S.ts, o); } } toast(t('saved')); render(); },
-  apRet: v => pickText(t('returnedWhy'), '', async r => { const ts = tsOf(v); const o = { ...ts, status: 'returned', return_reason: r, returned_by: S.me.id }; if (await save('timesheets', o, t('saved'))) { upsertLocal(S.ts, o); render(); } }),
+  fmSave: async () => { await saveTs(fmTs(), t('saved')); },
+  fmReturn: () => pickText(t('returnedWhy'), '', async r => { const ts = fmTs(); ts.status = 'returned'; ts.return_reason = r; ts.returned_by = S.me.id; if (await saveTs(ts, t('saved'))) { S.fmOpen = ''; render(); } }),
+  /* SE */
+  apOk: async v => { const ts = tsOf(v); ts.status = 'approved'; ts.se_id = S.me.id; ts.approved_at = new Date().toISOString(); await saveTs(ts, t('saved')); },
+  apAll: async () => { for (const m of S.machines) { const ts = tsOf(m.id); if (ts && ts.status === 'checked') { ts.status = 'approved'; ts.se_id = S.me.id; ts.approved_at = new Date().toISOString(); await save('timesheets', ts); } } toast(t('saved')); render(); },
+  apRet: v => pickText(t('returnedWhy'), '', async r => { const ts = tsOf(v); ts.status = 'returned'; ts.return_reason = r; ts.returned_by = S.me.id; await saveTs(ts, t('saved')); }),
   apEdit: v => { S.tab = 'fm'; S.fmOpen = v; render(); },
+  /* 机械员 */
   bdF: v => { S.bdFilter = v; render(); },
   bdT: (v, el) => { const b = byId(S.bds, v), f = el.dataset.f; pickTime(t('bdTime'), b[f], async x => { b[f] = x; if (f === 'end' && x && b.status === 'open') b.status = 'pending'; render(); await save('breakdowns', b); }); },
   bdOk: async v => {
@@ -358,27 +438,18 @@ const A = {
   },
   bdRej: async v => { const b = byId(S.bds, v); b.status = 'rejected'; b.hours = 0; b.confirmed_by = S.me.id; render(); await save('breakdowns', b, t('saved')); },
   bdPh: v => { const b = byId(S.bds, v); sheet(`<img class="phbig" src="${esc(b.photo)}" alt="photo"><div class="brow"><button class="btn" data-k="x">${t('back')}</button></div>`, (k, x, close) => close()); },
-  wfNew: () => U.pickWorkface([], async (id, nw) => { if (nw) { S.wfs.push(nw); render(); await save('workfaces', nw, t('saved')); } }),
-  wfTog: async v => { const w = byId(S.wfs, v); w.active = w.active === false; render(); await save('workfaces', w); },
+  /* 管理员 */
   mNew: () => editMachine({ reg: '', type: '', capacity: '', supplier: '', lpo: '', hire: 'Monthly', rate: 0, operator: '', foreman: '', by_trip: false, active: true }),
   mEdit: v => editMachine(JSON.parse(JSON.stringify(mach(v)))),
   qr: () => EXPORT.qr(S),
   pNew: () => personSheet({ username: '', name: '', role: 'operator', lang: 'en' }, true),
   pEdit: v => personSheet(JSON.parse(JSON.stringify(person(v))), false)
 };
-function curFmTs() { return tsOf(S.fmOpen) || S.drafts[S.date + '_' + S.fmOpen]; }
-function timeEdit(ts, f, isFm) {
+function timeEdit(ts, f) {
   const [k, i] = f.split('.');
   pickTime(`${t({ am: 'morning', pm: 'afternoon', nt: 'night' }[k])} · ${t(i === '0' ? 'in' : 'out')}`, ts[k][+i], v => {
     ts[k][+i] = v;
-    if (isFm && !mach(S.fmOpen).by_trip && ts.lines && ts.lines.length === 1) ts.lines[0].hours = net(ts, S.fmOpen, S.date);
-    render();
-  });
-}
-function pickWf(cb) {
-  U.pickWorkface(S.wfs, async (id, nw) => {
-    if (nw) { S.wfs.push(nw); await save('workfaces', nw); id = nw.id; }
-    cb(id);
+    if (S.tab === 'op') saveTs(ts); else render();
   });
 }
 function bdReport(mid) {
@@ -396,7 +467,7 @@ function bdReport(mid) {
         close();
         let photo = '';
         if (st.photo) { try { photo = await DB.photo(await U.shrink(st.photo, DB.live ? 1280 : 640)); } catch (e) { toast(t('failed'), true); } }
-        const bd = { id: uid('bd'), machine_id: mid, date: S.date, start: U.nowHM(), end: '', part: st.part, note: st.note, photo, reported_by: S.me.id, status: 'open', created_at: new Date().toISOString() };
+        const bd = { id: uid('bd'), machine_id: mid, date: S.date, start: nowHM(), end: '', part: st.part, note: st.note, photo, reported_by: S.me.id, status: 'open', created_at: new Date().toISOString() };
         S.bds.push(bd); render(); await save('breakdowns', bd, t('saved'));
       }
     });
