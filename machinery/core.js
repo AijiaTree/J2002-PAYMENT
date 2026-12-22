@@ -7,9 +7,9 @@ window.U = (() => {
     login: ['登录', 'Log in'], username: ['用户名', 'Username'], pin: ['密码（6 位数字）', 'PIN (6 digits)'],
     loginFail: ['用户名或密码不对', 'Wrong username or PIN'], noProfile: ['这个账号还没有登记，请联系管理员', 'Account not registered. Ask the admin.'],
     pickUser: ['演示：选一个身份进入', 'Demo: choose who you are'], logout: ['退出登录', 'Log out'],
-    role_admin: ['管理员', 'Admin'], role_se: ['现场工程师', 'Site Engineer'], role_foreman: ['工长', 'Foreman'], role_operator: ['操作手', 'Operator'], role_mechanic: ['机械员', 'Equipment Officer'],
+    role_admin: ['管理员', 'Admin'], role_se: ['现场工程师', 'Site Engineer'], role_foreman: ['工长', 'Foreman'], role_operator: ['操作手', 'Operator'], role_mechanic: ['机械调度员', 'Equipment Dispatcher'],
     tab_op: ['我的工时', 'My timesheet'], tab_fm: ['核对', 'Check'], tab_dispatch: ['派工', 'Dispatch'], tab_approve: ['审核', 'Approve'],
-    tab_bd: ['故障', 'Breakdowns'], tab_wf: ['工作面', 'Work faces'], tab_export: ['月度导出', 'Monthly'], tab_machines: ['机械', 'Machines'], tab_people: ['人员', 'People'],
+    tab_bd: ['故障', 'Breakdowns'], tab_board: ['现场看板', 'Site board'], tab_wf: ['工作面', 'Work faces'], tab_export: ['月度导出', 'Monthly'], tab_machines: ['机械', 'Machines'], tab_people: ['人员', 'People'],
     today: ['今天', 'Today'], yesterday: ['昨天', 'Yesterday'],
     morning: ['上午', 'Morning'], afternoon: ['下午', 'Afternoon'], night: ['晚上', 'Night'], in: ['开始', 'Start'], out: ['结束', 'Stop'],
     addNight: ['+ 晚上加班', '+ Night work'], total: ['合计', 'Total'], hours: ['小时', 'h'], hrs: ['小时', 'hours'],
@@ -41,6 +41,9 @@ window.U = (() => {
     segTodo: ['待核对', 'To check'], needCat: ['每段都要选工作类别', 'Choose a work type for every segment'], fromTime: ['几点开始', 'From'],
     change: ['改', 'Change'], delSeg: ['删除这段', 'Delete'], notSet: ['未选', 'Not set'], tripsTap: ['每到一个地方，点那个地方的 +1', 'Tap +1 at each stop'],
     confirmMine: ['确认我的部分', 'Confirm my part'], pickMachine: ['选机械', 'Choose machine'], mine: ['我的', 'Mine'], segs: ['段', 'segments'],
+    noRecord: ['今天还没记录', 'No record today'], since: ['自', 'since'], working: ['在用', 'Working'], bdOpen: ['故障中', 'Broken down'],
+    approveSel: ['通过所选', 'Approve selected'], toApprove: ['待审核', 'To approve'], hoursCol: ['工时', 'Hours'], segCol: ['分段', 'Segments'], statusCol: ['状态', 'Status'],
+    timesCol: ['上下班', 'Shift'], dateCol: ['日期', 'Date'], actions: ['操作', 'Actions'], photo: ['照片', 'Photo'], partCol: ['部位', 'Part'],
     waitOthers: ['等其他工长核对', 'Waiting for other foremen'], whatWork: ['干什么活？', 'What work?'], callTime: ['从几点开始？', 'From what time?']
   };
   let lang = localStorage.getItem('mts_lang') || 'zh';
