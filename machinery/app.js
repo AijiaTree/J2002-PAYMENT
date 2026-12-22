@@ -5,13 +5,14 @@
 const { t, L2, $, esc, today, shift, fmtDate, nowHM, r2, fh, uid, gross, bdOverlap, bdHours, bdPending, zoneName, roadsOf, segLabel, segCalc, sheet, toast, pickTime, pickNum, pickOne, pickText } = U;
 const L = LISTS;
 const TABS = {
-  operator: ['op'], foreman: ['fm'], mechanic: ['bd'],
-  se: ['approve', 'fm', 'export'],
-  admin: ['fm', 'approve', 'bd', 'export', 'machines', 'people', 'op']
+  operator: ['op'], foreman: ['fm'], mechanic: ['board', 'bd', 'export'],
+  se: ['board', 'approve', 'fm', 'export'],
+  admin: ['board', 'fm', 'approve', 'bd', 'export', 'machines', 'people', 'op']
 };
-const S = { me: null, tab: '', date: today(), machines: [], people: [], ts: [], recent: [], bds: [], drafts: {}, opM: '', fmOpen: '', fmAll: false, bdFilter: 'todo', loading: false, showNt: false };
+const S = { apSel: new Set(), apFilter: 'todo', me: null, tab: '', date: today(), machines: [], people: [], ts: [], recent: [], bds: [], drafts: {}, opM: '', fmOpen: '', fmAll: false, bdFilter: 'todo', loading: false, showNt: false };
 window.APP = S;
 const qm = new URLSearchParams(location.search).get('m') || '';
+const wide = () => window.matchMedia('(min-width:1024px)').matches;
 
 const byId = (arr, id) => arr.find(x => x.id === id);
 const person = id => byId(S.people, id);
@@ -81,7 +82,9 @@ function render() {
   $('#lang').textContent = U.lang() === 'zh' ? 'EN' : '中文';
   $('#tabs').innerHTML = tabs.length > 1 ? tabs.map(k => `<button data-a="tab" data-v="${k}" class="${k === S.tab ? 'on' : ''}">${t('tab_' + k)}</button>`).join('') : '';
   $('#tabs').style.display = tabs.length > 1 ? '' : 'none';
-  const v = { op: vOp, fm: vFm, approve: vApprove, bd: vBd, export: vExport, machines: vMachines, people: vPeople }[S.tab];
+  document.body.classList.toggle('hasnav', tabs.length > 1);
+  document.body.classList.toggle('office', wide() && tabs.length > 1);
+  const v = { board: vBoard, op: vOp, fm: vFm, approve: vApprove, bd: vBd, export: vExport, machines: vMachines, people: vPeople }[S.tab];
   app.innerHTML = (S.loading ? `<p class="hint">${t('loading')}</p>` : '') + v();
 }
 function dateNav() {
@@ -190,7 +193,7 @@ function involved(m) {
   return !!(ts && (ts.segs || []).some(sg => owner(sg, m) === S.me.id));
 }
 const mineTodo = (ts, m) => (ts.segs || []).filter(sg => (m.by_trip ? sg.n > 0 : true) && owner(sg, m) === S.me.id && !sg.ok_by).length;
-function vFm() {
+function vFmM() {
   if (S.fmOpen && mach(S.fmOpen)) return vFmDetail(mach(S.fmOpen));
   const all = S.me.role !== 'foreman' || S.fmAll;
   const ms = S.machines.filter(m => m.active !== false && (all || involved(m)));
@@ -247,7 +250,7 @@ function vFmDetail(m) {
 }
 
 /* ================= SE 审核 ================= */
-function vApprove() {
+function vApproveM() {
   let h = dateNav();
   const ms = S.machines.filter(m => m.active !== false);
   const checked = ms.filter(m => tsOf(m.id)?.status === 'checked');
@@ -266,7 +269,7 @@ function vApprove() {
 }
 
 /* ================= 机械员：故障 ================= */
-function vBd() {
+function vBdM() {
   const f = S.bdFilter;
   const list = S.bds.filter(b => f === 'todo' ? ['open', 'pending'].includes(b.status) : b.status === f).sort((a, b) => (b.date + b.start).localeCompare(a.date + a.start));
   let h = `<div class="seg">${[['todo', 'bd_pending'], ['confirmed', 'bd_confirmed'], ['rejected', 'bd_rejected']].map(([k, l]) => `<button data-a="bdF" data-v="${k}" class="${f === k ? 'on' : ''}">${t(l)}${k === 'todo' ? ` (${S.bds.filter(b => ['open', 'pending'].includes(b.status)).length})` : ''}</button>`).join('')}</div>`;
@@ -281,7 +284,7 @@ function vBd() {
 }
 
 /* ================= 机械（管理员） ================= */
-function vMachines() {
+function vMachinesM() {
   return `<div class="brow"><button class="btn go" data-a="mNew">+ ${t('machine')}</button><button class="btn" data-a="qr">QR</button></div>` +
     S.machines.map(m => `<button class="mrowb ${m.active === false ? 'dim' : ''}" data-a="mEdit" data-v="${esc(m.id)}"><span><b>${esc(m.reg)}</b> ${esc(m.type)} ${esc(m.capacity || '')}<small>${esc(m.supplier || '')}</small><small>${t('operator')}: ${esc(pname(m.operator))} · ${t('foreman')}: ${esc(pname(m.foreman))}</small></span>
       <span class="r"><small>${esc(m.hire || '')} ${m.rate ? (+m.rate).toLocaleString('en') : ''}</small></span></button>`).join('');
@@ -306,7 +309,7 @@ function editMachine(m) {
 }
 
 /* ================= 人员（管理员） ================= */
-function vPeople() {
+function vPeopleM() {
   const roles = ['admin', 'se', 'foreman', 'mechanic', 'operator'];
   return `<button class="btn go wide" data-a="pNew">+ ${t('tab_people')}</button>` + roles.map(r => {
     const ps = S.people.filter(p => p.role === r); if (!ps.length) return '';
@@ -344,6 +347,93 @@ function personSheet(p, isNew) {
     });
 }
 
+
+/* ================= 电脑端页面（≥1024px）；手机仍用上面的卡片版 ================= */
+function segsLines(ts, m) {
+  if (!ts || !ts.segs) return '';
+  const hrs = calc(ts, m), list = m.by_trip ? ts.segs.map((sg, i) => ({ sg, i })).filter(x => x.sg.n > 0) : sortedIdx(ts);
+  return list.map(({ sg, i }) => `<div>${m.by_trip ? `${sg.n} ${t('trips')}` : esc(sg.from)} · ${esc(segLabel(sg))} · ${esc(pname(owner(sg, m)))} <b>${fh(hrs[i].h)}h</b> ${sg.ok_by ? '<span style="color:var(--ok)">✓</span>' : ''}</div>`).join('');
+}
+const shiftTxt = ts => ts ? ['am', 'pm', 'nt'].filter(k => ts[k] && ts[k][0]).map(k => `${esc(ts[k][0])}–${esc(ts[k][1])}`).join('<br>') : '';
+function dayTable(ms, opt) {
+  const sel = opt.select;
+  return `<div class="tblw"><table class="tbl ${S.fmOpen ? 'compact' : ''}"><thead><tr>${sel ? '<th></th>' : ''}<th>${t('machine')}</th><th>${t('statusCol')}</th><th class="c-x">${t('operator')}</th><th class="c-x">${t('timesCol')}</th><th class="n c-x">${t('total')}</th><th class="n">B/D</th><th class="n">${t('net')}</th><th>${t('segCol')}</th>${opt.acts ? `<th>${t('actions')}</th>` : ''}</tr></thead><tbody>
+    ${ms.map(m => { const ts = tsOf(m.id), bd = bdHours(S.bds, m.id, S.date), g = ts ? gross(ts) : 0, todo = ts && S.me.role === 'foreman' ? mineTodo(ts, m) : 0;
+      return `<tr class="rowb ${S.fmOpen === m.id ? 'sel' : ''}" data-a="${opt.row}" data-v="${esc(m.id)}">
+      ${sel ? `<td>${ts && ts.status === 'checked' ? `<button class="ck ${S.apSel.has(m.id) ? 'on' : ''}" data-a="apSel" data-v="${esc(m.id)}" aria-label="select">✓</button>` : ''}</td>` : ''}
+      <td><b>${esc(m.reg)}</b><small>${esc(m.type)} ${esc(m.capacity || '')}</small></td><td class="nw">${stChip(ts?.status)}${todo && ts.status !== 'open' ? `<br><span class="chip todo" style="margin-top:4px">${t('toCheck')} ${todo}</span>` : ''}</td><td class="c-x">${esc(pname(m.operator))}</td><td class="c-x nw">${shiftTxt(ts)}</td>
+      <td class="n c-x">${ts ? fh(g) : ''}</td><td class="n ${bd ? 'red' : ''}">${bd ? fh(bd) : ''}${bdPending(S.bds, m.id, S.date) ? ' <i class="dotr"></i>' : ''}</td><td class="n"><b>${ts ? fh(Math.max(0, g - bd)) : ''}</b></td>
+      <td class="segs">${segsLines(ts, m)}</td>
+      ${opt.acts ? `<td class="acts">${ts && ts.status === 'checked' ? `<button class="btn go" data-a="apOk" data-v="${esc(m.id)}">${t('doApprove')}</button><button class="btn" data-a="apRet" data-v="${esc(m.id)}">${t('doReturn')}</button>` : ''}</td>` : ''}</tr>`; }).join('')}
+    </tbody></table></div>`;
+}
+const withPanel = body => S.fmOpen && mach(S.fmOpen) ? `<div class="split"><div>${body}</div><aside class="panel">${vFmDetail(mach(S.fmOpen))}</aside></div>` : body;
+function kpis() {
+  const ms = S.machines.filter(m => m.active !== false), c = st => ms.filter(m => (tsOf(m.id)?.status || 'none') === st).length;
+  const open = S.bds.filter(b => b.status === 'open').length;
+  return `<div class="kpis"><div><b>${ms.length}</b>${t('tab_machines')}</div><div><b>${c('none') + c('open')}</b>${t('st_none')} / ${t('st_open')}</div><div><b>${c('submitted')}</b>${t('st_submitted')}</div><div><b>${c('checked')}</b>${t('st_checked')}</div><div><b>${c('approved')}</b>${t('st_approved')}</div><div class="${open ? 'r' : ''}"><b>${open}</b>${t('bdOpen')}</div></div>`;
+}
+function vFm() {
+  if (!wide()) return vFmM();
+  const all = S.me.role !== 'foreman' || S.fmAll;
+  const ms = S.machines.filter(m => m.active !== false && (all || involved(m)));
+  const bar = `<div class="toolbar">${dateNav()}<span class="sp"></span>${S.me.role === 'foreman' ? `<div class="seg"><button data-a="fmAll" data-v="0" class="${!S.fmAll ? 'on' : ''}">${t('mine')}</button><button data-a="fmAll" data-v="1" class="${S.fmAll ? 'on' : ''}">${t('all')}</button></div>` : ''}${['foreman', 'se'].includes(S.me.role) ? `<button class="btn go" data-a="callM">${t('callMachine')}</button>` : ''}</div>`;
+  return bar + withPanel(dayTable(ms, { row: 'fmOpen' }));
+}
+function vApprove() {
+  if (!wide()) return vApproveM();
+  const all = S.machines.filter(m => m.active !== false);
+  const ms = S.apFilter === 'todo' ? all.filter(m => ['checked', 'submitted', 'returned'].includes(tsOf(m.id)?.status)) : all;
+  const checked = all.filter(m => tsOf(m.id)?.status === 'checked');
+  [...S.apSel].forEach(id => { if (tsOf(id)?.status !== 'checked') S.apSel.delete(id); });
+  const bar = `<div class="toolbar">${dateNav()}<div class="seg"><button data-a="apF" data-v="todo" class="${S.apFilter === 'todo' ? 'on' : ''}">${t('toApprove')}</button><button data-a="apF" data-v="all" class="${S.apFilter === 'all' ? 'on' : ''}">${t('all')}</button></div><span class="sp"></span>
+    ${S.apSel.size ? `<button class="btn go" data-a="apSelOk">${t('approveSel')} (${S.apSel.size})</button>` : ''}${checked.length ? `<button class="btn" data-a="apAll">${t('approveAll')} (${checked.length})</button>` : ''}</div>`;
+  return bar + kpis() + withPanel(ms.length ? dayTable(ms, { row: 'fmOpen', select: true, acts: true }) : `<p class="empty">${t('empty')}</p>`);
+}
+function vBoard() {
+  const ms = S.machines.filter(m => m.active !== false);
+  const where = m => { const ts = tsOf(m.id); if (!ts || !ts.segs || !ts.segs.length) return null; const sg = m.by_trip ? ts.segs[ts.segs.length - 1] : sortedIdx(ts).pop().sg; return { sg, ts }; };
+  const cols = [...L.zones.map(z => ({ id: z.id, name: z.name, sub: z.sub })), { id: '', name: t('noRecord'), sub: '' }];
+  const card = m => { const w = where(m), bdn = S.bds.some(b => b.machine_id === m.id && b.status === 'open');
+    return `<button class="mc ${bdn ? 'bdn' : w ? '' : 'idle'}" data-a="boardM" data-v="${esc(m.id)}"><b>${esc(m.reg)}</b> ${esc(m.type)}
+      <small>${esc(pname(m.operator))}</small>${w ? `<small>${m.by_trip ? `${w.ts.segs.reduce((s, x) => s + (+x.n || 0), 0)} ${t('trips')}` : `${t('since')} ${esc(w.sg.from)}`} · ${esc(pname(owner(w.sg, m)))}</small>` : ''}${bdn ? `<small class="red">● ${t('bdOpen')}</small>` : ''}</button>`; };
+  let h = `<div class="toolbar">${dateNav()}<span class="sp"></span><button class="btn" data-a="refresh">${t('refresh')}</button></div>` + kpis();
+  h += `<div class="board">${cols.map(c => { const list = ms.filter(m => (where(m)?.sg.zone || '') === c.id); if (!list.length && c.id) return '';
+    return `<div class="zcol"><h4>${esc(c.name)} <small>${c.sub ? esc(c.sub) + ' · ' : ''}${list.length}</small></h4>${list.map(card).join('') || `<p class="hint">${t('empty')}</p>`}</div>`; }).join('')}</div>`;
+  return h;
+}
+function vBd() {
+  if (!wide()) return vBdM();
+  const f = S.bdFilter;
+  const list = S.bds.filter(b => f === 'todo' ? ['open', 'pending'].includes(b.status) : b.status === f).sort((a, b) => (b.date + b.start).localeCompare(a.date + a.start));
+  const bar = `<div class="toolbar"><div class="seg">${[['todo', 'bd_pending'], ['confirmed', 'bd_confirmed'], ['rejected', 'bd_rejected']].map(([k, l]) => `<button data-a="bdF" data-v="${k}" class="${f === k ? 'on' : ''}">${t(l)}${k === 'todo' ? ` (${S.bds.filter(b => ['open', 'pending'].includes(b.status)).length})` : ''}</button>`).join('')}</div></div>`;
+  if (!list.length) return bar + `<p class="empty">${t('empty')}</p>`;
+  return bar + `<div class="tblw"><table class="tbl"><thead><tr><th>${t('machine')}</th><th>${t('dateCol')}</th><th>${t('bdTime')}</th><th>${t('partCol')}</th><th>${t('bdNote')}</th><th>${t('photo')}</th><th>${t('reportedBy')}</th><th>${t('statusCol')}</th><th class="n">${t('hoursCol')}</th><th>${t('actions')}</th></tr></thead><tbody>
+    ${list.map(b => { const m = mach(b.machine_id) || {}; const done = ['confirmed', 'rejected'].includes(b.status);
+      return `<tr><td><b>${esc(m.reg || b.machine_id)}</b><small>${esc(m.type || '')}</small></td><td>${esc(fmtDate(b.date))}</td>
+      <td class="acts"><button class="btn" data-a="bdT" data-v="${esc(b.id)}" data-f="start" ${done ? 'disabled' : ''}>${esc(b.start || '--:--')}</button> → <button class="btn" data-a="bdT" data-v="${esc(b.id)}" data-f="end" ${done ? 'disabled' : ''}>${esc(b.end || '--:--')}</button></td>
+      <td>${esc(L2(L.bdParts.find(p => p.id === b.part)))}</td><td>${esc(b.note || '')}</td>
+      <td>${b.photo && (/^https:\/\//.test(b.photo) || /^data:image\//.test(b.photo)) ? `<img class="ph" style="max-width:64px;max-height:64px;margin:0" src="${esc(b.photo)}" alt="photo" data-a="bdPh" data-v="${esc(b.id)}">` : ''}</td>
+      <td>${esc(pname(b.reported_by))}</td><td><span class="chip bd-${b.status}">${t('bd_' + b.status)}</span></td><td class="n">${b.status === 'confirmed' ? fh(b.hours) : ''}</td>
+      <td class="acts">${done ? '' : `<button class="btn go" data-a="bdOk" data-v="${esc(b.id)}" ${b.end ? '' : 'disabled'}>${t('confirmBd')}</button> <button class="btn" data-a="bdRej" data-v="${esc(b.id)}">${t('rejectBd')}</button>`}</td></tr>`; }).join('')}
+    </tbody></table></div>`;
+}
+function vMachines() {
+  if (!wide()) return vMachinesM();
+  return `<div class="toolbar"><span class="sp"></span><button class="btn go" data-a="mNew">+ ${t('machine')}</button><button class="btn" data-a="qr">QR</button></div>
+    <div class="tblw"><table class="tbl"><thead><tr><th>Reg No.</th><th>Machine</th><th>Supplier</th><th>LPO</th><th>Hire</th><th class="n">Rent</th><th>${t('operator')}</th><th>${t('foreman')}</th><th>${t('trips')}</th><th>${t('statusCol')}</th></tr></thead><tbody>
+    ${S.machines.map(m => `<tr class="rowb ${m.active === false ? 'dim' : ''}" data-a="mEdit" data-v="${esc(m.id)}"><td><b>${esc(m.reg)}</b></td><td>${esc(m.type)}<small>${esc(m.capacity || '')}</small></td><td><small style="color:var(--ink)">${esc(m.supplier || '')}</small></td><td><small>${esc(m.lpo || '')}</small></td><td>${esc(m.hire || '')}</td><td class="n">${m.rate ? (+m.rate).toLocaleString('en') : ''}</td><td>${esc(pname(m.operator))}</td><td>${esc(pname(m.foreman))}</td><td>${m.by_trip ? '✓' : ''}</td><td class="nw">${m.active === false ? t('inactive') : t('active')}</td></tr>`).join('')}
+    </tbody></table></div>`;
+}
+function vPeople() {
+  if (!wide()) return vPeopleM();
+  const order = ['admin', 'se', 'foreman', 'mechanic', 'operator'];
+  const ps = [...S.people].sort((a, b) => order.indexOf(a.role) - order.indexOf(b.role) || String(a.name).localeCompare(String(b.name)));
+  return `<div class="toolbar"><span class="sp"></span><button class="btn go" data-a="pNew">+ ${t('tab_people')}</button></div>
+    <div class="tblw"><table class="tbl"><thead><tr><th>Name</th><th>${t('username')}</th><th>Role</th><th>${t('tab_machines')}</th><th>Language</th><th>${t('statusCol')}</th></tr></thead><tbody>
+    ${ps.map(p => `<tr class="rowb ${p.active === false ? 'dim' : ''}" data-a="pEdit" data-v="${esc(p.id)}"><td><b>${esc(p.name)}</b></td><td>${esc(p.username)}</td><td>${t('role_' + p.role)}</td><td>${S.machines.filter(m => m.operator === p.id || m.foreman === p.id).map(m => esc(m.reg)).join(', ')}</td><td>${p.lang === 'zh' ? '中文' : 'English'}</td><td class="nw">${p.active === false ? t('inactive') : t('active')}</td></tr>`).join('')}
+    </tbody></table></div>` + (DB.live ? `<p class="hint">${U.lang() === 'zh' ? '忘记密码：在 Supabase 控制台 Authentication → Users 里给该用户重设密码。' : 'Forgotten PIN: reset it in Supabase → Authentication → Users.'}</p>` : '');
+}
 
 /* ================= 月度导出 ================= */
 function vExport() { return EXPORT.view(S); }
@@ -425,6 +515,11 @@ const A = {
   fmSave: async () => { await saveTs(fmTs(), t('saved')); },
   fmReturn: () => pickText(t('returnedWhy'), '', async r => { const ts = fmTs(); ts.status = 'returned'; ts.return_reason = r; ts.returned_by = S.me.id; if (await saveTs(ts, t('saved'))) { S.fmOpen = ''; render(); } }),
   /* SE */
+  apF: v => { S.apFilter = v; render(); },
+  apSel: v => { S.apSel.has(v) ? S.apSel.delete(v) : S.apSel.add(v); render(); },
+  apSelOk: async () => { for (const id of [...S.apSel]) { const ts = tsOf(id); if (ts && ts.status === 'checked') { ts.status = 'approved'; ts.se_id = S.me.id; ts.approved_at = new Date().toISOString(); await save('timesheets', ts); } } S.apSel.clear(); toast(t('saved')); render(); },
+  boardM: v => { if (['se', 'admin'].includes(S.me.role)) { S.tab = 'fm'; S.fmOpen = v; render(); } },
+  refresh: () => loadDay(),
   apOk: async v => { const ts = tsOf(v); ts.status = 'approved'; ts.se_id = S.me.id; ts.approved_at = new Date().toISOString(); await saveTs(ts, t('saved')); },
   apAll: async () => { for (const m of S.machines) { const ts = tsOf(m.id); if (ts && ts.status === 'checked') { ts.status = 'approved'; ts.se_id = S.me.id; ts.approved_at = new Date().toISOString(); await save('timesheets', ts); } } toast(t('saved')); render(); },
   apRet: v => pickText(t('returnedWhy'), '', async r => { const ts = tsOf(v); ts.status = 'returned'; ts.return_reason = r; ts.returned_by = S.me.id; await saveTs(ts, t('saved')); }),
@@ -546,6 +641,7 @@ async function start() {
 }
 $('#lang').onclick = () => { U.setLang(U.lang() === 'zh' ? 'en' : 'zh'); S.me ? render() : loginView(); };
 $('#who').onclick = () => { if (!S.me) return; sheet(`<h3>${esc(S.me.name)}</h3><p class="hint">${t('role_' + S.me.role)}</p><div class="brow"><button class="btn" data-k="x">${t('cancel')}</button><button class="btn red" data-k="out">${t('logout')}</button></div>`, async (k, b, close) => { close(); if (k === 'out') { await DB.logout(); S.me = null; loginView(); } }); };
+let rz; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => S.me && !document.querySelector('#ovl .ov') && render(), 200); });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S.me && !S.fmOpen && !document.querySelector('#ovl .ov')) loadDay(); });
 
 (async () => {

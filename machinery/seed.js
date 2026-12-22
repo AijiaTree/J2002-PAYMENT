@@ -307,7 +307,7 @@ window.SEED={
   {
    "id": "mech",
    "username": "mech",
-   "name": "机械员 Equipment Officer",
+   "name": "机械调度员 Equipment Dispatcher",
    "role": "mechanic",
    "lang": "zh"
   },
