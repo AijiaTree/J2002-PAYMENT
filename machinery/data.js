@@ -114,7 +114,15 @@ window.DB = (() => {
     return sb.storage.from('photos').getPublicUrl(path).data.publicUrl;
   }
 
-  function resetDemo() { ['machines', 'profiles', 'workfaces', 'dispatch', 'timesheets', 'breakdowns', 'me'].forEach(t => localStorage.removeItem(K + t)); }
+  /* 管理员 / 机械调度员重置别人的 PIN（数据库里的 reset_pin 函数会检查权限） */
+  async function resetPin(id, pin) {
+    if (!live) return true;
+    const { error } = await sb.rpc('reset_pin', { target: id, pin: String(pin) });
+    if (error) throw error;
+    return true;
+  }
 
-  return { live, broken, list, put, del, restore, login, logout, createUser, needsBootstrap, bootstrap, photo, resetDemo, me: () => me };
+  function resetDemo() { ['machines', 'profiles', 'workfaces', 'dispatch', 'timesheets', 'breakdowns', 'settings', 'me'].forEach(t => localStorage.removeItem(K + t)); }
+
+  return { live, broken, list, put, del, restore, login, logout, createUser, resetPin, needsBootstrap, bootstrap, photo, resetDemo, me: () => me };
 })();
