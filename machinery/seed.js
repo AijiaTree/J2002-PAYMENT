@@ -1,4 +1,5 @@
-/* 演示数据：来自 机械清单.xlsx（在用机械）。接入 Supabase 后不再使用。 */
+/* 演示数据：来自 机械清单.xlsx（在用机械）。接入 Supabase 后不再使用。
+   操作手不需要账号：名字和电话记在机械上，扫机械上的二维码 + 4 位 PIN 填写。 */
 window.SEED={
  "machines": [
   {
@@ -8,12 +9,14 @@ window.SEED={
    "capacity": "7 TON",
    "supplier": "CSCEC",
    "hire": "Monthly",
-   "rate": 10500.0,
+   "rate": 10500,
    "lpo": "",
-   "operator": "shahbaz",
+   "operator": "",
    "foreman": "cao",
    "by_trip": false,
-   "active": true
+   "active": true,
+   "operator_name": "Shahbaz Khan",
+   "operator_phone": "056 614 2945"
   },
   {
    "id": "11742",
@@ -22,12 +25,14 @@ window.SEED={
    "capacity": "17 Meter",
    "supplier": "CDHORIZON FZE - DUBAI BRANCH",
    "hire": "Monthly",
-   "rate": 14000.0,
+   "rate": 14000,
    "lpo": "CSC/CIB/J2002/CDF/036",
-   "operator": "muhammad",
+   "operator": "",
    "foreman": "cao",
    "by_trip": false,
-   "active": true
+   "active": true,
+   "operator_name": "Muhammad Zohaib Khan",
+   "operator_phone": "056 184 2649"
   },
   {
    "id": "92934",
@@ -36,12 +41,14 @@ window.SEED={
    "capacity": "5000 Gl",
    "supplier": "SARA GENERAL LAND TRANSPORT LLC",
    "hire": "Monthly",
-   "rate": 13500.0,
+   "rate": 13500,
    "lpo": "CSC/CIB/J2002/SGL/035",
-   "operator": "hazrat",
+   "operator": "",
    "foreman": "cao",
    "by_trip": true,
-   "active": true
+   "active": true,
+   "operator_name": "Hazrat Bilal Sohaib",
+   "operator_phone": "050 263 7635"
   },
   {
    "id": "18273",
@@ -50,12 +57,14 @@ window.SEED={
    "capacity": "BH",
    "supplier": "CDHORIZON FZE - DUBAI BRANCH",
    "hire": "Monthly",
-   "rate": 14000.0,
+   "rate": 14000,
    "lpo": "CSC/CIB/J2002/CDF/037",
-   "operator": "waqar",
+   "operator": "",
    "foreman": "cao",
    "by_trip": false,
-   "active": true
+   "active": true,
+   "operator_name": "Waqar Ali Rehmat Khan",
+   "operator_phone": "056 622 6456"
   },
   {
    "id": "17392",
@@ -64,12 +73,14 @@ window.SEED={
    "capacity": "1200 GL",
    "supplier": "NASEEM DIESEL FUEL TRADING LLC",
    "hire": "Monthly",
-   "rate": 10000.0,
+   "rate": 10000,
    "lpo": "",
-   "operator": "anjum",
+   "operator": "",
    "foreman": "cao",
    "by_trip": false,
-   "active": true
+   "active": true,
+   "operator_name": "Anjum Hayat Sahib Zali Khan",
+   "operator_phone": "055 917 7632"
   },
   {
    "id": "SG-266",
@@ -78,12 +89,14 @@ window.SEED={
    "capacity": "300 KVA",
    "supplier": "SILVER LINE CONSTRUCTION & MACHINERY RENTAL (L.L.C)",
    "hire": "Monthly",
-   "rate": 6500.0,
+   "rate": 6500,
    "lpo": "CSC/CIB/J2002/SLC/055",
-   "operator": "pumpop",
+   "operator": "",
    "foreman": "rizwan",
    "by_trip": false,
-   "active": true
+   "active": true,
+   "operator_name": "设备操作手 Plant Operator",
+   "operator_phone": ""
   },
   {
    "id": "100-045",
@@ -92,12 +105,14 @@ window.SEED={
    "capacity": "100 KVA",
    "supplier": "BLUE FIN HEAVY EQUIPMENT RENTAL LLC",
    "hire": "Monthly",
-   "rate": 3200.0,
+   "rate": 3200,
    "lpo": "CSC/CIB/J2002/BFH/001",
-   "operator": "pumpop",
+   "operator": "",
    "foreman": "rizwan",
    "by_trip": false,
-   "active": true
+   "active": true,
+   "operator_name": "设备操作手 Plant Operator",
+   "operator_phone": ""
   },
   {
    "id": "81317",
@@ -106,12 +121,14 @@ window.SEED={
    "capacity": "10T 4X4",
    "supplier": "ROYAL LIFT HEAVY EQUIPMENT RENTAL L.L.C",
    "hire": "Monthly",
-   "rate": 22000.0,
+   "rate": 22000,
    "lpo": "CSC/CIB/J2002/RLH/038",
-   "operator": "arif",
+   "operator": "",
    "foreman": "cao",
    "by_trip": false,
-   "active": true
+   "active": true,
+   "operator_name": "Arif Ullah Khan Salim Ullah",
+   "operator_phone": "058 120 0209"
   },
   {
    "id": "18173",
@@ -120,12 +137,14 @@ window.SEED={
    "capacity": "50 Ton",
    "supplier": "JASBIR JAMMU TRAMSPORT BY HEAVY TRUCKS LLC",
    "hire": "Daily",
-   "rate": 1500.0,
+   "rate": 1500,
    "lpo": "CSC/CIB/J2002/JJT/039",
-   "operator": "jashanpreet",
+   "operator": "",
    "foreman": "cao",
    "by_trip": false,
-   "active": true
+   "active": true,
+   "operator_name": "Jashanpreet Singh Joga Singh",
+   "operator_phone": "052 692 1873"
   },
   {
    "id": "32560",
@@ -134,12 +153,14 @@ window.SEED={
    "capacity": "10 TON",
    "supplier": "RAABIAT AL JABAL CONSTRUCTION EQUIPEMENT RENTAL LLA",
    "hire": "Monthly",
-   "rate": 13000.0,
+   "rate": 13000,
    "lpo": "CSC/CIB/J2002/RAJ/047",
-   "operator": "gopal",
+   "operator": "",
    "foreman": "cao",
    "by_trip": false,
-   "active": true
+   "active": true,
+   "operator_name": "Gopal Sharma",
+   "operator_phone": "052 114 7641"
   },
   {
    "id": "FC12",
@@ -148,12 +169,14 @@ window.SEED={
    "capacity": "",
    "supplier": "CSCEC",
    "hire": "Monthly",
-   "rate": 1000.0,
+   "rate": 1000,
    "lpo": "",
-   "operator": "pumpop",
+   "operator": "",
    "foreman": "cao",
    "by_trip": false,
-   "active": true
+   "active": true,
+   "operator_name": "设备操作手 Plant Operator",
+   "operator_phone": ""
   },
   {
    "id": "99286",
@@ -162,12 +185,14 @@ window.SEED={
    "capacity": "140-180 HP minimum 3.6 mBlad",
    "supplier": "GHULAM MUJTABA TRANSPORT )L.L.C(",
    "hire": "Monthly",
-   "rate": 26000.0,
+   "rate": 26000,
    "lpo": "CSC/CIB/J2002/GMT/050",
-   "operator": "rasab",
+   "operator": "",
    "foreman": "nabeel",
    "by_trip": false,
-   "active": true
+   "active": true,
+   "operator_name": "Rasab Ali",
+   "operator_phone": "050 996 2155"
   },
   {
    "id": "SB-19",
@@ -176,12 +201,14 @@ window.SEED={
    "capacity": "32 MM",
    "supplier": "CSCEC",
    "hire": "Monthly",
-   "rate": 2000.0,
+   "rate": 2000,
    "lpo": "",
-   "operator": "pumpop",
+   "operator": "",
    "foreman": "cao",
    "by_trip": false,
-   "active": true
+   "active": true,
+   "operator_name": "设备操作手 Plant Operator",
+   "operator_phone": ""
   },
   {
    "id": "29768",
@@ -190,12 +217,14 @@ window.SEED={
    "capacity": "PC200",
    "supplier": "CDHORIZON FZE - DUBAI BRANCH",
    "hire": "Monthly",
-   "rate": 14000.0,
+   "rate": 14000,
    "lpo": "CSC/CIB/J2002/CDH/049",
-   "operator": "saifoor",
+   "operator": "",
    "foreman": "nabeel",
    "by_trip": false,
-   "active": true
+   "active": true,
+   "operator_name": "Saifoor Khan",
+   "operator_phone": "055 332 2705"
   },
   {
    "id": "79190",
@@ -204,12 +233,14 @@ window.SEED={
    "capacity": "PC400",
    "supplier": "CDHORIZON FZE - DUBAI BRANCH",
    "hire": "Monthly",
-   "rate": 22000.0,
+   "rate": 22000,
    "lpo": "CSC/CIB/J2002/CDH/053",
-   "operator": "shamasdin",
+   "operator": "",
    "foreman": "nabeel",
    "by_trip": false,
-   "active": true
+   "active": true,
+   "operator_name": "Shamasdin Muhammed Yaqoob",
+   "operator_phone": "055 508 4087"
   },
   {
    "id": "16714",
@@ -218,12 +249,14 @@ window.SEED={
    "capacity": "WL",
    "supplier": "Gulam Mujtaba Transport LL",
    "hire": "Monthly",
-   "rate": 15000.0,
+   "rate": 15000,
    "lpo": "",
-   "operator": "mehmood",
+   "operator": "",
    "foreman": "nabeel",
    "by_trip": false,
-   "active": true
+   "active": true,
+   "operator_name": "Mehmood Ur Rahman",
+   "operator_phone": "056 602 7502"
   },
   {
    "id": "SW-215",
@@ -232,12 +265,14 @@ window.SEED={
    "capacity": "3 INC",
    "supplier": "SILVER LINE CONSTRUCTION & MACHINERY RENTAL (L.L.C)",
    "hire": "Monthly",
-   "rate": 2400.0,
+   "rate": 2400,
    "lpo": "CSC/CIB/J2002/SLC/057",
-   "operator": "pumpop",
+   "operator": "",
    "foreman": "nabeel",
    "by_trip": false,
-   "active": true
+   "active": true,
+   "operator_name": "设备操作手 Plant Operator",
+   "operator_phone": ""
   },
   {
    "id": "SW-217",
@@ -246,12 +281,14 @@ window.SEED={
    "capacity": "3 INC",
    "supplier": "SILVER LINE CONSTRUCTION & MACHINERY RENTAL (L.L.C)",
    "hire": "Monthly",
-   "rate": 2400.0,
+   "rate": 2400,
    "lpo": "CSC/CIB/J2002/SLC/057",
-   "operator": "pumpop",
+   "operator": "",
    "foreman": "nabeel",
    "by_trip": false,
-   "active": true
+   "active": true,
+   "operator_name": "设备操作手 Plant Operator",
+   "operator_phone": ""
   },
   {
    "id": "SW-214",
@@ -260,12 +297,14 @@ window.SEED={
    "capacity": "3 INC",
    "supplier": "SILVER LINE CONSTRUCTION & MACHINERY RENTAL (L.L.C)",
    "hire": "Monthly",
-   "rate": 2400.0,
+   "rate": 2400,
    "lpo": "CSC/CIB/J2002/SLC/057",
-   "operator": "pumpop",
+   "operator": "",
    "foreman": "nabeel",
    "by_trip": false,
-   "active": true
+   "active": true,
+   "operator_name": "设备操作手 Plant Operator",
+   "operator_phone": ""
   }
  ],
  "people": [
@@ -310,97 +349,6 @@ window.SEED={
    "name": "机械调度员 Equipment Dispatcher",
    "role": "mechanic",
    "lang": "zh"
-  },
-  {
-   "id": "shahbaz",
-   "username": "shahbaz",
-   "name": "Shahbaz Khan",
-   "role": "operator",
-   "lang": "en"
-  },
-  {
-   "id": "muhammad",
-   "username": "muhammad",
-   "name": "Muhammad Zohaib Khan",
-   "role": "operator",
-   "lang": "en"
-  },
-  {
-   "id": "hazrat",
-   "username": "hazrat",
-   "name": "Hazrat Bilal Sohaib",
-   "role": "operator",
-   "lang": "en"
-  },
-  {
-   "id": "waqar",
-   "username": "waqar",
-   "name": "Waqar Ali Rehmat Khan",
-   "role": "operator",
-   "lang": "en"
-  },
-  {
-   "id": "anjum",
-   "username": "anjum",
-   "name": "Anjum Hayat Sahib Zali Khan",
-   "role": "operator",
-   "lang": "en"
-  },
-  {
-   "id": "arif",
-   "username": "arif",
-   "name": "Arif Ullah Khan Salim Ullah",
-   "role": "operator",
-   "lang": "en"
-  },
-  {
-   "id": "jashanpreet",
-   "username": "jashanpreet",
-   "name": "Jashanpreet Singh Joga Singh",
-   "role": "operator",
-   "lang": "en"
-  },
-  {
-   "id": "gopal",
-   "username": "gopal",
-   "name": "Gopal Sharma",
-   "role": "operator",
-   "lang": "en"
-  },
-  {
-   "id": "rasab",
-   "username": "rasab",
-   "name": "Rasab Ali",
-   "role": "operator",
-   "lang": "en"
-  },
-  {
-   "id": "saifoor",
-   "username": "saifoor",
-   "name": "Saifoor Khan",
-   "role": "operator",
-   "lang": "en"
-  },
-  {
-   "id": "shamasdin",
-   "username": "shamasdin",
-   "name": "Shamasdin Muhammed Yaqoob",
-   "role": "operator",
-   "lang": "en"
-  },
-  {
-   "id": "mehmood",
-   "username": "mehmood",
-   "name": "Mehmood Ur Rahman",
-   "role": "operator",
-   "lang": "en"
-  },
-  {
-   "id": "pumpop",
-   "username": "pumpop",
-   "name": "Pump & Generator Operator (演示)",
-   "role": "operator",
-   "lang": "en"
   }
  ]
 };

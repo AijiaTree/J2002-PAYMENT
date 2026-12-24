@@ -88,12 +88,14 @@ window.U = (() => {
   const bdHours = (bds, mid, date) => bds.filter(b => b.machine_id === mid && b.date === date && b.status === 'confirmed').reduce((s, b) => s + (+b.hours || 0), 0);
   const bdPending = (bds, mid, date) => bds.filter(b => b.machine_id === mid && b.date === date && (b.status === 'open' || b.status === 'pending')).length;
 
-  const catOf = id => L.cats.find(c => c.id === id);
+  /* 工作类别：第一步（给什么干的）+ 第二步（干的什么活）；返回合在一起的名称和成本代码 */
+  const catOf = id => { for (const g of L.work || []) { const it = g.items.find(x => x.id === id); if (it) return { id, code: it.code, g, it, zh: g.id === 'OTHER' ? g.zh : `${g.zh} · ${it.zh}`, en: g.id === 'OTHER' ? g.en : `${g.en} · ${it.en}` }; } return null; };
+  const catLabel = (sg, en) => { if (!sg || !sg.cat) return ''; const c = catOf(sg.cat); if (sg.cat === 'OTHER') return (en ? 'Other: ' : T('其他：', 'Other: ')) + (sg.catNote || ''); return c ? (en ? c.en : L2(c)) : ''; };
   const zoneOf = id => L.zones.find(z => z.id === id);
   const zoneName = id => (zoneOf(id) || {}).name || id || '';
   const roadsOf = id => { const z = zoneOf(id); if (!z) return []; return z.roads === 'GREEN' ? L.greenRoads : (z.roads || []); };
   /* 一段的说明：Zone · 道路 · 工作类别 · 细节 */
-  const segLabel = (sg, en) => sg ? [zoneName(sg.zone), sg.road ? sg.road + (sg.part ? ' ' + sg.part : '') : '', (en ? (catOf(sg.cat) || {}).en : L2(catOf(sg.cat))) || '', sg.detail].filter(Boolean).join(' · ') : '—';
+  const segLabel = (sg, en) => sg ? [zoneName(sg.zone), sg.road ? sg.road + (sg.part ? ' ' + sg.part : '') : '', catLabel(sg, en), sg.detail].filter(Boolean).join(' · ') : '—';
 
   /* 每段的工时：段的时间区间 ∩ 上班时间段（午休自动不算）− 落在这段里的已确认故障。
      水车（按趟）：当天计费工时按趟数比例分。返回与 ts.segs 同顺序的 [{g, bd, h}]。 */
@@ -188,6 +190,6 @@ window.U = (() => {
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000);
   }
 
-  return { T, theme, setTheme, isRest, mgroup, t, setLang, lang: () => lang, L2, $, esc, pad, ymd, today, shift, dow, fmtDate, nowHM, mins, span, r2, fh, uid, gross, bdOverlap, bdHours, bdPending, catOf, zoneOf, zoneName, roadsOf, segLabel, segCalc,
+  return { T, theme, setTheme, isRest, mgroup, t, setLang, lang: () => lang, L2, $, esc, pad, ymd, today, shift, dow, fmtDate, nowHM, mins, span, r2, fh, uid, gross, bdOverlap, bdHours, bdPending, catOf, catLabel, zoneOf, zoneName, roadsOf, segLabel, segCalc,
     sheet, toast, pickTime, pickNum, pickOne, pickText, shrink, download };
 })();
