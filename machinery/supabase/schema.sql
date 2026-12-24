@@ -9,6 +9,8 @@ create table if not exists profiles (
   name text not null,
   role text not null check (role in ('admin','se','foreman','operator','mechanic')),
   lang text default 'en',
+  phone text default '',
+  zones jsonb default '[]'::jsonb,
   active boolean default true,
   created_at timestamptz default now()
 );
@@ -24,10 +26,11 @@ $$ select role from profiles where id = auth.uid() and active $$;
 -- dispatch   派工            id = 日期_机械
 -- timesheets 每日工时单      id = 日期_机械
 -- breakdowns 故障            id = 随机
+-- settings   基础设置        id = main（区域、工作类别、上班时间、休息日、锁定月份）
 do $$
 declare t text;
 begin
-  foreach t in array array['machines','workfaces','dispatch','timesheets','breakdowns'] loop
+  foreach t in array array['machines','workfaces','dispatch','timesheets','breakdowns','settings'] loop
     execute format('create table if not exists %I (
       id text primary key,
       date text,
@@ -59,7 +62,11 @@ create policy "write" on dispatch for all to authenticated
 
 drop policy if exists "write" on timesheets;
 create policy "write" on timesheets for all to authenticated
-  using (app_role() in ('admin','se','foreman','operator')) with check (app_role() in ('admin','se','foreman','operator'));
+  using (app_role() in ('admin','se','foreman','operator','mechanic')) with check (app_role() in ('admin','se','foreman','operator','mechanic'));
+
+drop policy if exists "write" on settings;
+create policy "write" on settings for all to authenticated
+  using (app_role() = 'admin') with check (app_role() = 'admin');
 
 drop policy if exists "write" on breakdowns;
 create policy "write" on breakdowns for all to authenticated
@@ -77,6 +84,21 @@ create policy "write" on profiles for all to authenticated
 drop policy if exists "bootstrap" on profiles;
 create policy "bootstrap" on profiles for insert to authenticated
   with check (id = auth.uid() and role = 'admin' and not exists (select 1 from profiles));
+
+-- ========== 重置 PIN：管理员和机械调度员可以给别人设新 PIN（调度员不能改管理员的） ==========
+create extension if not exists pgcrypto with schema extensions;
+create or replace function reset_pin(target uuid, pin text) returns void
+language plpgsql security definer set search_path = public, extensions, auth as
+$$
+begin
+  if coalesce(app_role(), '') not in ('admin','mechanic') then raise exception 'not allowed'; end if;
+  if pin !~ '^[0-9]{6}$' then raise exception 'PIN must be 6 digits'; end if;
+  if app_role() <> 'admin' and exists (select 1 from profiles where id = target and role = 'admin') then raise exception 'not allowed'; end if;
+  update auth.users set encrypted_password = extensions.crypt(pin, extensions.gen_salt('bf')), updated_at = now() where id = target;
+end
+$$;
+revoke all on function reset_pin(uuid, text) from public;
+grant execute on function reset_pin(uuid, text) to authenticated;
 
 -- ========== 故障照片 ==========
 insert into storage.buckets (id, name, public) values ('photos', 'photos', true)

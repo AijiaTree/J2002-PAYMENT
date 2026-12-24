@@ -64,5 +64,20 @@ window.LISTS = {
   defaultBlocks: { am: ['06:30', '11:30'], pm: ['13:00', '18:00'], nt: ['', ''] },
   /* 结算：每天 10 小时，每周 60 小时，每月 260 小时 */
   hoursPer: { Daily: 10, Weekly: 60, Monthly: 260 },
-  project: 'J2002 Jumeirah'
+  project: 'J2002 Jumeirah',
+  /* 每周休息日（0 = 周日）和公共假期：休息日没填不算缺报，月度表标灰；如果开工，照常按小时单价计费 */
+  restDays: [0],
+  holidays: ['2026-12-02', '2026-12-03'],
+  /* 已锁定的月份（导出打印后锁定，改动要管理员解锁） */
+  locked: [],
+  /* 看板“机型”筛选：按机械名称自动归类 */
+  mgroups: [
+    { id: 'earth', zh: '土方机械', en: 'Earthmoving', re: /excavator|loader|grader|roller|back ?hoe|dozer|bobcat|compactor/i },
+    { id: 'lift',  zh: '起重设备', en: 'Lifting',     re: /crane|hiab|telehandler|forklift|manlift|boom/i },
+    { id: 'veh',   zh: '车辆',     en: 'Vehicles',    re: /tanker|truck|tipper|trailer|bus|pick ?up/i },
+    { id: 'pump',  zh: '泵 / 发电机', en: 'Pumps & generators', re: /pump|generator|compressor|light tower/i },
+    { id: 'small', zh: '小型设备', en: 'Small plant', re: /./ }
+  ]
 };
+/* 管理员在“设置”页改过的内容会存进数据库，打开网站时覆盖上面的默认值 */
+window.SETTING_KEYS = ['zones', 'cats', 'bdParts', 'defaultBlocks', 'hoursPer', 'restDays', 'holidays', 'locked'];

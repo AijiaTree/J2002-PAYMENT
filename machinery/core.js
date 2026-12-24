@@ -44,12 +44,17 @@ window.U = (() => {
     noRecord: ['今天还没记录', 'No record today'], since: ['自', 'since'], working: ['在用', 'Working'], bdOpen: ['故障中', 'Broken down'],
     approveSel: ['通过所选', 'Approve selected'], toApprove: ['待审核', 'To approve'], hoursCol: ['工时', 'Hours'], segCol: ['分段', 'Segments'], statusCol: ['状态', 'Status'],
     timesCol: ['上下班', 'Shift'], dateCol: ['日期', 'Date'], actions: ['操作', 'Actions'], photo: ['照片', 'Photo'], partCol: ['部位', 'Part'],
+    st_idle: ['今天没开工', 'Not working'],
     waitOthers: ['等其他工长核对', 'Waiting for other foremen'], whatWork: ['干什么活？', 'What work?'], callTime: ['从几点开始？', 'From what time?']
   };
   let lang = localStorage.getItem('mts_lang') || 'zh';
   const t = k => (DICT[k] || [k, k])[lang === 'zh' ? 0 : 1];
   const setLang = l => { lang = l; localStorage.setItem('mts_lang', l); };
   const L2 = o => o ? (lang === 'zh' ? o.zh : o.en) : '';
+  const T = (zh, en) => lang === 'zh' ? zh : (en ?? zh);
+  /* 明暗模式：记住选择；没选过就跟随系统 */
+  const theme = () => document.documentElement.dataset.theme || 'light';
+  const setTheme = v => { document.documentElement.dataset.theme = v; try { localStorage.setItem('mts_theme', v); } catch (e) {} };
 
   const $ = s => document.querySelector(s);
   const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -58,6 +63,8 @@ window.U = (() => {
   const today = () => ymd(new Date());
   const shift = (s, n) => { const [y, m, d] = s.split('-').map(Number); return ymd(new Date(y, m - 1, d + n)); };
   const dow = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d).getDay(); };
+  const isRest = s => (L.restDays || []).includes(dow(s)) || (L.holidays || []).includes(s);
+  const mgroup = m => (L.mgroups.find(g => g.re.test((m && m.type) || '')) || L.mgroups[L.mgroups.length - 1]).id;
   const fmtDate = s => { if (!s) return ''; const [y, m, d] = s.split('-').map(Number); const w = lang === 'zh' ? '日一二三四五六'[dow(s)] : ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][dow(s)]; return lang === 'zh' ? `${m}月${d}日 周${w}` : `${w} ${d}/${m}/${y}`; };
   const nowHM = () => { const d = new Date(); const m = Math.floor(d.getMinutes() / 5) * 5; return pad(d.getHours()) + ':' + pad(m); };
   const mins = hm => { if (!hm) return null; const [h, m] = hm.split(':').map(Number); return h * 60 + m; };
@@ -181,6 +188,6 @@ window.U = (() => {
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000);
   }
 
-  return { t, setLang, lang: () => lang, L2, $, esc, pad, ymd, today, shift, dow, fmtDate, nowHM, mins, span, r2, fh, uid, gross, bdOverlap, bdHours, bdPending, catOf, zoneOf, zoneName, roadsOf, segLabel, segCalc,
+  return { T, theme, setTheme, isRest, mgroup, t, setLang, lang: () => lang, L2, $, esc, pad, ymd, today, shift, dow, fmtDate, nowHM, mins, span, r2, fh, uid, gross, bdOverlap, bdHours, bdPending, catOf, zoneOf, zoneName, roadsOf, segLabel, segCalc,
     sheet, toast, pickTime, pickNum, pickOne, pickText, shrink, download };
 })();

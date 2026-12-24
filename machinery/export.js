@@ -2,7 +2,7 @@
 window.EXPORT = (() => {
   const { t, esc, pad, r2, fh, gross, bdHours, segLabel, segCalc, zoneName, toast, download } = U;
   const L = LISTS;
-  const E = { month: '', ts: [], bds: [], sel: null, unapproved: false, loaded: '' };
+  const E = { month: '', ts: [], bds: [], off: new Set(), focus: '', unapproved: false, loaded: '' };
   const zh = () => U.lang() === 'zh';
   const curMonth = () => { const d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1); };
   const days = m => { const [y, mo] = m.split('-').map(Number); return new Date(y, mo, 0).getDate(); };
@@ -16,9 +16,12 @@ window.EXPORT = (() => {
     const from = E.month + '-01', to = E.month + '-' + pad(days(E.month));
     try { [E.ts, E.bds] = await Promise.all([DB.list('timesheets', { from, to }), DB.list('breakdowns', { from, to })]); }
     catch (e) { console.error(e); toast(t('failed'), true); }
-    window.APP && document.querySelector('#app') && APP.tab === 'export' && (document.querySelector('#app').innerHTML = view(APP));
+    if (window.APP && APP.tab === 'export' && window.RENDER) RENDER();
   }
-  const use = ts => ts && (ts.status === 'approved' || (E.unapproved && ts.status !== 'none'));
+  const use = ts => ts && (ts.status === 'approved' || (E.unapproved && !['none', 'idle'].includes(ts.status || 'none')));
+  /* 本月要出表的机械：在场的，加上本月有记录的（月中退场的也要出） */
+  const machinesOf = S => S.machines.filter(m => (m.active !== false && !(m.on_date && m.on_date > E.month + '-31')) || E.ts.some(x => x.machine_id === m.id && !['none', 'idle'].includes(x.status || 'none')));
+  const picked = S => machinesOf(S).filter(m => !E.off.has(m.id));
 
   /* 每台机械一个月的数据 */
   function card(S, m) {
@@ -27,8 +30,8 @@ window.EXPORT = (() => {
     let wd = 0, tot = 0, tbd = 0, skipped = 0;
     for (let d = 1; d <= days(E.month); d++) {
       const date = E.month + '-' + pad(d), ts = E.ts.find(x => x.machine_id === m.id && x.date === date);
-      const sunday = new Date(+E.month.slice(0, 4), +E.month.slice(5) - 1, d).getDay() === 0;
-      if (ts && !use(ts)) skipped++;
+      const sunday = U.isRest(date);
+      if (ts && !use(ts) && !['none', 'idle'].includes(ts.status || 'none')) skipped++;
       if (!use(ts)) { rows.push({ d, sunday }); continue; }
       const g = gross(ts), bd = bdHours(E.bds, m.id, date), wh = Math.max(0, r2(g - bd));
       if (wh > 0) wd++; tot += wh; tbd += bd;
@@ -39,26 +42,44 @@ window.EXPORT = (() => {
     }
     return { m, rows, wd, tot: r2(tot), tbd: r2(tbd), skipped, amount: r2(tot * rateH(m)), operator: pname(m.operator) };
   }
-  /* 有效的段：普通机械按开始时间排序；水车只取趟数 > 0 的 */
   const segsOf = (ts, m) => { const a = (ts.segs || []).map((sg, i) => ({ sg, i })); return m.by_trip ? a.filter(x => x.sg.n > 0) : a.sort((x, y) => U.mins(x.sg.from || '00:00') - U.mins(y.sg.from || '00:00')); };
   const t2en = k => ({ ot1: 'No lunch break', ot2: 'Urgent work', ot3: 'Night work', ot4: 'Other' }[k] || k);
+  const T = U.T, money = n => Math.round(n).toLocaleString('en');
+  const hireName = h => ({ Monthly: T('月租', 'Monthly'), Weekly: T('周租', 'Weekly'), Daily: T('日租', 'Daily') }[h] || h || '');
 
-  function view(S) {
+  function view(S, page) {
     if (!E.month) { E.month = curMonth(); load(S); }
-    const ms = S.machines.filter(m => m.active !== false);
-    if (!E.sel) E.sel = new Set(ms.map(m => m.id));
-    const cards = ms.filter(m => E.sel.has(m.id)).map(m => card(S, m));
-    const pending = E.ts.filter(x => x.status !== 'approved').length;
-    let h = `<div class="dnav"><button data-x="mon" data-v="-1">‹</button><span class="d">${esc(E.month)}</span><button data-x="mon" data-v="1">›</button></div>
-      <div class="seg"><button data-x="ua" data-v="0" class="${!E.unapproved ? 'on' : ''}">${zh() ? '只含已审核' : 'Approved only'}</button><button data-x="ua" data-v="1" class="${E.unapproved ? 'on' : ''}">${zh() ? '含未审核' : 'Include unapproved'}</button></div>
-      ${pending && !E.unapproved ? `<p class="hint">${zh() ? `本月还有 ${pending} 张工时单未审核，未计入。` : `${pending} timesheets this month are not approved yet and are left out.`}</p>` : ''}
-      <div class="brow"><button class="btn go" data-x="print">${zh() ? '打印月度表' : 'Print time cards'}</button><button class="btn" data-x="xlsx">${zh() ? '月度表 Excel' : 'Time cards Excel'}</button></div>
-      <button class="add" data-x="data">${zh() ? '导出分析数据（给后端判成本代码）' : 'Export analysis data (for cost-code back end)'}</button>
-      <div class="scroll"><table class="sum"><thead><tr><th></th><th>${t('machine')}</th><th class="sup">Supplier</th><th class="n">${zh() ? '天数' : 'Days'}</th><th class="n">${zh() ? '工时' : 'Hours'}</th><th class="n">B/D</th><th class="n">AED/h</th><th class="n">${zh() ? '金额' : 'Amount'}</th></tr></thead><tbody>
-      ${ms.map(m => { const c = card(S, m); return `<tr class="${E.sel.has(m.id) ? '' : 'dim'}"><td><button class="ck ${E.sel.has(m.id) ? 'on' : ''}" data-x="sel" data-v="${esc(m.id)}" aria-label="select">✓</button></td><td><b>${esc(m.reg)}</b><br><small>${esc(m.type)}</small></td><td class="sup"><small>${esc(m.supplier || '')}</small></td><td class="n">${c.wd}</td><td class="n">${fh(c.tot)}</td><td class="n">${fh(c.tbd)}</td><td class="n">${rateH(m).toFixed(2)}</td><td class="n">${c.amount.toLocaleString('en', { maximumFractionDigits: 2 })}</td></tr>`; }).join('')}
-      </tbody><tfoot><tr><td></td><td colspan="2">${zh() ? '合计（已选）' : 'Total (selected)'}</td><td class="sup"></td><td class="n">${fh(cards.reduce((s, c) => s + c.tot, 0))}</td><td class="n">${fh(cards.reduce((s, c) => s + c.tbd, 0))}</td><td></td><td class="n">${r2(cards.reduce((s, c) => s + c.amount, 0)).toLocaleString('en')}</td></tr></tfoot></table></div>
-      <p class="hint">${zh() ? '小时单价 = 租金 ÷ 折算小时（月租 260、周租 60、日租 10）。金额 = 计费工时 × 小时单价，B/D 已扣除。' : 'Hourly rate = rent ÷ hours (monthly 260, weekly 60, daily 10). Amount = billable hours × rate; B/D already deducted.'}</p>`;
-    return h;
+    const ms = machinesOf(S), cards = ms.map(m => card(S, m)), sel = cards.filter(c => !E.off.has(c.m.id));
+    if (!ms.find(m => m.id === E.focus)) E.focus = ms[0] ? ms[0].id : '';
+    const pending = E.ts.filter(x => !['approved', 'none', 'idle'].includes(x.status || 'none')).length;
+    const locked = (L.locked || []).includes(E.month), admin = S.me.role === 'admin';
+    const sum = k => sel.reduce((s, c) => s + c[k], 0);
+    let h = `<div class="toolbar"><div class="dnav"><button data-x="mon" data-v="-1" aria-label="${T('上个月', 'Previous month')}">‹</button><span class="d mono">${esc(E.month)}</span><button data-x="mon" data-v="1" aria-label="${T('下个月', 'Next month')}">›</button></div>
+      <div class="seg"><button data-x="ua" data-v="0" class="${!E.unapproved ? 'on' : ''}">${T('只含已审核', 'Approved only')}</button><button data-x="ua" data-v="1" class="${E.unapproved ? 'on' : ''}">${T('含未审核', 'Include unapproved')}</button></div>
+      ${locked ? `<span class="chip st-checked">🔒 ${T('本月已锁定', 'Month locked')}</span>` : ''}<span class="sp"></span>
+      <button class="btn go" data-x="print" ${sel.length ? '' : 'disabled'}>${T('打印月度表', 'Print time cards')}</button><button class="btn" data-x="xlsx" ${sel.length ? '' : 'disabled'}>${T('月度表 Excel', 'Time cards Excel')}</button><button class="btn" data-x="data">${T('导出分析数据', 'Analysis data')}</button>
+      ${admin ? (locked ? `<button class="btn" data-x="unlock">${T('解锁本月', 'Unlock month')}</button>` : `<button class="btn" data-x="lock">${T('锁定本月', 'Lock month')}</button>`) : ''}</div>`;
+    if (pending && !E.unapproved) h += `<div class="warn" style="margin-bottom:14px">${T(`本月还有 ${pending} 张工时单未审核，未计入下表`, `${pending} timesheets this month are not approved yet and are left out`)}</div>`;
+    h += `<div class="kpis"><div><b>${sel.length}</b>${T('台机械', 'machines')}</div><div><b>${fh(r2(sum('tot')))}</b>${T('计费工时', 'billable hours')}</div><div class="kc-red"><b class="red">${fh(r2(sum('tbd')))}</b>${T('故障小时（已扣）', 'B/D hours (deducted)')}</div><div><b>${money(sum('amount'))}</b>${T('金额 AED', 'amount AED')}</div></div>`;
+    h += `<div class="tblw"><table class="sum tbl"><thead><tr><th></th><th>${t('machine')}</th><th class="sup">${T('供应商 · LPO', 'Supplier · LPO')}</th><th>${T('租赁', 'Hire')}</th><th class="n">AED/h</th><th class="n">${T('天数', 'Days')}</th><th class="n">${T('工时', 'Hours')}</th><th class="n">B/D</th><th class="n">${T('金额 AED', 'Amount AED')}</th></tr></thead><tbody>
+      ${cards.map(c => { const m = c.m, on = !E.off.has(m.id); return `<tr class="rowb ${E.focus === m.id ? 'sel' : ''} ${on ? '' : 'dim'}" data-x="focus" data-v="${esc(m.id)}"><td><button class="ck ${on ? 'on' : ''}" data-x="sel" data-v="${esc(m.id)}" aria-label="${T('选择', 'Select')}" aria-pressed="${on}">✓</button></td>
+        <td><b class="r">${esc(m.reg)}</b><small>${esc(m.type)}${m.active === false ? ' · ' + T('已退场', 'off hire') : ''}</small></td><td class="sup" style="max-width:280px"><span style="font-size:12px">${esc(m.supplier || '')}</span><small class="mono">${esc(m.lpo || '')}</small></td><td class="nw">${hireName(m.hire)}</td>
+        <td class="n">${rateH(m).toFixed(2)}</td><td class="n">${c.wd}</td><td class="n">${fh(c.tot)}</td><td class="n red">${c.tbd ? fh(c.tbd) : ''}</td><td class="n"><b>${money(c.amount)}</b></td></tr>`; }).join('')}
+      </tbody><tfoot><tr><td></td><td colspan="2">${T('合计（已选）', 'Total (selected)')} ${sel.length}</td><td></td><td></td><td></td><td class="n">${fh(r2(sum('tot')))}</td><td class="n red">${fh(r2(sum('tbd')))}</td><td class="n">${money(sum('amount'))}</td></tr></tfoot></table></div>
+      <p class="hint">${T('小时单价 = 租金 ÷ 折算小时（月租 260、周租 60、日租 10）。金额 = 计费工时 × 小时单价，B/D 已扣除。休息日 / 假期开工照常计费。', 'Hourly rate = rent ÷ hours (monthly 260, weekly 60, daily 10). Amount = billable hours × rate; B/D deducted. Rest days are billed at the same rate.')}</p>`;
+    const c = cards.find(x => x.m.id === E.focus);
+    return page(h, c ? preview(c) : '');
+  }
+  function preview(c) {
+    const m = c.m, tm = x => x && x[0] ? `<td>${esc(x[0])}</td><td>${esc(x[1])}</td>` : '<td></td><td></td>';
+    return `<div class="pane-h"><span>${T('月度表预览', 'Preview')} · CID-EP-F-03</span><span>${T('打印后供应商签字', 'Signed after printing')}</span></div>
+      <div class="dtop"><div><div class="big">${esc(m.reg)}</div><div class="sub">${esc(m.type)} ${esc(m.capacity || '')}</div></div><span class="hint" style="margin:0;text-align:right">${c.wd} ${T('天', 'days')} · ${fh(c.tot)} h<br>B/D ${fh(c.tbd)} h</span></div>
+      <div class="mini"><table><colgroup><col class="d"><col class="t"><col class="t"><col class="t"><col class="t"><col class="h"><col class="h"><col></colgroup><tr><td colspan="8" style="text-align:left"><b>CSCEC</b> · <b>TIME CARD (FOR RENTAL MACHINERY)</b> · ${monthName(E.month)}</td></tr><tr><td colspan="8" style="text-align:left">OPERATOR: ${esc(c.operator)} · Reg.No: ${esc(m.reg)}</td></tr>
+        <tr><th>D</th><th>AM IN</th><th>OUT</th><th>PM IN</th><th>OUT</th><th>HR</th><th>B/D</th><th>WORK &amp; LOCATION</th></tr>
+        ${c.rows.map(r => `<tr class="${r.sunday && !r.wh ? 'sun' : ''}"><td>${r.d}</td>${tm(r.am)}${tm(r.pm)}<td>${r.wh != null ? fh(r.wh) : ''}</td><td class="bdv">${r.bd ? fh(r.bd) : ''}</td><td class="w" title="${esc(r.work || '')}">${esc(r.work || '')}</td></tr>`).join('')}</table></div>
+      ${c.skipped ? `<p class="hint" style="margin:0">${T(`还有 ${c.skipped} 天未审核，没有算进来`, `${c.skipped} days not approved yet, not included`)}</p>` : ''}
+      <div class="kv"><span>${T('供应商', 'Supplier')}</span><span>${esc(m.supplier || '—')}</span><span>LPO</span><span class="mono">${esc(m.lpo || '—')}</span><span>${T('结算', 'Settlement')}</span><span>${fh(c.tot)} h × ${rateH(m).toFixed(2)} = <b>${money(c.amount)} AED</b></span></div>
+      <div class="acts"><button class="btn go" data-x="print1">${T('打印这一台', 'Print this one')}</button><button class="btn" data-x="xlsx1">${T('下载 Excel', 'Download Excel')}</button></div>`;
   }
 
   /* ---------- 打印 ---------- */
@@ -77,8 +98,8 @@ window.EXPORT = (() => {
       <tr><td colspan="3" class="c"><b>ENGINEER'S SIGN</b></td><td colspan="3" class="c"><b>CONSTRUCTION MANAGER SIGN</b></td><td colspan="2" class="c"><b>DEPARTEMENT'S MANAGER SIGN</b></td></tr>
       <tr class="sgr"><td colspan="3"></td><td colspan="3"></td><td colspan="2"></td></tr></table></section>`;
   }
-  function print(S) {
-    const cards = S.machines.filter(m => m.active !== false && E.sel.has(m.id)).map(m => card(S, m));
+  function print(S, only) {
+    const cards = (only || picked(S)).map(m => card(S, m));
     const box = document.getElementById('print');
     box.innerHTML = cards.map(cardHTML).join('');
     document.body.classList.add('printing');
@@ -87,9 +108,9 @@ window.EXPORT = (() => {
   window.addEventListener('afterprint', () => { document.body.classList.remove('printing'); const b = document.getElementById('print'); if (b) b.innerHTML = ''; });
 
   /* ---------- Excel：月度表 ---------- */
-  async function xlsx(S) {
+  async function xlsx(S, only) {
     if (!window.ExcelJS) return toast(zh() ? '表格库没有加载成功，请检查网络后刷新' : 'Excel library not loaded. Check the network and reload.', true);
-    const cards = S.machines.filter(m => m.active !== false && E.sel.has(m.id)).map(m => card(S, m));
+    const cards = (only || picked(S)).map(m => card(S, m));
     const wb = new ExcelJS.Workbook(); wb.creator = 'J2002 Machinery Timesheet';
     const thin = { style: 'thin' }, B = { top: thin, left: thin, bottom: thin, right: thin };
     const sum = wb.addWorksheet('Summary');
@@ -122,7 +143,7 @@ window.EXPORT = (() => {
       put(f + 2, 1, 5, ''); put(f + 2, 6, 10, ''); put(f + 2, 11, 12, ''); ws.getRow(f + 2).height = 48;
     }
     const buf = await wb.xlsx.writeBuffer();
-    download(`Machinery-TimeCard-J2002-${E.month}.xlsx`, new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+    download(`Machinery-TimeCard-J2002-${E.month}${only ? '-' + only[0].reg : ''}.xlsx`, new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
   }
 
   /* ---------- 分析数据：一行 = 一台机械一天一个工作面 ---------- */
@@ -159,25 +180,36 @@ window.EXPORT = (() => {
   }
 
   /* ---------- 二维码 ---------- */
-  function qr(S) {
+  function qr(S, only) {
     const base = location.origin + location.pathname;
     const box = document.getElementById('print');
-    box.innerHTML = `<div class="qrs">${S.machines.filter(m => m.active !== false).map(m => `<div class="qr"><div class="qri" data-u="${esc(base + '?m=' + encodeURIComponent(m.reg))}"></div><b>${esc(m.reg)}</b><span>${esc(m.type)}</span><small>Scan → Timesheet</small></div>`).join('')}</div>`;
+    box.innerHTML = `<div class="qrs">${(only || S.machines.filter(m => m.active !== false)).map(m => `<div class="qr"><div class="qri" data-u="${esc(base + '?m=' + encodeURIComponent(m.reg))}"></div><b>${esc(m.reg)}</b><span>${esc(m.type)}</span><small>Scan → Timesheet</small></div>`).join('')}</div>`;
     box.querySelectorAll('.qri').forEach(el => { if (window.QRCode) new QRCode(el, { text: el.dataset.u, width: 150, height: 150, correctLevel: QRCode.CorrectLevel.M }); else el.textContent = el.dataset.u; });
     document.body.classList.add('printing');
     setTimeout(() => window.print(), 200);
   }
 
+  async function setLock(on) {
+    const set = new Set(L.locked || []); on ? set.add(E.month) : set.delete(E.month); L.locked = [...set].sort();
+    const o = { id: 'main' }; for (const k of window.SETTING_KEYS) o[k] = L[k];
+    try { await DB.put('settings', o); toast(on ? T('已锁定，非管理员不能再改这个月', 'Locked') : T('已解锁', 'Unlocked')); } catch (e) { console.error(e); toast(t('failed'), true); }
+  }
   document.addEventListener('click', async e => {
-    const b = e.target.closest('[data-x]'); if (!b || !window.APP) return;
+    const b = e.target.closest('[data-x]'); if (!b || !window.APP || b.closest('#ovl')) return;
     const S = APP, k = b.dataset.x, v = b.dataset.v;
+    if (k === 'sel') e.stopPropagation();
     if (k === 'mon') { const [y, m] = E.month.split('-').map(Number); const d = new Date(y, m - 1 + +v, 1); E.month = d.getFullYear() + '-' + pad(d.getMonth() + 1); E.loaded = ''; await load(S); }
     if (k === 'ua') E.unapproved = v === '1';
-    if (k === 'sel') { E.sel.has(v) ? E.sel.delete(v) : E.sel.add(v); }
+    if (k === 'sel') { E.off.has(v) ? E.off.delete(v) : E.off.add(v); }
+    if (k === 'focus') { E.focus = v; S.paneOpen = true; }
     if (k === 'print') return print(S);
+    if (k === 'print1') return print(S, S.machines.filter(m => m.id === E.focus));
     if (k === 'xlsx') return xlsx(S);
+    if (k === 'xlsx1') return xlsx(S, S.machines.filter(m => m.id === E.focus));
     if (k === 'data') return data(S);
-    document.querySelector('#app').innerHTML = view(S);
+    if (k === 'lock') { if (!confirm(T(`锁定 ${E.month}？锁定后操作手、工长和 SE 都不能再改这个月的记录。`, `Lock ${E.month}? Nobody but the admin can change it afterwards.`))) return; await setLock(true); }
+    if (k === 'unlock') await setLock(false);
+    window.RENDER && RENDER();
   });
 
   return { view, load, qr, _card: card, _rows: analysisRows, _E: E };
