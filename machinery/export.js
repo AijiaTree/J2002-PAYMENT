@@ -38,10 +38,11 @@ window.EXPORT = (() => {
       const segs = segsOf(ts, m), hrs = segCalc(ts, m.by_trip, E.bds.filter(b => b.machine_id === m.id && b.date === date && b.status === 'confirmed'));
       const lines = segs.map(({ sg, i }) => segLabel(sg, true) + (m.by_trip ? ` (${sg.n} trip)` : (segs.length > 1 ? ` (${fh(hrs[i].h)}h)` : ''))).join('; ');
       const sups = [...new Set(segs.map(({ sg }) => pname(sg.foreman || m.foreman)).filter(Boolean))].join(', ');
-      rows.push({ d, sunday, am: ts.am, pm: ts.pm, nt: ts.nt, wh, bd, sup: sups, op: pname(ts.operator_id || m.operator), work: lines + (ts.ot ? ` [OT: ${t2en(ts.ot)}]` : ''), status: ts.status });
+      rows.push({ d, sunday, am: ts.am, pm: ts.pm, nt: ts.nt, wh, bd, sup: sups, op: (ts.operator_name || opN(m)), work: lines + (ts.ot ? ` [OT: ${t2en(ts.ot)}]` : ''), status: ts.status });
     }
-    return { m, rows, wd, tot: r2(tot), tbd: r2(tbd), skipped, amount: r2(tot * rateH(m)), operator: pname(m.operator) };
+    return { m, rows, wd, tot: r2(tot), tbd: r2(tbd), skipped, amount: r2(tot * rateH(m)), operator: opN(m) };
   }
+  const opN = m => m.operator_name || ((window.APP && APP.people.find(p => p.id === m.operator)) || {}).name || '';
   const segsOf = (ts, m) => { const a = (ts.segs || []).map((sg, i) => ({ sg, i })); return m.by_trip ? a.filter(x => x.sg.n > 0) : a.sort((x, y) => U.mins(x.sg.from || '00:00') - U.mins(y.sg.from || '00:00')); };
   const t2en = k => ({ ot1: 'No lunch break', ot2: 'Urgent work', ot3: 'Night work', ot4: 'Other' }[k] || k);
   const T = U.T, money = n => Math.round(n).toLocaleString('en');
@@ -155,15 +156,16 @@ window.EXPORT = (() => {
       const g = gross(ts), bd = bdHours(E.bds, ts.machine_id, ts.date), n = Math.max(0, r2(g - bd));
       const segs = segsOf(ts, m), hrs = segCalc(ts, m.by_trip, E.bds.filter(b => b.machine_id === ts.machine_id && b.date === ts.date && b.status === 'confirmed'));
       for (const { sg, i } of segs) {
-        const c = L.cats.find(x => x.id === sg.cat) || {};
-        out.push([ts.date, m.reg, m.type, m.capacity || '', m.supplier || '', m.hire || '', m.lpo || '', pname(ts.operator_id || m.operator),
-          m.by_trip ? '' : sg.from || '', zoneName(sg.zone), pname(sg.foreman || m.foreman), sg.road || '', sg.part || '', c.en || sg.cat || '', c.zh || '', sg.detail || '',
+        const c = U.catOf(sg.cat) || {}, code = c.code || '', c2 = !code ? '' : code.startsWith('3014') ? '3014' : code.startsWith('1998') ? '1998L' : code.split('-').slice(0, 2).join('-');
+        const other = sg.cat === 'OTHER';
+        out.push([ts.date, m.reg, m.type, m.capacity || '', m.supplier || '', m.hire || '', m.lpo || '', (ts.operator_name || opN(m)),
+          m.by_trip ? '' : sg.from || '', zoneName(sg.zone), pname(sg.foreman || m.foreman), sg.road || '', sg.part || '', c.g ? c.g.en : '', c.g ? c.g.zh : '', other ? (sg.catNote || '') : c.it ? c.it.en : (sg.cat || ''), other ? (sg.catNote || '') : c.it ? c.it.zh : '', other ? 'TBD' : c2, other ? 'TBD' : code, sg.detail || '',
           m.by_trip ? (+sg.n || 0) : '', hrs[i].h, r2(hrs[i].bd), r2(g), r2(bd), r2(n), pname(sg.ok_by), pname(ts.se_id), ts.ot ? t2en(ts.ot) : '', ts.status]);
       }
     }
     return out;
   }
-  const HEAD = ['Date', 'Reg No.', 'Machine', 'Capacity', 'Supplier', 'Hire', 'LPO', 'Operator', 'From', 'Zone', 'Called by (foreman)', 'Road', 'Part', 'Work type', '工作类别', 'Detail', 'Trips', 'Segment hours', 'Segment B/D', 'Day gross hours', 'Day B/D hours', 'Day billable hours', 'Checked by', 'Approved by (SE)', 'Overtime reason', 'Status'];
+  const HEAD = ['Date', 'Reg No.', 'Machine', 'Capacity', 'Supplier', 'Hire', 'LPO', 'Operator', 'From', 'Zone', 'Called by (foreman)', 'Road', 'Part', 'Work for (step 1)', '第一步：给什么干的', 'Work (step 2)', '第二步：干的什么活', 'Cost code II', 'Cost code III', 'Detail', 'Trips', 'Segment hours', 'Segment B/D', 'Day gross hours', 'Day B/D hours', 'Day billable hours', 'Checked by', 'Approved by (SE)', 'Overtime reason', 'Status'];
   async function data(S) {
     const rows = analysisRows(S);
     if (!rows.length) return toast(t('empty'));
@@ -171,7 +173,7 @@ window.EXPORT = (() => {
       const wb = new ExcelJS.Workbook(), ws = wb.addWorksheet('Machinery ' + E.month);
       ws.addRow(HEAD); rows.forEach(r => ws.addRow(r));
       ws.getRow(1).font = { bold: true }; ws.views = [{ state: 'frozen', ySplit: 1 }];
-      ws.columns.forEach((c, i) => { c.width = [11, 10, 18, 10, 30, 9, 22, 22, 7, 10, 16, 10, 9, 24, 12, 16, 7, 10, 10, 10, 10, 10, 14, 14, 16, 10][i] || 12; });
+      ws.columns.forEach((c, i) => { c.width = [11, 10, 18, 10, 30, 9, 22, 22, 7, 10, 16, 10, 9, 18, 12, 20, 16, 11, 13, 16, 7, 10, 10, 10, 10, 10, 14, 14, 16, 10][i] || 12; });
       const buf = await wb.xlsx.writeBuffer();
       return download(`Machinery-Data-J2002-${E.month}.xlsx`, new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
     }
@@ -183,7 +185,7 @@ window.EXPORT = (() => {
   function qr(S, only) {
     const base = location.origin + location.pathname;
     const box = document.getElementById('print');
-    box.innerHTML = `<div class="qrs">${(only || S.machines.filter(m => m.active !== false)).map(m => `<div class="qr"><div class="qri" data-u="${esc(base + '?m=' + encodeURIComponent(m.reg))}"></div><b>${esc(m.reg)}</b><span>${esc(m.type)}</span><small>Scan → Timesheet</small></div>`).join('')}</div>`;
+    box.innerHTML = `<div class="qrs">${(only || S.machines.filter(m => m.active !== false)).map(m => `<div class="qr"><div class="qri" data-u="${esc(base + '?m=' + encodeURIComponent(m.reg))}"></div><b>${esc(m.reg)}</b><span>${esc(m.type)}</span><small>扫码填写今日工时 · Scan for today's timesheet</small></div>`).join('')}</div>`;
     box.querySelectorAll('.qri').forEach(el => { if (window.QRCode) new QRCode(el, { text: el.dataset.u, width: 150, height: 150, correctLevel: QRCode.CorrectLevel.M }); else el.textContent = el.dataset.u; });
     document.body.classList.add('printing');
     setTimeout(() => window.print(), 200);
