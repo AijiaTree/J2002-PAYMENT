@@ -335,3 +335,45 @@ textarea.inp{min-height:90px;resize:vertical}
 .pm .pcard{background:var(--card);border-color:var(--line)}
 .pm .pgrid .pcard.hi{background:var(--pri);border-color:var(--pri)}
 @media(max-width:480px){.top h1 .long{display:none}.who{max-width:30vw}.theme button{width:26px;height:26px}.top .row{gap:8px}}
+
+/* ---------- 扫码填报（简化版） ---------- */
+.opx{display:flex;flex-direction:column;gap:12px;min-height:calc(100dvh - 90px);padding-bottom:16px}
+.ophd{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;padding-top:4px}
+.ophd b{font-size:20px;display:block;line-height:1.1}.ophd small{color:var(--mut);font-size:12px}.ophd>span{font-size:13px}
+.bi{display:block}.bi b{display:block;font-size:22px;font-weight:700;line-height:1.2}.bi small{display:block;font-size:15px;color:var(--mut)}
+.bi.c,.c{text-align:center}
+.opmid{margin-top:6px}
+.ophero{width:100%;height:244px;flex:none;border-radius:24px;background:var(--okbtn);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;box-shadow:0 10px 28px rgba(31,138,85,.35)}
+.ophero i{font-style:normal;font-size:54px;line-height:1}.ophero b{font-size:30px;line-height:1.1}.ophero small{font-size:20px;opacity:.9}
+.ophero.fix{height:204px;margin-top:8px}
+.opsteps{display:flex;gap:6px}.opsteps i{flex:1;height:5px;border-radius:3px;background:var(--line2)}.opsteps i.on{background:var(--pri)}
+.optiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.optiles button{min-height:76px;border-radius:14px;border:1px solid var(--line2);background:var(--card);text-align:left;padding:10px 14px}
+.optiles button b{display:block;font-size:18px}.optiles button small{display:block;font-size:12px;color:var(--mut)}
+.optiles button.cur{border-color:var(--icon);background:var(--sel)}
+.opfms{display:flex;flex-direction:column;gap:10px}
+.opfms button{min-height:64px;border-radius:14px;border:1px solid var(--line2);background:var(--card);display:flex;align-items:center;gap:14px;padding:0 14px;text-align:left}
+.opfms i{font-style:normal;width:40px;height:40px;flex:none;border-radius:50%;background:var(--pri);color:#fff;display:grid;place-items:center;font-weight:700}
+.opfms b{font-size:18px}.opfms .dim i{background:var(--line2);color:var(--ink)}.opfms .dim b{font-size:16px;font-weight:500;color:var(--mut)}
+.opback{min-height:52px;border-radius:12px;border:1px solid var(--line2);font-size:15px;width:100%;margin-top:auto}
+.opnow,.opbd{border-radius:16px;padding:14px 16px;background:var(--okbg);border:1px solid var(--ok)}
+.opbd{background:var(--redbg);border-color:var(--red)}
+.opnow .r,.opbd .r{display:flex;justify-content:space-between;font-size:13px;font-weight:700;color:var(--ok)}.opbd .r{color:var(--redt)}
+.opnow .z,.opbd .z{font-size:30px;font-weight:700;line-height:1.2;margin-top:4px}.opnow .f,.opbd .f{font-size:16px;color:var(--tx3)}
+.opmove{width:100%;min-height:72px;border-radius:14px;background:var(--pri);color:#fff}.opmove .bi b{font-size:20px}.opmove .bi small{color:#fff;opacity:.85;font-size:14px}
+.optrip{width:100%;min-height:96px;border-radius:16px;background:var(--okbtn);color:#fff}.optrip b{display:block;font-size:32px}.optrip small{font-size:14px;opacity:.9}
+.op2{display:grid;grid-template-columns:1fr 1.6fr;gap:10px}
+.op2 .opback{margin:0;min-height:64px}
+.opbroke,.opfin,.opsub{min-height:68px;border-radius:14px}
+.opbroke{border:1px solid var(--red);background:var(--redbg);color:var(--redt)}.opbroke .bi small{color:var(--redt)}
+.opfin,.opsub{background:var(--ink);color:var(--bg)}.opfin .bi small,.opsub .bi small{color:var(--bg);opacity:.8}
+.op2 .bi b,.opbroke .bi b{font-size:17px}.op2 .bi small{font-size:13px}
+.oprows{border:1px solid var(--line);border-radius:12px;background:var(--card);padding:2px 12px}
+.oprow{display:grid;grid-template-columns:62px 1fr auto;gap:8px;padding:9px 0;border-bottom:1px solid var(--line);font-size:15px;align-items:center}
+.oprow:last-child{border-bottom:0}.oprow small{color:var(--mut);font-size:13px}.oprow>span:last-child{font-weight:600}
+.opphoto{display:block;border:1px dashed var(--line2);border-radius:12px;padding:14px;text-align:center;color:var(--mut);font-size:15px;cursor:pointer}
+.opsum{display:grid;grid-template-columns:1fr 1fr 1.2fr;gap:8px}
+.opsum div{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:6px 10px}.opsum b{display:block;font-size:20px}.opsum small{font-size:11px;color:var(--mut)}
+.opsum .hi{background:var(--pri);border-color:var(--pri);color:#fff}.opsum .hi small{color:#fff;opacity:.85}
+.opdone{border-radius:16px;background:var(--sel);border:1px solid var(--icon);padding:20px 16px;text-align:center}
+.opdone>i{font-style:normal;font-size:40px;line-height:1;display:block}.opdone .n{font-size:34px;font-weight:600;margin-top:10px}.opdone>small{font-size:13px;color:var(--mut)}
