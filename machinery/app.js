@@ -7,9 +7,9 @@ const { T, t, L2, $, esc, today, shift, fmtDate, nowHM, r2, fh, uid, gross, bdOv
 const L = LISTS;
 const TABS = {
   operator: ['op'], foreman: ['fm'],
-  mechanic: ['board', 'missing', 'bd', 'export', 'people'],
-  se: ['board', 'approve', 'missing', 'bd', 'export', 'machines'],
-  admin: ['board', 'approve', 'missing', 'bd', 'export', 'machines', 'people', 'settings', 'fm', 'op']
+  mechanic: ['board', 'missing', 'bd', 'export', 'machines'],
+  se: ['board', 'approve', 'missing', 'bd'],
+  admin: ['board', 'approve', 'missing', 'bd', 'export', 'machines', 'people', 'settings']
 };
 const TABN = { board: ['现场看板', 'Site board'], approve: ['审核', 'Approve'], missing: ['缺报', 'Missing'], bd: ['故障', 'Breakdowns'], export: ['月度导出', 'Monthly'],
   machines: ['机械', 'Machines'], people: ['人员', 'People'], settings: ['设置', 'Settings'], fm: ['工长核对', 'Foreman check'], op: ['操作手页', 'Operator'] };
@@ -304,7 +304,7 @@ function boardPane(i) {
     <div class="kv"><span>${t('operator')}</span><span>${esc(opName(m))}</span><span>${T('默认工长', 'Default foreman')}</span><span>${esc(pname(m.foreman))}</span><span>${T('供应商', 'Supplier')}</span><span>${esc(m.supplier || '—')}</span>
       <span>LPO</span><span class="mono">${esc(m.lpo || '—')}</span><span>${T('租赁', 'Hire')}</span><span>${hireName(m.hire)} ${money(+m.rate || 0)} AED · ${rateH(m).toFixed(2)} AED/h</span><span>${T('工时单', 'Timesheet')}</span><span>${t('st_' + ((ts && ts.status) || 'none'))}</span></div>
     ${recent.length ? `<div><div class="lbl">${T('近期故障', 'Recent breakdowns')}</div>${recent.map(b => `<div style="display:flex;justify-content:space-between;font-size:13px;padding:3px 0"><span>${esc(b.date.slice(5))} ${esc(L2(L.bdParts.find(p => p.id === b.part)))} ${esc(b.start)}–${esc(b.end || '…')}</span><span class="${b.status === 'confirmed' ? 'okc' : b.status === 'open' ? 'red' : 'ambc'}">${b.status === 'confirmed' ? `${T('已确认', 'confirmed')} ${fh(b.hours)}h` : t('bd_' + b.status)}</span></div>`).join('')}</div>` : ''}
-    <div class="acts">${isBoss() ? `<button class="btn go" data-a="toApprove" data-v="${esc(m.id)}">${T('打开工时单', 'Open timesheet')}</button>` : ''}<button class="btn" data-a="toMonth" data-v="${esc(m.id)}">${T('本月记录', 'This month')}</button></div>`;
+    <div class="acts">${isBoss() ? `<button class="btn go" data-a="toApprove" data-v="${esc(m.id)}">${T('打开工时单', 'Open timesheet')}</button>` : ''}${(TABS[S.me.role] || []).includes('export') ? `<button class="btn" data-a="toMonth" data-v="${esc(m.id)}">${T('本月记录', 'This month')}</button>` : ''}</div>`;
 }
 
 /* ================= 操作手（手机） ================= */
@@ -753,7 +753,7 @@ const MF = () => [['reg', T('车牌 / 编号', 'Reg no.'), 'text'], ['type', T('
   ['operator_name', T('操作手姓名', 'Operator name'), 'text'], ['operator_phone', T('操作手电话', 'Operator phone'), 'text'], ['foreman', T('默认工长', 'Foreman'), 'fm'], ['pin', T('扫码 PIN（4 位）', 'Scan PIN (4 digits)'), 'pin']];
 function mStatus(m) { if (m.active === false || (m.off_date && m.off_date < today())) return 'off'; if (m.on_date && m.on_date > today()) return 'soon'; return 'on'; }
 function vMachines() {
-  const canEdit = isBoss();
+  const canEdit = ['admin', 'mechanic'].includes(S.me.role);
   const q = S.mQ.toLowerCase();
   const all = S.machines, f = S.mFilter;
   const ms = all.filter(m => (f === 'all' || (f === 'on' ? mStatus(m) !== 'off' : mStatus(m) === 'off')) && (!q || `${m.reg} ${m.type} ${m.supplier} ${m.lpo}`.toLowerCase().includes(q)));

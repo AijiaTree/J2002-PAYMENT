@@ -50,7 +50,7 @@ end $$;
 -- 谁可以写哪张表
 drop policy if exists "write" on machines;
 create policy "write" on machines for all to authenticated
-  using (app_role() in ('admin','se')) with check (app_role() in ('admin','se'));
+  using (app_role() in ('admin','se','mechanic')) with check (app_role() in ('admin','se','mechanic'));
 
 drop policy if exists "write" on workfaces;
 create policy "write" on workfaces for all to authenticated
