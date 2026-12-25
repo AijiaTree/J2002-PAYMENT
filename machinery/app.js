@@ -105,7 +105,7 @@ function newTs(m, by) {
   const d = L.defaultBlocks, key = S.date + '_' + m.id;
   const ts = { id: key, date: S.date, machine_id: m.id, operator_name: m.operator_name || '', am: [...d.am], pm: [...d.pm], nt: [...(d.nt || ['', ''])], meter: ['', ''], status: 'none', segs: [] };
   if (by) ts.filled_by = by;
-  const lp = lastPlace(m);
+  const lp = S.opMode ? null : lastPlace(m);
   if (lp && lp.zone && !m.by_trip) ts.segs.push({ id: uid('sg'), from: d.am[0], zone: lp.zone, foreman: lp.foreman });
   if (m.by_trip) ts.tripFm = (lp && lp.foreman) || m.foreman || '';
   return ts;
@@ -320,6 +320,7 @@ function vOp() {
   if (!ms.length) return `<p class="empty">${t('noMachines')}</p>`;
   if (!ms.find(m => m.id === S.opM)) S.opM = (ms.find(m => m.reg === qm) || ms[0]).id;
   const m = mach(S.opM), ts = getTs(m.id), st = ts.status, edit = opEditable(ts);
+  if (S.opMode) return vOpScan(m, ts);
   const open = S.bds.filter(b => b.machine_id === m.id && b.status === 'open');
   const old = open.find(b => b.date < S.date), cur = open.find(b => b.date === S.date);
   let h = '';
@@ -375,6 +376,99 @@ function opTrips(m, ts, edit) {
   const rows = (ts.segs || []).filter(x => x.n > 0);
   if (rows.length) { const hrs = calc(ts, m); h += `<div class="rec"><span class="lbl">${t('timeline')}</span>${ts.segs.map((x, i) => x.n > 0 ? `<div class="bdl" style="border-top:1px solid var(--line)">${esc(zoneName(x.zone))} · ${esc(pname(x.foreman))} · <b>${x.n} ${t('trips')}</b> · ${fh(hrs[i].h)}h</div>` : '').join('')}</div>`; }
   return h;
+}
+
+/* ================= 扫码填报（简化版）：开始工作 → 地点 → 工长；换地方 / 机器坏了 / 收工 ================= */
+const bi = (en, zh, cls = '') => `<span class="bi ${cls}"><b>${en}</b><small>${zh}</small></span>`;
+function opBdsToday(m, ts) {
+  return S.bds.filter(b => b.machine_id === m.id && b.date === S.date).map(b => {
+    const e = b.end || (S.date === today() ? nowHM() : L.defaultBlocks.pm[1]);
+    return { ...b, end: e, hours: bdOverlap({ ...b, end: e }, ts) };
+  });
+}
+function opSums(m, ts) {
+  const bds = opBdsToday(m, ts), g = gross(ts), bd = bds.reduce((s, b) => s + b.hours, 0);
+  return { bds, g, bd, net: Math.max(0, g - bd), hrs: segCalc(ts, m.by_trip, bds) };
+}
+function opRows(m, ts, live) {
+  const { hrs } = opSums(m, ts), list = liveSegs(ts, m), last = list.length - 1;
+  return `<div class="oprows">${list.map(({ sg, i }, k) => `<div class="oprow"><span class="mono mut">${m.by_trip ? `${sg.n} ${T('趟', 'trips')}` : esc(k === 0 ? (ts.am[0] || ts.pm[0] || sg.from) : sg.from)}</span><span><b>${esc(zoneName(sg.zone))}</b> <small>· ${esc(pname(sg.foreman))}</small></span><span class="mono ${live && k === last ? 'okc' : ''}">${live && k === last ? T('进行中', 'now') : fh(hrs[i].h) + 'h'}</span></div>`).join('')}</div>`;
+}
+/* 开工：上午 / 下午哪段开始 */
+function opSetStart(ts, hm) {
+  const d = L.defaultBlocks; ts.start = hm;
+  if (mins(hm) < mins(d.am[1])) { ts.am = [hm, d.am[1]]; ts.pm = [...d.pm]; }
+  else { ts.am = ['', '']; ts.pm = [mins(hm) > mins(d.pm[0]) ? hm : d.pm[0], d.pm[1]]; }
+}
+/* 收工：按现在的时间结束；离正常下班 15 分钟内按正常下班算 */
+function opSetEnd(ts, hm) {
+  const d = L.defaultBlocks, x = mins(hm);
+  if (ts.start) opSetStart(ts, ts.start);
+  if (Math.abs(x - mins(d.pm[1])) <= 15) hm = d.pm[1];
+  if (x <= mins(d.am[1])) { ts.am[1] = hm; ts.pm = ['', '']; }
+  else if (x < mins(d.pm[0])) { ts.am[1] = ts.am[0] ? d.am[1] : ''; ts.pm = ['', '']; }
+  else ts.pm[1] = hm;
+}
+function vOpScan(m, ts) {
+  const st = ts.status || 'none', edit = opEditable(ts);
+  const open = S.bds.filter(b => b.machine_id === m.id && b.status === 'open');
+  const old = open.find(b => b.date < S.date), cur = open.find(b => b.date === S.date);
+  const segs = liveSegs(ts, m), lastSg = m.by_trip ? (ts.segs || [])[ts.segs.length - 1] : (segs.length ? segs[segs.length - 1].sg : null);
+  let step = S.opStep || '';
+  if (!edit && step) step = S.opStep = '';
+  if (!step) step = ['submitted', 'checked', 'approved'].includes(st) ? 'done' : st === 'returned' ? 'finish' : cur ? 'bd' : !lastSg ? 'idle' : 'working';
+  let h = `<div class="opx">`;
+  h += `<div class="ophd"><div><b class="mono">${esc(m.reg)}</b><small>${esc(m.type)} ${esc(m.capacity || '')} · ${esc(opName(m))}</small></div><span class="mut">${esc(fmtDate(S.date))}</span></div>`;
+  if (S.date !== today()) h += `<button class="backb" data-a="opDate" data-v="${today()}">‹ ${T('回到今天', 'Back to today')}</button>`;
+  const ret = S.ts.filter(x => x.machine_id === m.id && x.status === 'returned' && x.date !== S.date);
+  if (ret.length && step !== 'place' && step !== 'fm') h += `<div class="retbox"><div class="who2">${T('有被退回的记录，需要改好重新提交', 'Returned timesheets to fix')}</div><div class="chips">${ret.map(x => `<button data-a="opDate" data-v="${x.date}">${esc(fmtDate(x.date))} ›</button>`).join('')}</div></div>`;
+  if (old && step !== 'place' && step !== 'fm') h += `<div class="card alarm"><b>${t('stillBroken')}</b><small>${esc(fmtDate(old.date))} ${esc(old.start)} · ${esc(L2(L.bdParts.find(p => p.id === old.part)))}</small>
+    <div class="brow"><button class="btn red" data-a="bdStill" data-v="${esc(old.id)}">${t('stillBrokenYes')}</button><button class="btn" data-a="bdFixedBefore" data-v="${esc(old.id)}">${t('fixedEarlier')}</button></div></div>`;
+  const back = `<button class="opback" data-a="opStep" data-v="">‹ ${T('返回', 'Back')}</button>`;
+
+  if (step === 'idle') {
+    h += `<div class="opmid">${bi('Not started', T('今天还没开工', 'Today'), 'c')}</div>
+      <button class="ophero" data-a="opGo" data-v="start" ${edit ? '' : 'disabled'}><i>▶</i><b>Start work</b><small>开始工作</small></button>
+      <p class="hint c">${T('然后选：在哪干活 → 哪个工长叫的', 'Then choose: place → foreman')}</p>`;
+  } else if (step === 'place') {
+    h += `<div class="opsteps"><i class="on"></i><i></i></div>${bi('Where are you working?', '在哪干活？')}
+      <div class="optiles">${L.zones.map(z => `<button data-a="opZone" data-v="${esc(z.id)}" class="${lastSg && S.opWhy === 'move' && z.id === lastSg.zone ? 'cur' : ''}"><b>${esc(z.name)}</b>${z.sub ? `<small>${esc(z.sub)}</small>` : ''}</button>`).join('')}</div>${back}`;
+  } else if (step === 'fm') {
+    const fms = foremen();
+    h += `<div class="opsteps"><i class="on"></i><i class="on"></i></div>${bi('Who called you?', `哪个工长叫你来的？ · <b>${esc(zoneName(S.opZone))}</b>`)}
+      <div class="opfms">${fms.map(p => `<button data-a="opFm" data-v="${esc(p.id)}"><i>${esc((p.name || '?').replace(/^Mr\.?\s*/i, '').slice(0, 1).toUpperCase())}</i><b>${esc(p.name)}</b></button>`).join('')}
+      <button data-a="opFm" data-v="" class="dim"><i>?</i><b>${T('不知道 / 没人叫', 'Not sure')}</b></button></div>
+      <button class="opback" data-a="opStep" data-v="place">‹ ${T('返回', 'Back')}</button>`;
+  } else if (step === 'working') {
+    const since = m.by_trip ? '' : `<span class="mono">${T('自', 'since')} ${esc(segs.length === 1 ? (ts.am[0] || ts.pm[0] || lastSg.from) : lastSg.from)}</span>`;
+    h += `<div class="opnow"><div class="r"><span>● WORKING 工作中</span>${since}</div><div class="z">${esc(zoneName(lastSg.zone))}</div><div class="f">for ${esc(pname(lastSg.foreman))} · ${T('给他干活', 'called you')}</div></div>`;
+    if (m.by_trip) h += `<button class="optrip" data-a="opTrip" ${edit ? '' : 'disabled'}><b>+1 ${T('趟', 'trip')}</b><small>${T('这里已经', 'here so far')} ${+lastSg.n || 0} ${T('趟', 'trips')}</small></button>`;
+    h += `<button class="opmove" data-a="opGo" data-v="move" ${edit ? '' : 'disabled'}>${bi('⇄ Moved to another place', '换地方了（再选地点 → 工长）')}</button>
+      <div class="op2"><button class="opbroke" data-a="opStep" data-v="part" ${edit ? '' : 'disabled'}>${bi('⚠ Broke down', '机器坏了')}</button><button class="opfin" data-a="opFinish" ${edit ? '' : 'disabled'}>${bi('■ Finish work', '收工')}</button></div>
+      <div class="lbl">${T('今天的记录（自动记时间）', "Today's record (times are automatic)")}</div>${opRows(m, ts, true)}`;
+  } else if (step === 'part') {
+    h += `${bi('What broke?', '哪里坏了？（时间自动记）')}
+      <div class="optiles">${L.bdParts.map(p => `<button data-a="opPart" data-v="${esc(p.id)}"><b>${esc(p.en || L2(p))}</b><small>${esc(p.zh || '')}</small></button>`).join('')}</div>
+      <label class="opphoto" for="opph">${S.opPhoto ? '✓ ' : '📷 '}${T('拍照（可选）', 'Photo (optional)')}</label><input id="opph" type="file" accept="image/*" capture="environment" hidden>${back}`;
+  } else if (step === 'bd') {
+    h += `<div class="opbd"><div class="r"><span>● BROKEN 故障中</span><span class="mono">since ${esc(cur.start)}</span></div><div class="z">${esc(L2(L.bdParts.find(p => p.id === cur.part)))}</div><div class="f">${lastSg ? `at ${esc(zoneName(lastSg.zone))} · ` : ''}${T('机械调度员已收到', 'dispatcher notified')}</div></div>
+      <button class="ophero fix" data-a="bdFix" data-v="${esc(cur.id)}"><i>✓</i><b>Fixed</b><small>修好了，继续干活</small></button>
+      <p class="hint c">${T('坏的时间不计工时（机械调度员确认后扣除）', 'Broken hours are not paid (deducted after the dispatcher confirms)')}</p>`;
+  } else if (step === 'finish' || step === 'done') {
+    const s = opSums(m, ts), done = step === 'done';
+    if (st === 'returned') h += `<div class="retbox"><div class="who2">${esc(pname(ts.returned_by))}${ts.returned_at ? ' · ' + esc(fmtAt(ts.returned_at)) : ''}</div><div class="why">${esc(ts.return_reason || '')}</div><div class="hint" style="margin:4px 0 0">${T('改好后点“重新提交”', 'Fix it, then tap Resubmit')}</div></div>`;
+    if (done) h += `<div class="opdone"><i>✓</i>${bi('Submitted', st === 'submitted' ? '已提交，等工长核对' : t('st_' + st), 'c')}<div class="n mono">${fh(s.net)} h</div><small>${T('今天计费工时', 'Paid hours today')}</small></div>`;
+    else h += bi('Finish work?', '收工了吗？看一眼，不对就点时间改');
+    if (!done) h += timesBlock(ts, edit, 'op', st === 'returned');
+    h += opRows(m, ts, false);
+    if (!done) h += `<p class="hint">${T('午饭 11:30–13:00 不算', 'Lunch 11:30–13:00 not counted')}</p>
+      <div class="opsum"><div><b class="mono">${fh(s.g)}</b><small>${T('合计', 'Total')}</small></div><div><b class="mono red">${fh(s.bd)}</b><small>${T('故障', 'Broken')}</small></div><div class="hi"><b class="mono">${fh(s.net)}</b><small>${T('计费', 'Paid hours')}</small></div></div>
+      <button class="add" data-a="opMeter" data-v="1" ${edit ? '' : 'disabled'}>${T('表读数（可选）', 'Meter reading (optional)')}${ts.meter && ts.meter[1] ? ': ' + esc(ts.meter[1]) : ''}</button>
+      <div class="op2">${st === 'returned' ? '' : `<button class="opback" data-a="opStep" data-v="">‹ ${T('还没收工', 'Not yet')}</button>`}<button class="opsub" data-a="opSubmit" ${edit && (ts.segs || []).length ? '' : 'disabled'}>${bi('✓ ' + (st === 'returned' ? 'Resubmit' : st === 'submitted' ? 'Save' : 'Submit'), st === 'returned' ? '重新提交' : st === 'submitted' ? '保存' : '提交')}</button></div>`;
+    else if (edit) h += `<button class="opback" data-a="opStep" data-v="finish">✎ ${T('有错就改（工长核对前）', 'Something wrong? Fix it (before the foreman checks)')}</button>`;
+    else h += `<p class="hint c">${T('工长已核对，不能再改。有问题找机械调度员。', 'Checked by the foreman. Ask the dispatcher for changes.')}</p>`;
+  }
+  return h + '</div>';
 }
 
 /* ================= 工长核对 ================= */
@@ -856,6 +950,25 @@ const A = {
   toMonth: v => { S.tab = 'export'; EXPORT._E.focus = v; EXPORT._E.loaded = ''; S.paneOpen = true; render(); EXPORT.load(S); },
   /* 操作手 */
   opFirst: v => { const ts = getTs(S.opM); pickFm(mach(S.opM).foreman, f => { ts.segs.push({ id: uid('sg'), from: ts.am[0] || L.defaultBlocks.am[0], zone: v, foreman: f }); saveTs(ts, t('saved')); }); },
+  opStep: v => { S.opStep = v; if (v !== 'part') S.opPhoto = null; render(); window.scrollTo(0, 0); },
+  opGo: v => { S.opWhy = v; S.opStep = 'place'; render(); window.scrollTo(0, 0); },
+  opZone: v => { S.opZone = v; S.opStep = 'fm'; render(); window.scrollTo(0, 0); },
+  opFm: async v => {
+    const m = mach(S.opM), ts = getTs(m.id), now = nowHM(), z = S.opZone;
+    if (!ts.segs.length || S.opWhy === 'start') { ts.segs = []; opSetStart(ts, now); }
+    if (m.by_trip) { const j = ts.segs.findIndex(x => x.zone === z && (x.foreman || '') === v); const sg = j >= 0 ? ts.segs.splice(j, 1)[0] : { id: uid('sg'), from: now, zone: z, foreman: v, n: 0 }; ts.segs.push(sg); ts.tripFm = v; }
+    else ts.segs.push({ id: uid('sg'), from: now, zone: z, foreman: v });
+    S.opStep = ''; S.opWhy = ''; window.scrollTo(0, 0);
+    await saveTs(ts, ts.segs.length === 1 ? T('开始计时', 'Started') : t('saved'));
+  },
+  opTrip: async () => { const ts = getTs(S.opM), sg = ts.segs[ts.segs.length - 1]; sg.n = (+sg.n || 0) + 1; await saveTs(ts, '+1'); },
+  opPart: async v => {
+    const mid = S.opM; let photo = '';
+    if (S.opPhoto) { try { photo = await DB.photo(await U.shrink(S.opPhoto, DB.live ? 1280 : 640)); } catch (e) { toast(t('failed'), true); } }
+    const bd = { id: uid('bd'), machine_id: mid, date: S.date, start: nowHM(), end: '', part: v, note: '', photo, reported_by: S.me.id, reported_name: S.me.name, status: 'open', created_at: new Date().toISOString() };
+    S.bds.push(bd); S.opStep = ''; S.opPhoto = null; render(); window.scrollTo(0, 0); await save('breakdowns', bd, t('saved'));
+  },
+  opFinish: () => { const ts = getTs(S.opM); if (S.date === today()) opSetEnd(ts, nowHM()); S.opStep = 'finish'; render(); window.scrollTo(0, 0); },
   opMove: () => { const ts = getTs(S.opM); addMove(ts, '', () => saveTs(ts, t('saved'))); },
   sgFrom: v => { const ts = getTs(S.opM), sg = ts.segs[+v]; pickTime(t('fromTime'), sg.from, x => { if (x) { sg.from = x; saveTs(ts); } }); },
   sgZone: v => { const ts = getTs(S.opM), sg = ts.segs[+v]; pickZone(sg.zone, z => pickFm(sg.foreman, f => { if (z !== sg.zone || f !== sg.foreman) clearOk(sg); sg.zone = z; sg.foreman = f; saveTs(ts); })); },
@@ -871,7 +984,7 @@ const A = {
   },
   optime: (v, el) => timeEdit(getTs(S.opM), el.dataset.f),
   opMeter: v => { const ts = getTs(S.opM); pickNum(t(v === '0' ? 'mStart' : 'mEnd'), ts.meter?.[v], x => { ts.meter = ts.meter || ['', '']; ts.meter[+v] = x; saveTs(ts); }); },
-  opSubmit: async () => { const ts = getTs(S.opM); const re = ts.status === 'returned'; ts.status = 'submitted'; ts.operator_name = ts.operator_name || opName(mach(S.opM)); ts.submitted_at = new Date().toISOString(); addLog(ts, re ? T('操作手改好重新提交', 'Resubmitted') : T('操作手提交', 'Submitted')); await saveTs(ts, t('submitted')); },
+  opSubmit: async () => { const ts = getTs(S.opM); S.opStep = ''; const re = ts.status === 'returned'; ts.status = 'submitted'; ts.operator_name = ts.operator_name || opName(mach(S.opM)); ts.submitted_at = new Date().toISOString(); addLog(ts, re ? T('操作手改好重新提交', 'Resubmitted') : T('操作手提交', 'Submitted')); await saveTs(ts, t('submitted')); },
   /* 故障（操作手） */
   bdNew: () => bdReport(S.opM),
   bdFix: async v => { const b = byId(S.bds, v); b.end = nowHM(); b.status = 'pending'; render(); await save('breakdowns', b, t('saved')); },
@@ -1104,6 +1217,7 @@ document.addEventListener('input', e => {
   if (el.dataset.b) { const [o, k] = el.dataset.b.split('.'); if (S[o]) { S[o][k] = el.value; if (k === 'rate' && $('#rateh')) $('#rateh').textContent = rateH(S[o]).toFixed(2) + ' /h'; } }
 });
 document.addEventListener('change', e => {
+  if (e.target.id === 'opph' && e.target.files[0]) { S.opPhoto = e.target.files[0]; render(); return; }
   const el = e.target;
   if (el.id === 'mxl' && el.files[0]) { importMachines(el.files[0]); el.value = ''; return; }
   if (el.dataset.b && el.tagName === 'SELECT') { const [o, k] = el.dataset.b.split('.'); if (S[o]) { S[o][k] = el.value; if (k === 'hire' && $('#rateh')) $('#rateh').textContent = rateH(S[o]).toFixed(2) + ' /h'; } }
