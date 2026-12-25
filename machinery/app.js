@@ -481,30 +481,49 @@ const mineTodo = (ts, m) => (ts.segs || []).filter(sg => (m.by_trip ? sg.n > 0 :
 function vFmPage() { return narrow(vFm()); }
 function vFm() {
   if (S.fmOpen && mach(S.fmOpen)) return vFmDetail(mach(S.fmOpen));
-  const all = S.me.role !== 'foreman' || S.fmAll;
+  const all = S.me.role !== 'foreman' || S.fmAll, past = S.date < today();
   const ms = S.machines.filter(m => onSite(m));
-  let h = `<div class="seg full"><button data-a="opday" data-v="0" class="${S.date === today() ? 'on' : ''}">${t('today')} ${esc(today().slice(5))}</button><button data-a="opday" data-v="-1" class="${S.date === shift(today(), -1) ? 'on' : ''}">${t('yesterday')}</button><button data-a="dayPick">${T('其他日期', 'Other day')}</button></div>`;
-  /* 一台机械一行；"我的" = 今天有一段是给我干的（操作手没提交也算） */
+  let h = `<div class="fmtop"><div class="seg full"><button data-a="opday" data-v="0" class="${S.date === today() ? 'on' : ''}">${t('today')}</button><button data-a="opday" data-v="-1" class="${S.date === shift(today(), -1) ? 'on' : ''}">${t('yesterday')}</button><button data-a="dayPick">${T('选日期', 'Pick day')}</button></div>${S.me.role === 'foreman' ? seg('fmAll', S.fmAll ? '1' : '0', [['0', t('mine')], ['1', t('all')]]) : ''}</div>
+    <p class="fmdate">${esc(fmtDate(S.date))}${S.date === today() ? ' · ' + T('操作手提交后才能核对', 'You can check after the operator submits') : ''}</p>`;
+  /* 一台机械一行；"我的" = 这天有一段是给我干的（操作手没提交也算） */
   const rows = ms.map(m => ({ m, ts: tsOf(m.id) })).map(r => {
     const segs = r.ts ? (r.ts.segs || []).filter(sg => r.m.by_trip ? sg.n > 0 : true) : [];
     const mine = segs.filter(sg => all || owner(sg, r.m) === S.me.id);
     const waiting = !r.ts || ['none', 'open', 'idle'].includes(r.ts.status);
     const todo = !waiting && r.ts.status !== 'approved' ? mine.filter(sg => !sg.ok_by).length : 0;
-    const k = waiting ? 'waiting' : !mine.length ? 'other' : todo ? 'todo' : 'done';
+    const k = waiting || !mine.length ? 'waiting' : todo ? 'todo' : 'done';
     return { ...r, mine, k, bd: bdPending(S.bds, r.m.id, S.date) };
-  }).filter(r => all || r.mine.length).sort((a, b) => ['todo', 'waiting', 'done', 'other'].indexOf(a.k) - ['todo', 'waiting', 'done', 'other'].indexOf(b.k));
-  const n = k => rows.filter(r => r.k === k).length;
-  h += `<div class="kpis" style="grid-template-columns:repeat(3,1fr);margin-top:12px">${kpi(n('todo'), T('待你核对', 'To check'), 'amb')}${kpi(n('done'), T('已确认', 'Confirmed'), 'ok')}${kpi(n('waiting'), T('还没提交', 'Not submitted'), 'none')}</div>`;
-  if (['foreman', 'se'].includes(S.me.role)) h += `<div class="brow" style="margin:0 0 4px">${S.me.role === 'foreman' ? seg('fmAll', S.fmAll ? '1' : '0', [['0', t('mine')], ['1', t('all')]]) : ''}<button class="btn go" data-a="callM">${t('callMachine')}</button></div>`;
-  h += rows.map(({ m, ts, mine, k, bd }) => {
-    const waiting = k === 'waiting', noCat = mine.filter(sg => !sg.cat).length;
-    const now = ts && hasRecord(ts) && ts.segs && ts.segs.length ? (m.by_trip ? null : sortedIdx(ts).pop().sg) : null;
-    const note = waiting ? (ts && ts.status === 'idle' ? t('st_idle') : T('操作手还没提交', 'Operator has not submitted')) + (now ? ` · ${T('现在在', 'now at')} ${zoneName(now.zone)}` : '')
-      : k === 'other' ? T('没有给你干的段', 'No segments for you') : `${mine.length} ${T('段是你的', 'of your segments')}${noCat ? ` · ${noCat} ${T('段没选工作类别', 'missing work type')}` : ''} · ${fh(gross(ts))}h`;
-    const [lab, col, bar] = { waiting: [T('等提交', 'Waiting'), 'var(--mut)', 'var(--line2)'], todo: [T('去核对 ›', 'Check ›'), 'var(--icon)', 'var(--amb)'], done: [`✓ ${T('已确认', 'Confirmed')}`, 'var(--ok)', 'var(--ok)'], other: [T('其他工长', 'Other foreman'), 'var(--mut)', 'var(--line2)'] }[k];
-    return `<button class="lrow ${waiting || k === 'other' ? 'dim' : ''}" style="--bar:${bar}" data-a="fmOpen" data-v="${esc(m.id)}"><i></i><span><b class="r">${esc(m.reg)}</b> <span class="mut">${esc(m.type)}</span><small class="${noCat && !waiting ? 'red' : ''}">${esc(note)}</small>${bd ? `<small class="red">⚠ ${T('报了故障，等机械调度员确认', 'Breakdown reported, waiting for the dispatcher')}</small>` : ''}</span><span class="rt" style="color:${col};font-weight:600;font-size:13px">${lab}</span></button>`;
-  }).join('') || `<p class="empty">${t('empty')}</p>`;
-  if (S.me.role === 'foreman') h += `<p class="hint" style="text-align:center">${T('只显示叫过你的机械 · 操作手提交后才能核对', 'Only machines that worked for you · check after the operator submits')}</p>`;
+  }).filter(r => all || r.mine.length);
+  const grp = k => rows.filter(r => r.k === k);
+  const where = (m, mine) => [...new Set(mine.map(sg => zoneName(sg.zone)))].join(' / ');
+  const hrs = ({ m, ts, mine }) => m.by_trip ? `${mine.reduce((s, sg) => s + (+sg.n || 0), 0)} ${t('trips')}` : `${fh(gross(ts))}h`;
+  const todo = grp('todo'), wait = grp('waiting'), done = grp('done');
+  /* 1 要你核对 */
+  if (todo.length) {
+    h += `<div class="fmsec"><i style="background:var(--amb)"></i><b>${T('要你核对', 'To check')}</b><span class="n" style="color:var(--amb)">${todo.length}</span><small>${T('台 · 选好工作类别再确认', 'machines · pick the work type, then confirm')}</small></div>`;
+    h += todo.map(r => { const noCat = r.mine.filter(sg => !sg.cat).length;
+      return `<div class="fcard"><div class="r1"><span><b class="mono">${esc(r.m.reg)}</b> <span class="mut">${esc(r.m.type)}</span></span><b class="mono">${hrs(r)}</b></div>
+        <div class="r2">${esc(where(r.m, r.mine))} · ${T('给你干了', 'worked for you:')} ${r.mine.length} ${T('段', 'seg.')}</div>
+        ${noCat || r.bd ? `<div class="tags">${noCat ? `<span class="tg red">${noCat} ${T('段没选工作类别', 'missing work type')}</span>` : ''}${r.bd ? `<span class="tg amb">⚠ ${T('报了故障，等调度确认', 'Breakdown, waiting for dispatcher')}</span>` : ''}</div>` : ''}
+        <button class="btn go big" data-a="fmOpen" data-v="${esc(r.m.id)}">${T('去核对', 'Check')} ›</button></div>`; }).join('');
+  } else h += `<div class="fmnone"><i>✓</i><b>${T('没有要你核对的', 'Nothing to check')}</b><small>${T('操作手提交后会出现在这里', 'Machines appear here after the operator submits')}</small></div>`;
+  /* 2 操作手还没提交 */
+  if (wait.length) {
+    h += `<div class="fmsec"><i style="background:var(--line2)"></i><b>${T('操作手还没提交', 'Not submitted yet')}</b><span class="n mut">${wait.length}</span></div><div class="fmlist">`;
+    h += wait.map(({ m, ts, mine, bd }) => {
+      const now = ts && ts.segs && ts.segs.length ? (m.by_trip ? ts.segs[ts.segs.length - 1] : sortedIdx(ts).pop().sg) : null;
+      const [pl, pk] = past && now ? [T('已过期', 'Overdue'), 'amb'] : bd ? [T('故障中', 'Broken'), 'red'] : ts && ts.status === 'idle' ? [t('st_idle'), 'none'] : now ? [T('干活中', 'Working'), 'ok'] : [T('未开工', 'Not started'), 'none'];
+      const sub = now ? `${past ? T('在', 'At') : T('现在在', 'Now at')} ${zoneName(now.zone)}${all && now.foreman ? ' · ' + pname(owner(now, m)) : ''}${m.by_trip ? ` · ${mine.reduce((s, sg) => s + (+sg.n || 0), 0)} ${t('trips')}` : ''}` : T('还没有记录', 'No record yet');
+      return `<button class="frow" data-a="fmOpen" data-v="${esc(m.id)}"><span><b class="mono">${esc(m.reg)}</b> <span class="mut">${esc(m.type)}</span><small>${esc(sub)}</small></span><span class="pill p-${pk}">${pl}</span></button>`;
+    }).join('') + '</div>';
+  }
+  /* 3 已确认（默认收起） */
+  if (done.length) {
+    h += `<button class="fmsec tog" data-a="fmDone"><i style="background:var(--ok)"></i><b>${T('已确认', 'Confirmed')}</b><span class="n" style="color:var(--ok)">${done.length}</span><small class="r">${S.fmDone ? T('收起 ▴', 'Hide ▴') : T('展开 ▾', 'Show ▾')}</small></button>`;
+    if (S.fmDone) h += `<div class="fmlist">${done.map(r => `<button class="frow" data-a="fmOpen" data-v="${esc(r.m.id)}"><span><span class="okc">✓</span> <b class="mono">${esc(r.m.reg)}</b> <span class="mut">${esc(r.m.type)} · ${esc(where(r.m, r.mine))}</span></span><b class="mono">${hrs(r)}</b></button>`).join('')}</div>`;
+  }
+  if (!rows.length && !all) h += `<p class="hint c">${T('这天没有机械给你干活', 'No machine worked for you this day')}</p>`;
+  if (['foreman', 'se'].includes(S.me.role)) h += `<div style="height:80px"></div><div class="bar"><button class="btn sub" data-a="callM">＋ ${t('callMachine')}</button></div>`;
   return h;
 }
 function vFmDetail(m, inPane) {
@@ -935,6 +954,7 @@ function addMove(ts, defFm, after, askTime) {
 const closePaneAfter = () => { S.paneOpen = false; };
 const A = {
   tab: v => { S.tab = v; S.fmOpen = ''; S.paneOpen = false; S.apEdit = false; if (v === 'export') EXPORT._E.loaded = ''; render(); if (v === 'export') EXPORT.load(S); },
+  fmDone: () => { S.fmDone = !S.fmDone; render(); },
   set: (v, el) => { S[el.dataset.k] = el.dataset.k === 'fmAll' ? v === '1' : v; S.paneOpen = false; render(); },
   paneClose: () => { S.paneOpen = false; S.apEdit = false; render(); },
   day: v => { S.date = shift(S.date, +v); S.fmOpen = ''; S.drafts = {}; S.bfd = null; loadDay(); },
