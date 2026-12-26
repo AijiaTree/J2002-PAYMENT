@@ -45,6 +45,17 @@ const calc = (ts, m) => segCalc(ts, m.by_trip, bdsOk(m.id, ts.date));
 const foremen = () => S.people.filter(p => ['foreman', 'se'].includes(p.role) && p.active !== false);
 const sortedIdx = ts => (ts.segs || []).map((sg, i) => ({ sg, i })).sort((a, b) => mins(a.sg.from || '00:00') - mins(b.sg.from || '00:00'));
 const liveSegs = (ts, m) => m.by_trip ? (ts.segs || []).map((sg, i) => ({ sg, i })).filter(x => x.sg.n > 0) : sortedIdx(ts);
+/* 每段的起止时间：下一段开始就是这一段结束；最后一段到下班 */
+function segSpans(ts) {
+  const o = {}, list = sortedIdx(ts), dayEnd = (ts.nt && ts.nt[1]) || (ts.pm && ts.pm[1]) || (ts.am && ts.am[1]) || '';
+  list.forEach(({ sg, i }, k) => { o[i] = { from: k === 0 ? (sg.from || (ts.am && ts.am[0]) || (ts.pm && ts.pm[0]) || '') : sg.from || '', to: k + 1 < list.length ? list[k + 1].sg.from || '' : dayEnd }; });
+  return o;
+}
+/* 故障小时格子：有没确认的故障就写"待确认"，不显示 0 */
+function bdCell(m, date, bd) {
+  const pend = bdPending(S.bds, m.id, date);
+  return pend ? `<b class="ambc" style="font-size:16px">${bd ? fh(bd) + ' + ' : ''}${T('待确认', 'Pending')}</b>` : `<b class="${bd ? 'red' : ''}">${fh(bd)}</b>`;
+}
 const isLocked = d => (L.locked || []).includes(String(d).slice(0, 7));
 const rateH = m => (+m.rate || 0) / (L.hoursPer[m.hire] || 260);
 const money = n => Math.round(n).toLocaleString('en');
@@ -547,7 +558,7 @@ function vFmDetail(m, inPane) {
   const locked = (ts.status === 'approved' || isLocked(ts.date)) && !isAdmin();
   const timesEdit = !locked && (isBoss() || m.foreman === S.me.id);
   const g = gross(ts), bd = bdHours(S.bds, m.id, S.date);
-  h += `<div class="pgrid"><div class="pcard"><b>${fh(g)}</b><span>${t('total')}</span></div><div class="pcard"><b class="${bd ? 'red' : ''}">${fh(bd)}</b><span>${t('bdHours')}</span></div><div class="pcard hi"><b>${fh(Math.max(0, g - bd))}</b><span>${t('net')}</span></div></div>`;
+  h += `<div class="pgrid"><div class="pcard"><b>${fh(g)}</b><span>${t('total')}</span></div><div class="pcard">${bdCell(m, S.date, bd)}<span>${t('bdHours')}</span></div><div class="pcard hi"><b>${fh(Math.max(0, g - bd))}</b><span>${t('net')}</span></div></div>`;
   h += timesBlock(ts, timesEdit, 'fm');
   const hrs = calc(ts, m), list = liveSegs(ts, m);
   h += `<div class="lbl" style="margin-top:6px">${T('今天的分段 · 你只需处理自己叫的', 'Segments · handle only the ones you called')}</div>`;
@@ -605,7 +616,7 @@ function vApprove() {
       return `<tr class="rowb ${S.apOpen === m.id ? 'sel' : ''}" data-a="apOpen" data-v="${esc(m.id)}"><td>${ts && ts.status === 'checked' && !lockedDay ? `<button class="ck ${S.apSel.has(m.id) ? 'on' : ''}" data-a="apSel" data-v="${esc(m.id)}" aria-label="${T('选择', 'Select')}" aria-pressed="${S.apSel.has(m.id)}">✓</button>` : ''}</td>
       <td><b class="r">${esc(m.reg)}</b><small>${esc(m.type)}</small></td><td class="nw">${stChip(ts && ts.status)}${ts && ts.backfill ? `<br><span class="chip fill" style="margin-top:4px">${T('补录', 'Back-filled')}</span>` : ''}</td>
       <td class="nw mono" style="font-size:12px">${hasRecord(ts) ? ['am', 'pm', 'nt'].filter(k => ts[k] && ts[k][0]).map(k => `${esc(ts[k][0])}–${esc(ts[k][1])}`).join('<br>') : ''}</td>
-      <td class="n">${hasRecord(ts) ? fh(g) : ''}</td><td class="n red">${bd ? fh(bd) : ''}${bdPending(S.bds, m.id, S.date) ? ' <i class="dotr"></i>' : ''}</td><td class="n"><b>${hasRecord(ts) ? fh(Math.max(0, g - bd)) : ''}</b></td>
+      <td class="n">${hasRecord(ts) ? fh(g) : ''}</td><td class="n red">${bd ? fh(bd) : ''}${bdPending(S.bds, m.id, S.date) ? `${bd ? '<br>' : ''}<span class="chip st-submitted" style="font-size:11px">${T('故障待确认', 'B/D pending')}</span>` : ''}</td><td class="n"><b>${hasRecord(ts) ? fh(Math.max(0, g - bd)) : ''}</b></td>
       <td class="segs">${hasRecord(ts) ? segLines(ts, m) : ''}</td></tr>`; }).join('')}</tbody></table></div>`;
   } else {
     h += ms.map(m => { const ts = tsOf(m.id), g = hasRecord(ts) ? gross(ts) : 0, bd = bdHours(S.bds, m.id, S.date);
@@ -629,10 +640,11 @@ function approvePane(m) {
   let h = `<div class="pane-h"><span>${T('工时单详情', 'Timesheet')} · ${esc(fmtDate(S.date))}</span><span>${ts.backfill ? T('补录', 'Back-filled') : esc(tsOp(ts, m)) + ' ' + T('提交', 'submitted')}</span></div>
     <div class="dtop"><div><div class="big">${esc(m.reg)}</div><div class="sub">${esc(m.type)} · ${esc(tsOp(ts, m))}</div></div>${stChip(ts.status)}</div>
     <div class="pgrid"><div class="pcard"><span>${t('morning')}</span><b style="font-size:14px">${esc(ts.am[0] || '--')}–${esc(ts.am[1] || '--')}</b></div><div class="pcard"><span>${t('afternoon')}</span><b style="font-size:14px">${esc(ts.pm[0] || '--')}–${esc(ts.pm[1] || '--')}</b></div><div class="pcard"><span>${T('表读数', 'Meter')}</span><b style="font-size:14px">${ts.meter && ts.meter[0] ? esc(ts.meter[0]) + '→' + esc(ts.meter[1] || '') : '—'}</b></div></div>
-    <div class="pgrid"><div class="pcard"><b>${fh(g)}</b><span>${t('total')}</span></div><div class="pcard"><b class="red">${fh(bd)}</b><span>${T('故障扣除', 'B/D deducted')}</span></div><div class="pcard hi"><b>${fh(Math.max(0, g - bd))}</b><span>${t('net')}</span></div></div>
-    <div><div class="lbl">${T('分段核对情况', 'Segment checks')}</div>${liveSegs(ts, m).map(({ sg, i }) => `<div class="pcard" style="margin-bottom:8px;font-size:13px;display:grid;grid-template-columns:50px 1fr auto;gap:4px 10px">
-      <span class="mono mut">${m.by_trip ? sg.n + t('trips') : esc(sg.from || '')}</span><span><b>${esc(zoneName(sg.zone))}</b> · ${sg.cat ? esc(U.catLabel(sg)) : `<span class="red">${T('未选工作类别', 'no work type')}</span>`}</span><b class="mono">${fh(hrs[i].h)}h</b>
-      <span></span><span class="mut">${sg.road ? esc(sg.road + (sg.part ? ' ' + sg.part : '')) + ' · ' : ''}${T('叫机械', 'Called by')}：${esc(pname(owner(sg, m)))}</span><span class="${sg.ok_by ? 'okc' : 'ambc'}" style="font-size:12px">${sg.ok_by ? '✓ ' + T('已核对', 'checked') : T('待核对', 'to check')}</span></div>`).join('')}</div>
+    <div class="pgrid"><div class="pcard"><b>${fh(g)}</b><span>${t('total')}</span></div><div class="pcard">${bdCell(m, S.date, bd)}<span>${T('故障扣除', 'B/D deducted')}</span></div><div class="pcard hi"><b>${fh(Math.max(0, g - bd))}</b><span>${t('net')}</span></div></div>
+    <div><div class="lbl">${T('分段核对情况', 'Segment checks')}</div>${(sp => liveSegs(ts, m).map(({ sg, i }) => `<div class="pcard segck">
+      <div class="r1"><b class="mono">${m.by_trip ? `${sg.n} ${t('trips')}` : `${esc(sp[i].from || '--:--')} – ${esc(sp[i].to || '--:--')}`}</b><b class="mono">${fh(hrs[i].h)}h</b></div>
+      <div class="r2"><b>${esc(zoneName(sg.zone))}</b> · ${sg.cat ? esc(U.catLabel(sg)) : `<span class="red">${T('未选工作类别', 'no work type')}</span>`}${sg.road ? ` <span class="mut">· ${esc(sg.road + (sg.part ? ' ' + sg.part : ''))}</span>` : ''}</div>
+      <div class="r3"><span>${T('工长', 'Foreman')}：<b>${esc(pname(owner(sg, m)))}</b></span><span class="${sg.ok_by ? 'okc' : 'ambc'}">${sg.ok_by ? '✓ ' + (sg.ok_by === owner(sg, m) ? T('已核对', 'checked') : T(`${pname(sg.ok_by)} 代确认`, `confirmed by ${pname(sg.ok_by)}`)) : T('待核对', 'to check')}</span></div></div>`).join(''))(segSpans(ts))}</div>
     <div class="kv"><span>${T('故障', 'B/D')}</span><span>${bdl.length ? bdl.map(b => `${esc(b.start)}–${esc(b.end || '…')} ${esc(L2(L.bdParts.find(p => p.id === b.part)))} · ${b.status === 'confirmed' ? T('已确认', 'confirmed') + ' ' + fh(b.hours) + 'h' : t('bd_' + b.status)}`).join('<br>') : T('无', 'None')}</span>
       <span>${T('超时原因', 'Overtime')}</span><span>${ts.ot ? t(ts.ot) : '—'}</span><span>${T('提交时间', 'Submitted')}</span><span>${esc(fmtAt(ts.submitted_at) || '—')}</span>
       ${ts.backfill ? `<span>${T('补录', 'Back-fill')}</span><span>${esc(backfillTxt(ts))}</span>` : ''}${ts.status === 'returned' ? `<span>${t('returnedWhy')}</span><span class="red">${esc(ts.return_reason || '')}</span>` : ''}</div>
@@ -1109,12 +1121,15 @@ const A = {
   ot: v => { const ts = fmTs(); ts.ot = ts.ot === v ? '' : v; render(); },
   fmConfirm: async () => {
     const ts = fmTs(), m = mach(S.fmOpen), now = new Date().toISOString();
-    ts.segs.forEach(sg => { if ((m.by_trip ? sg.n > 0 : true) && (isBoss() || owner(sg, m) === S.me.id)) { sg.ok_by = S.me.id; sg.ok_at = now; } });
+    const sp = segSpans(ts), done = [];
+    ts.segs.forEach((sg, i) => { if ((m.by_trip ? sg.n > 0 : true) && (isBoss() || owner(sg, m) === S.me.id)) {
+      if (!sg.ok_by) { const who = owner(sg, m); done.push(`${m.by_trip ? sg.n + ' ' + t('trips') : (sp[i].from || '') + '–' + (sp[i].to || '')} ${zoneName(sg.zone)} · ${sg.cat ? U.catLabel(sg) : T('未选类别', 'no work type')}${who && who !== S.me.id ? ` (${T('代', 'for')} ${pname(who)})` : ''}`); }
+      sg.ok_by = S.me.id; sg.ok_at = now; } });
     const all = ts.segs.filter(sg => m.by_trip ? sg.n > 0 : true).every(sg => sg.ok_by);
     if (all) ts.status = 'checked'; else if (['open', 'none', 'returned', 'idle'].includes(ts.status)) ts.status = 'submitted';
     if (!ts.submitted_at) ts.submitted_at = now;
     ts.return_reason = '';
-    addLog(ts, `${t('role_' + S.me.role)} ${T('确认分段', 'confirmed segments')}`);
+    addLog(ts, `${t('role_' + S.me.role)} ${T('确认分段', 'confirmed')}${done.length ? '：' + done.join('；') : ''}`);
     if (await saveTs(ts, t('saved'))) { if (S.tab === 'approve') S.apEdit = false; else S.fmOpen = ''; render(); }
   },
   fmSave: async () => { const ts = fmTs(); addLog(ts, T('修改', 'Edited')); await saveTs(ts, t('saved')); if (S.tab === 'approve') { S.apEdit = false; render(); } },
