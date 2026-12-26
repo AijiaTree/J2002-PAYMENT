@@ -768,7 +768,13 @@ function vMachines() {
       <td style="max-width:260px"><span style="font-size:12px">${esc(m.supplier || '')}</span><small class="mono">${esc(m.lpo || '')}</small></td><td class="nw">${hireName(m.hire)}</td><td class="n">${money(+m.rate || 0)}</td><td class="n">${rateH(m).toFixed(2)}</td><td class="mono nw" style="font-size:12px">${esc((m.on_date || '').slice(2))}</td><td class="mono nw" style="font-size:12px">${esc((m.off_date || '—').slice(2))}</td><td>${esc(opName(m))}</td></tr>`; }).join('')}</tbody></table></div>`;
   else h += ms.map(m => { const c = C[mStatus(m)]; return `<button class="lrow ${S.mSel === m.id ? 'sel' : ''}" style="--bar:var(--${mStatus(m) === 'on' ? 'ok' : 'line2'})" data-a="mSel" data-v="${esc(m.id)}"><i></i><span><b class="r">${esc(m.reg)}</b> <span class="mut">${esc(m.type)}</span><small>${esc(m.supplier || '')}</small></span><span class="rt"><span class="chip ${c[1]}">${c[0]}</span></span></button>`; }).join('');
   h += `<p class="hint">${T('进场 / 退场日期决定月度表从哪天算到哪天；退场后机械从操作手登录和看板里消失，历史记录保留', 'On/off hire dates bound the monthly card; off-hire machines leave the board but keep their history')}</p>`;
-  return page(h, S.mSel ? machinePane(canEdit) : '') + (S.mNew && canEdit ? `<div class="ov"><div class="sheet pane mform">${machinePane(canEdit, true)}</div></div>` : '');
+  return page(h, S.mSel ? machinePane(canEdit) : '') + (S.mNew && canEdit ? `<div class="ov"><div class="sheet pane mform">${S.mNewDone && mach(S.mNewDone) ? mNewDoneView(mach(S.mNewDone)) : machinePane(canEdit, true)}</div></div>` : '');
+}
+function mNewDoneView(m) {
+  return `<div class="pane-h"><h3 style="margin:0;font-size:18px;color:var(--ink)">${T('新增机械', 'New machine')}</h3><button class="linkb" data-a="mCancel" data-v="new" aria-label="${t('cancel')}">✕</button></div>
+    <div class="mdone"><i>✓</i><b>${T('已新增', 'Added')}</b><div class="big">${esc(m.reg)}</div><div class="sub">${esc(m.type)} ${esc(m.capacity || '')}${S.pins[m.id] ? ` · ${T('扫码 PIN', 'Scan PIN')} <b class="mono">${esc(S.pins[m.id])}</b>` : ''}</div></div>
+    <button class="btn go" style="min-height:52px;font-size:16px" data-a="mQr" data-v="${esc(m.id)}">${T('打印二维码贴纸', 'Print QR sticker')}</button>
+    <div class="acts"><button class="btn" data-a="mNew">${T('继续新增', 'Add another')}</button><button class="btn" data-a="mCancel" data-v="new">${T('完成', 'Done')}</button></div>`;
 }
 function machinePane(canEdit, isNew) {
   const m0 = isNew ? null : mach(S.mSel), dk = isNew ? 'mNewDraft' : 'mDraft';
@@ -813,7 +819,7 @@ async function saveMachine(isNew) {
     if (!ch.length && !pinChanged) return toast(T('没有改动', 'No changes'));
     addLog(m, [...ch.map(k => `${lbl[k]} ${show(k, old[k])} → ${show(k, m[k])}`), ...(pinChanged ? [T('修改了扫码 PIN', 'Scan PIN changed')] : [])].join('；'));
   }
-  upsertLocal(S.machines, m); S.mSel = m.id; S.mDraft = null; if (isNew) { S.mNew = false; S.mNewDraft = null; }
+  upsertLocal(S.machines, m); S.mSel = m.id; S.mDraft = null; if (isNew) { S.mNewDone = m.id; S.mNewDraft = null; }
   if (pinChanged) { try { await DB.setPin(m.id, pin); if (pin) S.pins[m.id] = pin; else delete S.pins[m.id]; } catch (e) { console.error(e); toast(T('PIN 没保存成功', 'PIN not saved'), true); } }
   render();
   await save('machines', m, t('saved'));
@@ -1111,10 +1117,10 @@ const A = {
   bdPh: v => { const b = byId(S.bds, v); sheet(`<img style="width:100%;border-radius:8px" src="${esc(b.photo)}" alt="${T('故障照片', 'Breakdown photo')}"><div class="brow"><button class="btn" data-k="x">${t('back')}</button></div>`, (k, x, close) => close()); },
   /* 机械管理 */
   mSel: v => { S.mSel = v; S.mDraft = null; S.paneOpen = true; render(); },
-  mNew: () => { S.mNew = true; S.mNewDraft = null; render(); },
-  mCancel: v => { if (v === 'new') { S.mNew = false; S.mNewDraft = null; } else { S.mDraft = null; S.paneOpen = false; } render(); },
+  mNew: () => { S.mNew = true; S.mNewDone = ''; S.mNewDraft = null; render(); },
+  mCancel: v => { if (v === 'new') { S.mNew = false; S.mNewDone = ''; S.mNewDraft = null; } else { S.mDraft = null; S.paneOpen = false; } render(); },
   mSave: v => saveMachine(v === 'new'),
-  mQr: () => EXPORT.qr(S, [mach(S.mSel)]),
+  mQr: v => EXPORT.qr(S, [mach(v || S.mSel)]),
   mPinRnd: v => { S[v || 'mDraft'].pin = String(Math.floor(Math.random() * 10000)).padStart(4, '0'); render(); },
   qr: () => EXPORT.qr(S),
   mOff: () => pickDate(T('退场日期', 'Off-hire date'), today(), async d => { const m = mach(S.mSel); m.off_date = d; if (d <= today()) m.active = false; addLog(m, `${T('办理退场', 'Off hire')} ${d}`); S.mDraft = null; render(); await save('machines', m, t('saved')); }),
