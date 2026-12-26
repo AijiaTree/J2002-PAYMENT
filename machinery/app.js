@@ -277,7 +277,6 @@ function vBoard() {
   let h = `<div class="toolbar">${dateNav()}<span class="sp"></span><span class="hint" style="margin:0"><span class="dot" style="background:var(--ok)"></span> ${T('实时', 'Live')} · ${esc(S.loadedAt)} ${T('更新', 'updated')}</span><button class="btn" data-a="refresh">${t('refresh')}</button></div>`;
   h += `<div class="kpis">${kpi(c('work'), T('工作中 Working', 'Working'), 'ok', 'bfs', 'work', f.s === 'work')}${kpi(c('bd'), T('故障 Breakdown', 'Breakdown'), 'red', 'bfs', 'bd', f.s === 'bd')}${kpi(c('done'), T('已收工 Done', 'Done'), 'icon', 'bfs', 'done', f.s === 'done')}${kpi(c('idle'), T('未开工 No record', 'No record'), 'none', 'bfs', 'idle', f.s === 'idle')}</div>`;
   h += `<div class="filters"><div class="frow">${searchBox('bq', f.q, T('搜索车牌号或操作手', 'Search reg no. or operator'))}<span class="sp" style="flex:1"></span><span class="hint" style="margin:0" id="bcount">${T('显示', 'Showing')} ${list.length} / ${info.length}</span>${f.s || f.z || f.c || f.f || f.q ? `<button class="linkb" data-a="bfClear">${T('清除筛选', 'Clear filters')}</button>` : ''}</div>
-    ${row('s', T('状态', 'Status'), [['work', T('工作中', 'Working')], ['bd', T('故障', 'Breakdown')], ['done', T('已收工', 'Done')], ['idle', T('未开工', 'No record')]])}
     ${row('z', T('区域', 'Zone'), L.zones.map(z => [z.id, z.name]))}
     ${row('c', T('机型', 'Type'), L.mgroups.map(g => [g.id, L2(g)]))}
     ${row('f', T('工长', 'Foreman'), foremen().map(p => [p.id, p.name]))}</div>`;
@@ -515,20 +514,20 @@ function vFm() {
       const now = ts && ts.segs && ts.segs.length ? (m.by_trip ? ts.segs[ts.segs.length - 1] : sortedIdx(ts).pop().sg) : null;
       const [pl, pk] = past && now ? [T('已过期', 'Overdue'), 'amb'] : bd ? [T('故障中', 'Broken'), 'red'] : ts && ts.status === 'idle' ? [t('st_idle'), 'none'] : now ? [T('干活中', 'Working'), 'ok'] : [T('未开工', 'Not started'), 'none'];
       const sub = now ? `${past ? T('在', 'At') : T('现在在', 'Now at')} ${zoneName(now.zone)}${all && now.foreman ? ' · ' + pname(owner(now, m)) : ''}${m.by_trip ? ` · ${mine.reduce((s, sg) => s + (+sg.n || 0), 0)} ${t('trips')}` : ''}` : T('还没有记录', 'No record yet');
-      return `<button class="frow" data-a="fmOpen" data-v="${esc(m.id)}"><span><b class="mono">${esc(m.reg)}</b> <span class="mut">${esc(m.type)}</span><small>${esc(sub)}</small></span><span class="pill p-${pk}">${pl}</span></button>`;
+      return `<button class="fmrow" data-a="fmOpen" data-v="${esc(m.id)}"><span><b class="mono">${esc(m.reg)}</b> <span class="mut">${esc(m.type)}</span><small>${esc(sub)}</small></span><span class="pill p-${pk}">${pl}</span></button>`;
     }).join('') + '</div>';
   }
   /* 3 已确认（默认收起） */
   if (done.length) {
     h += `<button class="fmsec tog" data-a="fmDone"><i style="background:var(--ok)"></i><b>${T('已确认', 'Confirmed')}</b><span class="n" style="color:var(--ok)">${done.length}</span><small class="r">${S.fmDone ? T('收起 ▴', 'Hide ▴') : T('展开 ▾', 'Show ▾')}</small></button>`;
-    if (S.fmDone) h += `<div class="fmlist">${done.map(r => `<button class="frow" data-a="fmOpen" data-v="${esc(r.m.id)}"><span><span class="okc">✓</span> <b class="mono">${esc(r.m.reg)}</b> <span class="mut">${esc(r.m.type)} · ${esc(where(r.m, r.mine))}</span></span><b class="mono">${hrs(r)}</b></button>`).join('')}</div>`;
+    if (S.fmDone) h += `<div class="fmlist">${done.map(r => `<button class="fmrow" data-a="fmOpen" data-v="${esc(r.m.id)}"><span><span class="okc">✓</span> <b class="mono">${esc(r.m.reg)}</b> <span class="mut">${esc(r.m.type)} · ${esc(where(r.m, r.mine))}</span></span><b class="mono">${hrs(r)}</b></button>`).join('')}</div>`;
   }
   /* 4 其他工长的（只在"全部"里出现，你不用核对） */
   if (other.length) {
     h += `<div class="fmsec"><i style="background:var(--line2)"></i><b>${T('其他工长的', "Other foremen's")}</b><span class="n mut">${other.length}</span><small>${T('不用你核对', 'nothing for you to check')}</small></div><div class="fmlist">`;
     h += other.map(({ m, segs }) => {
       const left = [...new Set(segs.filter(sg => !sg.ok_by).map(sg => pname(owner(sg, m))))];
-      return `<button class="frow" data-a="fmOpen" data-v="${esc(m.id)}"><span><b class="mono">${esc(m.reg)}</b> <span class="mut">${esc(m.type)}</span><small>${esc(where(m, segs))}${left.length ? ' · ' + esc(left.join('、')) + ' ' + T('待核对', 'to check') : ''}</small></span><span class="pill ${left.length ? 'p-none' : 'p-ok'}">${left.length ? T('等他们核对', 'Waiting') : T('都已确认', 'All confirmed')}</span></button>`;
+      return `<button class="fmrow" data-a="fmOpen" data-v="${esc(m.id)}"><span><b class="mono">${esc(m.reg)}</b> <span class="mut">${esc(m.type)}</span><small>${esc(where(m, segs))}${left.length ? ' · ' + esc(left.join('、')) + ' ' + T('待核对', 'to check') : ''}</small></span><span class="pill ${left.length ? 'p-none' : 'p-ok'}">${left.length ? T('等他们核对', 'Waiting') : T('都已确认', 'All confirmed')}</span></button>`;
     }).join('') + '</div>';
   }
   if (!rows.length && !all) h += `<p class="hint c">${T('这天没有机械给你干活', 'No machine worked for you this day')}</p>`;
