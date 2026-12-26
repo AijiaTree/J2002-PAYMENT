@@ -1267,8 +1267,9 @@ async function loginView() {
   if (!DB.live) {
     const roles = ['foreman', 'se', 'mechanic', 'admin'], pins = await DB.pins();
     app.innerHTML = `<div class="login" style="max-width:640px"><h2>${t('pickUser')}</h2><h3 class="grp">${T('操作手：不登录，扫机械上的二维码（演示：点一台机械，PIN 写在下面）', 'Operators: no login, scan the machine QR (demo: tap a machine, PIN shown)')}</h3><div class="grid sm">${SEED.machines.map(m => `<a class="tile" style="text-decoration:none;color:inherit;text-align:center" href="?m=${encodeURIComponent(m.reg)}">${esc(m.reg)}<small>PIN ${esc(pins[m.id] || '—')}</small></a>`).join('')}</div>` + roles.map(r => `<h3 class="grp">${t('role_' + r)}</h3><div class="grid">${SEED.people.filter(p => p.role === r).map(p => `<button class="tile" data-l="${esc(p.id)}">${esc(p.name)}</button>`).join('')}</div>`).join('')
-      + `<div class="brow"><button class="btn" data-l="__sample">${T('生成一天的演示数据', 'Create a sample day')}</button><button class="btn redo" data-l="__reset">${T('清空演示数据', 'Reset demo data')}</button></div></div>`;
-    app.onclick = async e => { const b = e.target.closest('[data-l]'); if (!b) return; if (b.dataset.l === '__reset') { DB.resetDemo(); location.reload(); return; } if (b.dataset.l === '__sample') { await DEMO.fill(); toast(T('已生成今天和昨天的演示数据', 'Sample data created')); return; } await DB.login(b.dataset.l); app.onclick = null; start(); };
+      + `<div class="brow"><button class="btn" data-l="__sample">${T('生成今天和昨天的演示数据', 'Sample: today + yesterday')}</button><button class="btn" data-l="__month">${T('生成一个月的演示数据（上个月整月 + 本月至今）', 'Sample: last month + this month')}</button><button class="btn redo" data-l="__reset">${T('清空演示数据', 'Reset demo data')}</button></div></div>`;
+    app.onclick = async e => { const b = e.target.closest('[data-l]'); if (!b) return; if (b.dataset.l === '__reset') { DB.resetDemo(); location.reload(); return; } if (b.dataset.l === '__sample') { await DEMO.fill(); toast(T('已生成今天和昨天的演示数据', 'Sample data created')); return; }
+      if (b.dataset.l === '__month') { b.disabled = true; const n = await DEMO.fillMonth(); b.disabled = false; toast(T(`已生成一个月的演示数据（${n} 张工时单）`, `One month of sample data created (${n} timesheets)`)); return; } await DB.login(b.dataset.l); app.onclick = null; start(); };
     return;
   }
   if (await DB.needsBootstrap()) return bootstrapView();
@@ -1421,6 +1422,38 @@ window.DEMO = {
       { id: 'bd_demo4', machine_id: '29768', date: d1, start: '09:00', end: '10:00', part: 'hydraulic', note: '', photo: '', reported_by: 'saifoor', status: 'confirmed', hours: 1, confirmed_by: 'mech', created_at: iso }
     ];
     for (const b of bds) await DB.put('breakdowns', b);
+  },
+  /* 上个月整月 + 本月到前天：每台在场机械每天一张工时单，大多已审核 */
+  async fillMonth() {
+    await this.fill();
+    const d0 = today(), iso = new Date().toISOString();
+    let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, pick = a => a[Math.floor(rnd() * a.length)];
+    const fms = ['cao', 'nabeel', 'rizwan', 'mao'], zones = L.zones.map(z => z.id);
+    const cats = L.work.flatMap(g => g.items).filter(i => i.code).map(i => i.id);
+    const ms = SEED.machines.filter(m => m.active !== false);
+    const home = Object.fromEntries(ms.map((m, k) => [m.id, { fm: fms[k % 4], zone: zones[k % zones.length] }]));
+    const out = [], bds = [];
+    const [y, mo] = d0.split('-').map(Number), start = new Date(Date.UTC(mo === 1 ? y - 1 : y, (mo + 10) % 12, 1)).toISOString().slice(0, 10);
+    for (let date = start; date <= shift(d0, -2); date = shift(date, 1)) {
+      const rest = isRest(date), age = Math.round((new Date(d0) - new Date(date)) / 864e5);
+      for (const m of ms) {
+        if (rest ? rnd() > 0.3 : rnd() < 0.06) continue;
+        const h = home[m.id], ok = (fm, more = {}) => ({ id: uid('sg'), foreman: fm, cat: pick(cats), ok_by: fm, ok_at: iso, ...more });
+        let segs;
+        if (m.by_trip) { const n = 4 + Math.floor(rnd() * 5), k = Math.floor(rnd() * n); segs = [ok(h.fm, { zone: h.zone, n: n - k })]; if (k) segs.push(ok(pick(fms), { zone: pick(zones), n: k })); }
+        else { segs = [ok(h.fm, { from: '06:30', zone: h.zone })]; if (rnd() < 0.25) segs.push(ok(pick(fms), { from: pick(['09:00', '10:00', '14:00', '15:00']), zone: pick(zones) })); }
+        const ts = { id: date + '_' + m.id, date, machine_id: m.id, operator_name: m.operator_name || '', am: ['06:30', '11:30'], pm: ['13:00', rnd() < 0.15 ? pick(['19:00', '20:00']) : '18:00'], nt: ['', ''], meter: ['', ''],
+          status: age >= 4 ? 'approved' : 'checked', segs, submitted_at: iso };
+        if (ts.pm[1] !== '18:00') ts.ot = 'ot1';
+        if (age >= 4) { ts.se_id = 'mao'; ts.approved_at = iso; }
+        out.push(ts);
+        if (!m.by_trip && rnd() < 0.05) { const st = pick(['08:00', '09:30', '14:00', '15:00']), hrs = 1 + Math.floor(rnd() * 3);
+          bds.push({ id: 'bdm_' + date + '_' + m.id, machine_id: m.id, date, start: st, end: String(Math.floor((mins(st) + hrs * 60) / 60)).padStart(2, '0') + st.slice(2), part: pick(L.bdParts).id, note: '', photo: '', reported_by: 'op:' + m.id, status: 'confirmed', hours: hrs, confirmed_by: 'mech', created_at: iso }); }
+      }
+    }
+    if (DB.putMany) { await DB.putMany('timesheets', out); await DB.putMany('breakdowns', bds); }
+    else { for (const x of out) await DB.put('timesheets', x); for (const b of bds) await DB.put('breakdowns', b); }
+    return out.length;
   }
 };
 
