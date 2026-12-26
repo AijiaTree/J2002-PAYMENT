@@ -534,7 +534,7 @@ textarea.inp{min-height:90px;resize:vertical}
 .tgs{margin-top:3px;display:flex;flex-direction:column;align-items:flex-start;gap:2px}.tg{padding:1px 7px;border-radius:999px;font-size:11px;font-weight:600}.tg.r{background:var(--redbg,#fbe3e0);color:var(--redt)}.tg.a{background:var(--ambbg,#fbf1dc);color:var(--amb)}
 .tlax>div{position:relative;height:14px}.tlax em{position:absolute;transform:translateX(-50%);font-style:normal;font-size:10px;color:var(--mut)}
 .tlbar{position:relative;height:60px;border-radius:8px;background:var(--paneCard);border:1px solid var(--line2);overflow:hidden}
-.tlbar u{position:absolute;top:0;bottom:0;width:1px;background:var(--line);opacity:.9}
+.tlbar u{position:absolute;top:0;bottom:0;width:1px;background:var(--line2);opacity:.9}
 .tlbar i{position:absolute;top:5px;bottom:5px;border-radius:5px;background:var(--line2);color:var(--ink);font-style:normal;font-size:11px;line-height:42px;padding:0 5px;white-space:nowrap;overflow:hidden;box-sizing:border-box}
 .tlbar i.w{background:var(--ambbg,#fbf1dc);color:var(--amb);border:1px dashed var(--amb)}
 .tlbar i.g0,.tlbar i.g1{color:#fff;font-weight:600;line-height:20px;z-index:3;text-shadow:0 0 2px rgba(0,0,0,.35)}.tlbar i.g0{top:4px;bottom:auto;height:21px}.tlbar i.g1{top:auto;bottom:4px;height:21px}
@@ -543,3 +543,36 @@ textarea.inp{min-height:90px;resize:vertical}
 .tllg{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--mut)}.tllg i{display:inline-block;width:12px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}.tllg i.o{background:var(--line2)}.tllg i.w{border:1px dashed var(--amb)}.tllg i.h{background:rgba(201,57,45,.5)}
 .tlfree{border-top:1px solid var(--line);padding-top:8px;display:flex;flex-direction:column;gap:5px;font-size:13px}.tlfree>div{display:flex;gap:10px}.tlfree>div b{min-width:58px}
 @media(max-width:1100px){.tlh>b{flex:1 1 100%}.bkwrap{grid-template-columns:1fr}.tlside{display:none}.tlin{display:block}.tlr{grid-template-columns:76px 1fr}}
+/* 时间轴细化 + 建议 + 工长卡片 + 全部预约 */
+.tlbar u.h{opacity:.45}
+.tlax em{font-size:10px;letter-spacing:-.2px}
+.tlnow{font-size:11px;color:var(--ok);margin-top:2px}
+.tlbar i.okb{background:#cfe0fb;color:#1d3f7a}.tlbar i.adj{background:#dcdcf7;color:#3a46a0}
+[data-theme=dark] .tlbar i.okb{background:#22406f;color:#dbe7ff}[data-theme=dark] .tlbar i.adj{background:#30335c;color:#d4d8ff}
+.tllg i.ok{background:#cfe0fb}.tllg i.adj{background:#dcdcf7}
+.tlsec{border-top:1px solid var(--line);padding-top:10px;display:flex;flex-direction:column;gap:6px}.tlsec>b{font-size:13px}.tlsec>small{font-size:12px;margin-top:-4px}
+.sug{display:flex;align-items:center;gap:10px;text-align:left;padding:9px 12px;border-radius:9px;border:1px solid var(--line2);background:var(--paneCard);color:var(--ink);font-size:13px;cursor:pointer}
+.sug:hover{border-color:var(--pri)}.sug>i{width:8px;height:8px;border-radius:50%;flex:none}.sug>span{flex:1}.sug>em{font-style:normal;font-size:12px;color:var(--mut);white-space:nowrap}
+.fmcs{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.fmc{background:var(--paneCard);border:1px solid var(--line2);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:5px;font-size:13px}
+.fmc .r1{display:flex;justify-content:space-between;gap:8px;align-items:baseline}.fmc .r1 .mut{font-size:11px}
+.fmc .kv{display:grid;grid-template-columns:58px 1fr;gap:6px}.fmc .kv>span{color:var(--mut);font-size:12px}.fmc .kv>b{font-weight:500}
+.acts2{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}.acts2 .btn{padding:6px 10px;font-size:12px;text-decoration:none}.acts2 .btn.wa{background:#1f9d55;border-color:#1f9d55;color:#fff}
+.bkall{display:flex;flex-direction:column;gap:12px}
+.tlh2{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.tlh2>button{padding:7px 12px;border-radius:8px;border:1px solid var(--line2);background:var(--card);color:var(--ink);font-size:14px}.tlh2>button small{font-size:11px;opacity:.75}.tlh2>button.on{background:var(--pri);border-color:var(--pri);color:#fff}
+.chk{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--mut);cursor:pointer}
+.tlwide .tlr{grid-template-columns:150px 1fr}
+@media(max-width:700px){.fmcs{grid-template-columns:1fr}.tlwide .tlr{grid-template-columns:76px 1fr}.tlax em{font-size:9px}}
+.linkb.red{color:var(--redt)}
+/* 刻度按时间轴实际宽度决定写几个，避免挤在一起 */
+.tlp{container-type:inline-size}
+@container (max-width:720px){.tlax em.ev{display:none}}
+@container (max-width:400px){.tlax em{font-size:9px}}
+/* 窄屏：时间条只写名字，时间写在条下面 */
+.tlls{display:none;flex-wrap:wrap;gap:2px 10px;margin-top:4px;font-size:11px;color:var(--tx3,var(--ink))}.tlls i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:3px;background:var(--line2)}
+.tlls i.w{background:var(--amb)}.tlls i.adj{background:#b9bdf0}.tlls i.g0{background:#2c6be0}.tlls i.g1{background:#e08a1e}.tlls b{font-weight:600}
+@container (max-width:720px){.tlbar .tt{display:none}.tlls{display:flex}}
+.bkx .bkcard{container-type:inline-size}
+.bkbar.stk i{height:auto;top:2px;bottom:50%;line-height:11px;font-size:9px}.bkbar.stk i[data-r="1"]{top:50%;bottom:2px}
+.bkls{display:none;flex-wrap:wrap;gap:0 8px;font-size:11px;color:var(--mut);margin-top:2px}.bkls .me{color:var(--pri)}.bkls .w{color:var(--amb)}
+@container (max-width:520px){.bkbar .tt{display:none}.bkls{display:flex}}

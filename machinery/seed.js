@@ -319,6 +319,7 @@ window.SEED={
    "id": "mao",
    "username": "mao",
    "name": "Mr. MAO",
+   "phone": "050 318 2207",
    "role": "se",
    "lang": "zh"
   },
@@ -326,6 +327,7 @@ window.SEED={
    "id": "cao",
    "username": "cao",
    "name": "Mr. CAO",
+   "phone": "055 902 4416",
    "role": "foreman",
    "lang": "zh"
   },
@@ -333,6 +335,7 @@ window.SEED={
    "id": "nabeel",
    "username": "nabeel",
    "name": "Mr. Nabeel",
+   "phone": "050 771 3082",
    "role": "foreman",
    "lang": "en"
   },
@@ -340,6 +343,7 @@ window.SEED={
    "id": "rizwan",
    "username": "rizwan",
    "name": "Mr. Rizwan",
+   "phone": "056 245 9930",
    "role": "foreman",
    "lang": "en"
   },
