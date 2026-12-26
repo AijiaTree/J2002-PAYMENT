@@ -203,7 +203,7 @@ window.DB = (() => {
     return true;
   }
 
-  function resetDemo() { ['machines', 'profiles', 'workfaces', 'dispatch', 'timesheets', 'breakdowns', 'settings', 'pins', 'me'].forEach(t => localStorage.removeItem(K + t)); }
+  function resetDemo() { ['machines', 'profiles', 'workfaces', 'dispatch', 'timesheets', 'breakdowns', 'bookings', 'settings', 'pins', 'me'].forEach(t => localStorage.removeItem(K + t)); }
 
   return { live, broken, list, put, putMany, del, restore, login, logout, createUser, resetPin, opLoad, pins, setPin, isOp: () => !!op, needsBootstrap, bootstrap, photo, resetDemo, me: () => me };
 })();
