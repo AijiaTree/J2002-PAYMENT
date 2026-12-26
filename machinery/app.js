@@ -753,7 +753,7 @@ function vExport() { return EXPORT.view(S, page); }
 
 /* ================= 机械管理 ================= */
 const MF = () => [['reg', T('车牌 / 编号', 'Reg no.'), 'text'], ['type', T('机械类型', 'Machine'), 'text'], ['capacity', T('规格', 'Capacity'), 'text'], ['supplier', T('供应商', 'Supplier'), 'text', 1], ['lpo', 'LPO', 'text'],
-  ['hire', T('租赁方式', 'Hire'), 'hire'], ['rate', T('租金 AED', 'Rent AED'), 'num'], ['rateh', T('小时单价（自动）', 'Rate / h (auto)'), 'ro'], ['lpo_from', T('LPO 开始', 'LPO from'), 'date'], ['lpo_to', T('LPO 到期', 'LPO until'), 'date'], ['on_date', T('进场日期', 'On hire'), 'date'], ['by_trip', T('计数方式', 'Counting'), 'trip'],
+  ['hire', T('租赁方式', 'Hire'), 'hire'], ['rate', T('租金 AED', 'Rent AED'), 'num'], ['rateh', T('小时单价（自动）', 'Rate / h (auto)'), 'ro'], ['on_date', T('进场日期', 'On-hire date'), 'date'], ['lpo_n', T('租赁时长', 'Hire period'), 'dur'], ['lpo_to', T('租赁到期日（自动）', 'Hire ends (auto)'), 'endro'], ['by_trip', T('计数方式', 'Counting'), 'trip'],
   ['mob_fee', T('进场费 AED', 'Mobilisation AED'), 'num'], ['demob_fee', T('退场费 AED', 'Demobilisation AED'), 'num'],
   ['operator_name', T('操作手姓名', 'Operator name'), 'text'], ['operator_phone', T('操作手电话', 'Operator phone'), 'text'], ['foreman', T('默认工长', 'Foreman'), 'fm'], ['pin', T('扫码 PIN（4 位）', 'Scan PIN (4 digits)'), 'pin']];
 const LPOC = { over: 'st-returned', soon: 'st-submitted', ok: 'st-approved', none: 'st-none' };
@@ -763,7 +763,14 @@ function lpoChip(m, long) {
   return txt ? `<span class="chip ${LPOC[x.k]}">${txt}</span>` : '';
 }
 /* 续签时改了开始日或租赁方式，到期日自动跟着算 */
-function lpoAuto(o, k) { if (o !== 'lpoNew' || !['hire', 'from'].includes(k)) return; S.lpoNew.to = U.lpoEnd(S.lpoNew.from, S.lpoNew.hire); const i = document.querySelector('[data-b="lpoNew.to"]'); if (i) i.value = S.lpoNew.to; }
+const hireUnit = h => h === 'Weekly' ? T('周', 'weeks') : h === 'Daily' ? T('天', 'days') : T('个月', 'months');
+/* 机械表单：没续签过的，LPO 从进场日开始；到期日 = 开始 + 时长 */
+function lpoCalc(d) { if (!(d.lpo_hist || []).length) d.lpo_from = d.on_date || d.lpo_from || ''; d.lpo_to = U.lpoEnd(d.lpo_from, d.hire, d.lpo_n); }
+function lpoAuto(o, k) {
+  const set = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v; };
+  if (o === 'lpoNew' && ['hire', 'from', 'n'].includes(k)) { S.lpoNew.to = U.lpoEnd(S.lpoNew.from, S.lpoNew.hire, S.lpoNew.n); set('end-lpoNew', S.lpoNew.to || '—'); set('unit-lpoNew', hireUnit(S.lpoNew.hire)); }
+  if ((o === 'mDraft' || o === 'mNewDraft') && ['hire', 'on_date', 'lpo_n'].includes(k)) { lpoCalc(S[o]); set('end-' + o, S[o].lpo_to || '—'); set('unit-' + o, hireUnit(S[o].hire)); }
+}
 const lpoAlerts = () => S.machines.filter(m => ['over', 'soon'].includes(U.lpoState(m).k)).sort((a, b) => U.lpoState(a).days - U.lpoState(b).days);
 function mStatus(m) { if (m.active === false || (m.off_date && m.off_date < today())) return 'off'; if (m.on_date && m.on_date > today()) return 'soon'; return 'on'; }
 function vMachines() {
@@ -802,7 +809,8 @@ function lpoRenewView(m) {
       <label class="fld2"><span>${T('租金 AED', 'Rent AED')}</span><input type="number" inputmode="decimal" data-b="lpoNew.rate" value="${esc(d.rate)}"></label>
       <label class="fld2"><span>${T('小时单价', 'Rate / h')}</span><span class="v mono" id="rateh-lpoNew">${rateH(d).toFixed(2)} /h</span></label>
       <label class="fld2"><span>${T('开始', 'From')}</span><input type="date" data-b="lpoNew.from" data-r="lpo" value="${esc(d.from)}"></label>
-      <label class="fld2"><span>${T('到期', 'Until')}</span><input type="date" data-b="lpoNew.to" value="${esc(d.to)}"></label>
+      <label class="fld2"><span>${T('租赁时长', 'Hire period')}</span><span class="durw"><input type="number" inputmode="numeric" min="1" step="1" data-b="lpoNew.n" value="${esc(d.n)}"><b id="unit-lpoNew">${hireUnit(d.hire)}</b></span></label>
+      <label class="fld2"><span>${T('到期日（自动）', 'Ends (auto)')}</span><span class="v mono" id="end-lpoNew">${esc(d.to || '—')}</span></label>
     </div>
     <div class="acts"><button class="btn" data-a="lpoCancel">${t('cancel')}</button><button class="btn go" data-a="lpoSave">${T('保存新 LPO', 'Save new LPO')}</button></div>`;
 }
@@ -814,7 +822,7 @@ function mNewDoneView(m) {
 }
 function machinePane(canEdit, isNew) {
   const m0 = isNew ? null : mach(S.mSel), dk = isNew ? 'mNewDraft' : 'mDraft';
-  if (isNew ? !S.mNewDraft : (!S.mDraft || S.mDraft._for !== S.mSel)) S[dk] = isNew ? { _for: '__new', reg: '', type: '', capacity: '', supplier: '', lpo: '', hire: 'Monthly', rate: 0, operator_name: '', operator_phone: '', pin: String(Math.floor(Math.random() * 10000)).padStart(4, '0'), foreman: '', by_trip: false, active: true, on_date: today(), lpo_from: today(), lpo_to: U.lpoEnd(today(), 'Monthly'), mob_fee: 0, demob_fee: 0 } : { ...JSON.parse(JSON.stringify(m0)), pin: S.pins[m0.id] || '', _for: S.mSel };
+  if (isNew ? !S.mNewDraft : (!S.mDraft || S.mDraft._for !== S.mSel)) S[dk] = isNew ? { _for: '__new', reg: '', type: '', capacity: '', supplier: '', lpo: '', hire: 'Monthly', rate: 0, operator_name: '', operator_phone: '', pin: String(Math.floor(Math.random() * 10000)).padStart(4, '0'), foreman: '', by_trip: false, active: true, on_date: today(), lpo_n: 1, lpo_from: today(), lpo_to: U.lpoEnd(today(), 'Monthly', 1), mob_fee: 0, demob_fee: 0 } : { ...JSON.parse(JSON.stringify(m0)), lpo_n: U.lpoN(m0), pin: S.pins[m0.id] || '', _for: S.mSel };
   const d = S[dk], dis = canEdit ? '' : 'disabled';
   const fms = foremen();
   const fld = ([k, l, ty, full]) => {
@@ -823,6 +831,8 @@ function machinePane(canEdit, isNew) {
     else if (ty === 'pin') inp = `<span style="display:flex;gap:6px"><input class="mono" inputmode="numeric" maxlength="4" data-b="${dk}.pin" value="${esc(d.pin || '')}" ${dis} placeholder="—" style="letter-spacing:3px">${canEdit ? `<button class="btn" style="flex:none;white-space:nowrap;padding:6px 10px" data-a="mPinRnd" data-v="${dk}" style="min-height:36px;padding:0 10px">${T('随机', 'Random')}</button>` : ''}</span>`;
     else if (ty === 'num') inp = `<input type="number" inputmode="decimal" data-b="${dk}.${k}" value="${esc(d[k] || 0)}" ${dis}>`;
     else if (ty === 'date') inp = `<input type="date" data-b="${dk}.${k}" value="${esc(d[k] || '')}" ${dis}>`;
+    else if (ty === 'dur') inp = `<span class="durw"><input type="number" inputmode="numeric" min="1" step="1" data-b="${dk}.lpo_n" value="${esc(d.lpo_n || 1)}" ${dis}><b id="unit-${dk}">${hireUnit(d.hire)}</b></span>`;
+    else if (ty === 'endro') inp = `<span class="v mono" id="end-${dk}">${esc(d.lpo_to || '—')}</span>`;
     else if (ty === 'ro') inp = `<span class="v mono" id="rateh-${dk}">${rateH(d).toFixed(2)} /h</span>`;
     else if (ty === 'hire') inp = `<select data-b="${dk}.hire" ${dis}>${['Monthly', 'Weekly', 'Daily'].map(v => `<option value="${v}" ${d.hire === v ? 'selected' : ''}>${hireName(v)}</option>`).join('')}</select>`;
     else if (ty === 'trip') inp = `<select data-b="${dk}.by_trip" ${dis}><option value="0" ${d.by_trip ? '' : 'selected'}>${T('按小时', 'By hours')}</option><option value="1" ${d.by_trip ? 'selected' : ''}>${T('按趟数（水车）', 'By trips (tanker)')}</option></select>`;
@@ -843,9 +853,7 @@ async function saveMachine(isNew) {
   if (!d.reg || !d.type) return toast(T('车牌和机械类型必填', 'Reg no. and machine are required'), true);
   if (isNew && mach(d.reg)) return toast(T('这个车牌已经存在', 'This reg no. already exists'), true);
   d.rate = +d.rate || 0; d.by_trip = d.by_trip === true || d.by_trip === '1'; d.mob_fee = +d.mob_fee || 0; d.demob_fee = +d.demob_fee || 0;
-  if (!d.lpo_from && d.on_date) d.lpo_from = d.on_date;
-  if (d.lpo_from && !d.lpo_to) d.lpo_to = U.lpoEnd(d.lpo_from, d.hire);
-  if (d.lpo_from && d.lpo_to && d.lpo_to < d.lpo_from) return toast(T('LPO 到期日不能早于开始日', 'LPO end is before its start'), true);
+  d.lpo_n = Math.max(1, Math.round(+d.lpo_n || 1)); lpoCalc(d);
   const pin = String(d.pin || '').trim();
   if (pin && !/^\d{4}$/.test(pin)) return toast(T('PIN 要 4 位数字', 'PIN must be 4 digits'), true);
   const pinChanged = pin !== (S.pins[d._for] || '');
@@ -855,7 +863,7 @@ async function saveMachine(isNew) {
   else {
     const lbl = Object.fromEntries(MF().map(x => [x[0], x[1]]));
     const show = (k, v) => k === 'foreman' ? pname(v) : k === 'by_trip' ? (v ? T('按趟数', 'trips') : T('按小时', 'hours')) : k === 'hire' ? hireName(v) : (k === 'rate' || k === 'mob_fee' || k === 'demob_fee') ? money(+v || 0) : (v || '—');
-    const ch = ['type', 'capacity', 'supplier', 'lpo', 'hire', 'rate', 'lpo_from', 'lpo_to', 'mob_fee', 'demob_fee', 'on_date', 'by_trip', 'operator_name', 'operator_phone', 'foreman'].filter(k => String(old[k] ?? '') !== String(m[k] ?? ''));
+    const ch = ['type', 'capacity', 'supplier', 'lpo', 'hire', 'rate', 'lpo_n', 'lpo_to', 'mob_fee', 'demob_fee', 'on_date', 'by_trip', 'operator_name', 'operator_phone', 'foreman'].filter(k => String(k === 'lpo_n' && old.lpo_n == null ? U.lpoN(old) : old[k] ?? '') !== String(m[k] ?? ''));
     if (!ch.length && !pinChanged) return toast(T('没有改动', 'No changes'));
     addLog(m, [...ch.map(k => `${lbl[k]} ${show(k, old[k])} → ${show(k, m[k])}`), ...(pinChanged ? [T('修改了扫码 PIN', 'Scan PIN changed')] : [])].join('；'));
   }
@@ -1159,16 +1167,16 @@ const A = {
   bdPh: v => { const b = byId(S.bds, v); sheet(`<img style="width:100%;border-radius:8px" src="${esc(b.photo)}" alt="${T('故障照片', 'Breakdown photo')}"><div class="brow"><button class="btn" data-k="x">${t('back')}</button></div>`, (k, x, close) => close()); },
   /* 机械管理 */
   mSel: v => { S.mSel = v; S.mDraft = null; S.paneOpen = true; render(); },
-  lpoRenew: () => { const m = mach(S.mSel), from = m.lpo_to ? shift(m.lpo_to, 1) : today(); S.lpoNew = { lpo: '', hire: m.hire || 'Monthly', rate: +m.rate || 0, from, to: U.lpoEnd(from, m.hire || 'Monthly') }; render(); },
+  lpoRenew: () => { const m = mach(S.mSel), from = m.lpo_to ? shift(m.lpo_to, 1) : today(); S.lpoNew = { lpo: '', hire: m.hire || 'Monthly', rate: +m.rate || 0, from, n: 1, to: U.lpoEnd(from, m.hire || 'Monthly', 1) }; render(); },
   lpoCancel: () => { S.lpoNew = null; render(); },
   lpoSave: async () => {
-    const m = mach(S.mSel), d = S.lpoNew; d.lpo = String(d.lpo || '').trim(); d.rate = +d.rate || 0;
+    const m = mach(S.mSel), d = S.lpoNew; d.lpo = String(d.lpo || '').trim(); d.rate = +d.rate || 0; d.to = U.lpoEnd(d.from, d.hire, d.n);
     if (!d.lpo) return toast(T('请填新 LPO 号', 'Enter the new LPO no.'), true);
     if (!d.from || !d.to || d.to < d.from) return toast(T('请检查开始和到期日期', 'Check the dates'), true);
     const oldFrom = m.lpo_from || m.on_date || '', oldTo = U.shift(d.from, -1);
     if (m.lpo || m.rate) m.lpo_hist = [...(m.lpo_hist || []), { lpo: m.lpo || '', hire: m.hire, rate: +m.rate || 0, from: oldFrom, to: oldTo < oldFrom ? oldFrom : oldTo }];
     addLog(m, `${T('续签 LPO', 'LPO extended')}: ${m.lpo || '—'} → ${d.lpo}, ${hireName(d.hire)} ${money(d.rate)} AED, ${d.from} → ${d.to}`);
-    Object.assign(m, { lpo: d.lpo, hire: d.hire, rate: d.rate, lpo_from: d.from, lpo_to: d.to });
+    Object.assign(m, { lpo: d.lpo, hire: d.hire, rate: d.rate, lpo_from: d.from, lpo_n: Math.max(1, Math.round(+d.n || 1)), lpo_to: d.to });
     S.lpoNew = null; S.mDraft = null; render(); await save('machines', m, T('已保存新 LPO', 'New LPO saved'));
   },
   mNew: () => { S.mNew = true; S.mNewDone = ''; S.mNewDraft = null; render(); },
