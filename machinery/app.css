@@ -504,7 +504,7 @@ textarea.inp{min-height:90px;resize:vertical}
 /* 调度员协调 */
 .bkc{border:1px solid var(--amb);background:var(--card);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;margin-bottom:12px}
 .bkc .r0{display:flex;gap:12px;align-items:baseline;flex-wrap:wrap}.bkc .r0 .mut{font-size:13px}
-.bki{display:grid;grid-template-columns:170px 230px 250px 1fr;gap:12px;align-items:center;padding:10px 12px;border-radius:10px;background:var(--chip)}
+.bki{display:grid;grid-template-columns:170px 200px 250px 1fr auto;gap:12px;align-items:center;padding:10px 12px;border-radius:10px;background:var(--chip)}
 .bki small{display:block;font-size:12px;color:var(--mut)}
 .bkdays,.bkms{display:flex;gap:4px;flex-wrap:wrap}.bkdays button,.bkms button{padding:6px 8px;border-radius:8px;border:1px solid var(--line2);background:var(--card);font-size:12px}
 .bkdays button.on,.bkms button.on{background:var(--pri);border-color:var(--pri);color:#fff}
@@ -514,3 +514,9 @@ textarea.inp{min-height:90px;resize:vertical}
 .bkx .search,.bkx>label{flex:none}
 .bkrow{grid-template-columns:150px 1fr auto}
 .scanx .oprow{grid-template-columns:104px 1fr auto}
+.bkbar u{position:absolute;top:0;bottom:0;width:1px;background:var(--line2);opacity:.55}
+.bkbar s{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--redt);z-index:2}
+.bkbar i{z-index:1}
+.bkax{margin-bottom:-4px}.bkax>div{position:relative;height:14px}.bkax em{position:absolute;transform:translateX(-50%);font-style:normal;font-size:10px;color:var(--mut);font-family:var(--mono,monospace)}
+.bkdrop{color:var(--redt);border-color:var(--redt);white-space:nowrap;padding:8px 12px;font-size:13px;justify-self:start}
+.bkcn{font-size:12px;color:var(--redt);padding:2px 12px 8px}

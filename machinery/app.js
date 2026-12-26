@@ -1703,6 +1703,16 @@ const SCAN = window.SCAN = (() => {
       S.books.push(b); S.bkNew = null; render(); await save('bookings', b, clash.length ? T('已提交，有冲突，等机械调度员协调', 'Booked — conflict, the dispatcher will sort it out') : T('已预约', 'Booked'));
     },
     bkCancel: async v => { const b = S.books.find(x => x.id === v); if (!b || !confirm(T('取消这个预约？', 'Cancel this booking?'))) return; b.status = 'cancelled'; render(); await save('bookings', b, T('已取消', 'Cancelled')); },
+    /* 调度员：实在排不开，先取消其中一段；剩下的没冲突就自动变成已确认 */
+    bkDrop: async v => { const b = S.books.find(x => x.id === v); if (!b) return;
+      const note = prompt(T(`取消 ${pname(b.by)} ${b.date.slice(5)} ${b.from}–${b.to} 的预约？\n可以写个原因（工长会看到）：`, `Cancel ${pname(b.by)}'s booking ${b.from}–${b.to}?\nReason (the foreman will see it):`), T('时间排不开', 'Could not fit it in'));
+      if (note === null) return;
+      const grp = (conflicts().find(g => g.some(x => x.id === v)) || []).filter(x => x.id !== v);
+      Object.assign(b, { status: 'cancelled', cancelled_by: S.me.id, cancel_note: note.trim(), cancelled_at: new Date().toISOString() }); delete S.bkDraft[v];
+      await save('bookings', b);
+      for (const o of grp) if (o.status === 'wait' && !overlaps(o).length) { o.status = 'ok'; o.resolved_by = S.me.id; delete S.bkDraft[o.id]; await save('bookings', o); }
+      render(); toast(T('已取消这段，工长会在预约页看到', 'Cancelled — the foreman will see it'));
+    },
     /* 调度员：同时调整冲突两边的日期 / 时间 / 机械 */
     bkAdj: v => { const [id, k, x] = v.split('|'); const d = draftOf(id); if (k === 'd') d.date = shift(today(), +x); if (k === 'm') d.machine_id = x;
       if (k === 'a' || k === 'b') { const key = k === 'a' ? 'from' : 'to', nv = Math.max(390, Math.min(1080, mins(d[key]) + +x)); d[key] = hm(nv); if (mins(d.to) <= mins(d.from)) d.to = hm(mins(d.from) + 30); }
@@ -1723,6 +1733,7 @@ const SCAN = window.SCAN = (() => {
   const active = b => b.status !== 'cancelled';
   const overlaps = (x, list = S.books) => list.filter(b => active(b) && b.id !== x.id && b.machine_id === x.machine_id && b.date === x.date && mins(b.from) < mins(x.to) && mins(x.from) < mins(b.to) && b.by !== x.by);
   function bookChip(b) {
+    if (b.status === 'cancelled') return `<span class="chip st-returned">${T('调度员已取消', 'Cancelled by dispatcher')}</span>`;
     if (b.status === 'wait') return `<span class="chip st-submitted">${T('待协调', 'To arrange')}</span>`;
     if (b.adj) return `<span class="chip st-open">${T('调度员已调整', 'Adjusted')}</span>`;
     return `<span class="chip st-approved">${T('已确认', 'Confirmed')}</span>`;
@@ -1739,21 +1750,26 @@ const SCAN = window.SCAN = (() => {
   }
   const draftOf = id => S.bkDraft[id] || (S.bkDraft[id] = (b => ({ date: b.date, from: b.from, to: b.to, machine_id: b.machine_id }))(S.books.find(x => x.id === id)));
   const dayLbl = d => [T('今天', 'Today'), T('明天', 'Tomorrow'), T('后天', 'Day after')][d] + ' ' + shift(today(), d).slice(8);
+  const dLbl = d => { const x = shift(today(), d); return `${+x.slice(5, 7)}.${+x.slice(8)}`; };
+  /* 时间轴：06:30–18:00，每小时一条线，单数点写刻度 */
+  const HRS = [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17], AX = [7, 9, 11, 13, 15, 17];
+  const nowMin = () => { const n = new Date(); return n.getHours() * 60 + n.getMinutes(); };
   const W0 = 390, W1 = 1080, px = v => Math.max(0, Math.min(100, (mins(v) - W0) / (W1 - W0) * 100));
 
   function vBook() {
     const q = (S.bkQ || '').trim().toLowerCase(), d0 = today();
     const ms = S.machines.filter(m => m.active !== false && !(m.off_date && m.off_date < d0) && (!q || `${m.reg} ${m.type} ${m.capacity || ''} ${zhType(m)}`.toLowerCase().includes(q)));
     let h = `<div class="bkx">`;
-    const mine = (S.books || []).filter(b => b.by === S.me.id && active(b) && b.date >= d0).sort((a, b) => (a.date + a.from).localeCompare(b.date + b.from));
+    const mine = (S.books || []).filter(b => b.by === S.me.id && (active(b) || (b.cancelled_by && b.cancelled_by !== b.by)) && b.date >= d0).sort((a, b) => (a.date + a.from).localeCompare(b.date + b.from));
     if (mine.length) h += `<div class="lbl">${T('我的预约', 'My bookings')}</div><div class="oprows">${mine.map(b => { const m = mach(b.machine_id) || { reg: b.machine_id };
-      return `<div class="oprow bkrow"><span class="mono mut">${esc(b.date.slice(5))} ${esc(b.from)}–${esc(b.to)}</span><span><b class="mono">${esc(m.reg)}</b> <small>· ${esc(zoneName(b.zone))}${b.adj ? ' · ' + T(`原 ${b.adj.from.date.slice(5)} ${b.adj.from.from}–${b.adj.from.to} ${(mach(b.adj.from.machine_id) || {}).reg || ''}`, `was ${b.adj.from.date.slice(5)} ${b.adj.from.from}–${b.adj.from.to}`) : ''}</small></span><span style="display:flex;gap:6px;align-items:center">${bookChip(b)}<button class="linkb" data-a="bkCancel" data-v="${esc(b.id)}">${T('取消', 'Cancel')}</button></span></div>`; }).join('')}</div>`;
+      return `<div class="oprow bkrow"><span class="mono mut">${esc(b.date.slice(5))} ${esc(b.from)}–${esc(b.to)}</span><span><b class="mono">${esc(m.reg)}</b> <small>· ${esc(zoneName(b.zone))}${b.adj ? ' · ' + T(`原 ${b.adj.from.date.slice(5)} ${b.adj.from.from}–${b.adj.from.to} ${(mach(b.adj.from.machine_id) || {}).reg || ''}`, `was ${b.adj.from.date.slice(5)} ${b.adj.from.from}–${b.adj.from.to}`) : ''}</small></span><span style="display:flex;gap:6px;align-items:center">${bookChip(b)}${active(b) ? `<button class="linkb" data-a="bkCancel" data-v="${esc(b.id)}">${T('取消', 'Cancel')}</button>` : ''}</span></div>${b.status === 'cancelled' && b.cancel_note ? `<div class="bkcn">${T('原因', 'Reason')}：${esc(b.cancel_note)}</div>` : ''}`; }).join('')}</div>`;
     h += `<label class="search" style="margin-top:12px">${ICONS}<input id="bkq" value="${esc(S.bkQ || '')}" placeholder="${esc(T('搜机型或车牌，如：挖机、吊车、29768', 'Search type or reg, e.g. excavator'))}" autocomplete="off"></label>
       <div class="bklg"><span><i style="background:var(--pri)"></i>${T('我的', 'Mine')}</span><span><i style="background:var(--line2)"></i>${T('别人的', 'Others')}</span><span><i style="background:var(--amb)"></i>${T('待协调', 'To arrange')}</span><span class="r">${T(`找到 ${ms.length} 台 · 06:30–18:00`, `${ms.length} found · 06:30–18:00`)}</span></div>`;
     h += ms.map(m => { const now = curSeg(S.ts.find(x => x.machine_id === m.id && x.date === d0));
       return `<div class="bkcard"><div class="r1"><span><b class="mono">${esc(m.reg)}</b> <span class="mut">${esc(typeLabel(m))} ${esc(m.capacity || '')}</span></span><small class="${now ? 'okc' : 'mut'}">${now ? T(`现在 · ${zoneName(now.zone)} 给 ${pname(now.foreman)}`, `Now · ${zoneName(now.zone)} for ${pname(now.foreman)}`) : T('现在空闲', 'Free now')}</small></div>
+        <div class="bkday bkax"><span></span><div>${AX.map(x => `<em style="left:${px(String(x).padStart(2, '0') + ':00')}%">${x}</em>`).join('')}</div></div>
         ${[0, 1, 2].map(d => { const date = shift(d0, d), bs = S.books.filter(b => active(b) && b.machine_id === m.id && b.date === date);
-          return `<div class="bkday"><span>${dayLbl(d)}</span><div class="bkbar">${bs.map(b => `<i class="${b.status === 'wait' ? 'w' : b.by === S.me.id ? 'me' : ''}" style="left:${px(b.from)}%;width:${px(b.to) - px(b.from)}%" title="${esc(`${b.from}–${b.to} ${pname(b.by)} ${zoneName(b.zone)}`)}">${esc(`${pname(b.by).replace(/^Mr\.\s*/, '')} ${b.from}`)}</i>`).join('')}</div></div>`; }).join('')}
+          return `<div class="bkday"><span>${dayLbl(d)}</span><div class="bkbar">${HRS.map(x => `<u style="left:${px(String(x).padStart(2, '0') + ':00')}%"></u>`).join('')}${d === 0 ? `<s style="left:${px(hm(Math.max(W0, Math.min(W1, nowMin()))))}%"></s>` : ''}${bs.map(b => `<i class="${b.status === 'wait' ? 'w' : b.by === S.me.id ? 'me' : ''}" style="left:${px(b.from)}%;width:${px(b.to) - px(b.from)}%" title="${esc(`${b.from}–${b.to} ${pname(b.by)} ${zoneName(b.zone)}`)}">${esc(`${pname(b.by).replace(/^Mr\.\s*/, '')} ${b.from.replace(/:00$/, '')}–${b.to.replace(/:00$/, '')}`)}</i>`).join('')}</div></div>`; }).join('')}
         <button class="btn" data-a="bkNew" data-v="${esc(m.id)}">＋ ${T('预约这台', 'Book this one')}</button></div>`; }).join('') || `<p class="empty">${T('没找到', 'Nothing found')}</p>`;
     h += '</div>';
     if (S.bkNew) {
@@ -1783,12 +1799,12 @@ const SCAN = window.SCAN = (() => {
         return `<div class="bkc"><div class="r0"><b>${esc(fmtDate(first.date))}</b><span class="mut">${esc(typeLabel(mach(first.machine_id) || { type: '' }))} · ${T('原来都约了', 'all booked')} <b class="mono">${esc((mach(first.machine_id) || {}).reg || '')}</b></span></div>
           ${grp.map((b, k) => { const d = ds[k], di = Math.round((new Date(d.date) - new Date(d0)) / 864e5);
             return `<div class="bki"><div><b>${esc(pname(b.by))}</b><small>${esc(zoneName(b.zone))} · ${k === 0 && b.status !== 'wait' ? T('先约', 'first') : T('后约', 'later')} · ${T('约于', 'at')} ${esc(String(b.at).slice(5, 16).replace('T', ' '))}</small></div>
-              <div class="bkdays">${[0, 1, 2].map(x => `<button class="${di === x ? 'on' : ''}" data-a="bkAdj" data-v="${esc(b.id)}|d|${x}">${dayLbl(x)}</button>`).join('')}</div>
+              <div class="bkdays">${[0, 1, 2].map(x => `<button class="${di === x ? 'on' : ''}" data-a="bkAdj" data-v="${esc(b.id)}|d|${x}">${dLbl(x)}</button>`).join('')}</div>
               <div class="bkt"><button data-a="bkAdj" data-v="${esc(b.id)}|a|-30">−</button><b class="mono">${esc(d.from)}</b><button data-a="bkAdj" data-v="${esc(b.id)}|a|30">+</button><span>→</span><button data-a="bkAdj" data-v="${esc(b.id)}|b|-30">−</button><b class="mono">${esc(d.to)}</b><button data-a="bkAdj" data-v="${esc(b.id)}|b|30">+</button></div>
-              <div class="bkms">${sameType.map(x => `<button class="${d.machine_id === x.id ? 'on' : ''}" data-a="bkAdj" data-v="${esc(b.id)}|m|${esc(x.id)}"><b class="mono">${esc(x.reg)}</b> ${esc(x.capacity || '')}</button>`).join('')}</div></div>`; }).join('')}
+              <div class="bkms">${sameType.map(x => `<button class="${d.machine_id === x.id ? 'on' : ''}" data-a="bkAdj" data-v="${esc(b.id)}|m|${esc(x.id)}"><b class="mono">${esc(x.reg)}</b> ${esc(x.capacity || '')}</button>`).join('')}</div><button class="btn bkdrop" data-a="bkDrop" data-v="${esc(b.id)}">${T('取消这段', 'Cancel this one')}</button></div>`; }).join('')}
           <div class="r9"><span class="${warn ? 'red' : 'okc'}">${warn ? '⚠ ' + esc(warn) : '✓ ' + T('日期、时间和机械都不冲突了', 'No clash any more')}</span><button class="btn ${warn ? '' : 'go'}" data-a="bkOk" data-v="${esc(ids.join(','))}">${warn ? T('仍然确认', 'Confirm anyway') : T('确认安排', 'Confirm')}</button></div></div>`;
       }).join('');
-      return h + `<p class="hint">${T('确认后两条都变成「已确认」，两位工长在预约页看到调整后的日期、时间和机械（标「调度员已调整」）。', 'Both bookings become confirmed; the foremen see the new date, time and machine.')}</p>`;
+      return h + `<p class="hint">${T('确认后两条都变成「已确认」，两位工长在预约页看到调整后的日期、时间和机械（标「调度员已调整」）。实在排不开，可以先「取消这段」，工长会看到「调度员已取消」和原因。', 'Both bookings become confirmed; the foremen see the new date, time and machine. If it cannot fit, cancel one — the foreman sees it with your reason.')}</p>`;
     }
     const all = S.books.filter(b => active(b) && b.date >= d0 && b.date <= shift(d0, 2)).sort((a, b) => (a.date + a.from).localeCompare(b.date + b.from));
     return h + `<div class="tblw"><table class="tbl"><thead><tr><th>${T('日期', 'Date')}</th><th>${T('时间', 'Time')}</th><th>${t('machine')}</th><th>${T('预约人', 'Booked by')}</th><th>${T('区域', 'Area')}</th><th>${T('状态', 'Status')}</th></tr></thead><tbody>
