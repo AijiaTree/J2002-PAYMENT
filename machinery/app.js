@@ -1504,13 +1504,14 @@ window.DEMO = {
     let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, pick = a => a[Math.floor(rnd() * a.length)];
     const fms = ['cao', 'nabeel', 'rizwan', 'mao'], zones = L.zones.map(z => z.id);
     const cats = L.work.flatMap(g => g.items).filter(i => i.code).map(i => i.id);
-    const ms = SEED.machines.filter(m => m.active !== false);
+    const ms = await DB.list('machines');   /* 按进场 / 退场日期出记录 */
     const home = Object.fromEntries(ms.map((m, k) => [m.id, { fm: fms[k % 4], zone: zones[k % zones.length] }]));
     const out = [], bds = [];
     const [y, mo] = d0.split('-').map(Number), start = new Date(Date.UTC(mo === 1 ? y - 1 : y, (mo + 10) % 12, 1)).toISOString().slice(0, 10);
     for (let date = start; date <= shift(d0, -2); date = shift(date, 1)) {
       const rest = isRest(date), age = Math.round((new Date(d0) - new Date(date)) / 864e5);
       for (const m of ms) {
+        if ((m.on_date && date < m.on_date) || (m.off_date && date > m.off_date)) continue;
         if (rest ? rnd() > 0.3 : rnd() < 0.06) continue;
         const h = home[m.id], ok = (fm, more = {}) => ({ id: uid('sg'), foreman: fm, cat: pick(cats), ok_by: fm, ok_at: iso, ...more });
         let segs;

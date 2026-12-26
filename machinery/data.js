@@ -12,20 +12,44 @@ window.DB = (() => {
   const K = 'mts_demo_';
   const ld = t => { try { return JSON.parse(localStorage.getItem(K + t)) || null; } catch (e) { return null; } };
   const sv = (t, v) => { try { localStorage.setItem(K + t, JSON.stringify(v)); } catch (e) { throw { message: (localStorage.getItem('mts_lang') === 'en') ? 'Storage full on this device' : '本机存储空间已满' }; } };
+
+  /* ---------- 演示机械的商务信息：进场日期、LPO 链（含续签历史）、租赁时长、进出场费 ----------
+     全部按"今天"推算，保证任何时候打开都有：已超期、快到期、上月进场、上月退场、本月进场、本月计划退场、续签涨价 */
+  function demoMachines() {
+    const td = U.today(), [y, mo] = td.split('-').map(Number);
+    const P1 = U.ymd(new Date(y, mo - 2, 1)), C1 = U.ymd(new Date(y, mo - 1, 1));
+    const heavy = /excavator|grader|crane|roller|loader|hiab|telehandler|back hoe/i, tank = /tanker/i;
+    const ABBR = ['HIB', 'TLH', 'WTK', 'BHL', 'DTK', 'GEN', 'GEN', 'HIB', 'MCR', 'RRL', 'VIB', 'GRD', 'BBM', 'EXC', 'EXC', 'WLD', 'PMP', 'PMP', 'PMP'];
+    return SEED.machines.map((m0, k) => {
+      const m = JSON.parse(JSON.stringify(m0));
+      if (k === 4) { m.hire = 'Weekly'; m.rate = 2800; }          /* 演示周租 */
+      m.lpo = m.lpo || `CSC/CIB/J2002/${ABBR[k] || 'GEN'}/${String(60 + k).padStart(3, '0')}`;
+      m.lpo_n = m.hire === 'Weekly' ? 2 : m.hire === 'Daily' ? 10 : (k % 3 === 0 ? 3 : 1);
+      m.mob_fee = m.demob_fee = heavy.test(m.type) ? 2500 : tank.test(m.type) ? 1000 : 500;
+      m.on_date = U.shift(P1, -(60 + k * 9));
+      if (k === 5) m.on_date = U.shift(P1, 9);                     /* 上个月 10 号进场：进场费算在上个月 */
+      if (k === 9) m.on_date = U.shift(C1, 2);                     /* 这个月 3 号进场：进场费算在这个月 */
+      if (k === 10) { m.off_date = U.shift(P1, 19); m.active = false; }   /* 上个月 20 号退场：退场费算在上个月 */
+      if (k === 16) m.off_date = U.shift(td, 4);                   /* 这个月计划退场 */
+      /* 从进场日起按租赁时长一张张续签，直到覆盖今天（已退场的到退场日为止） */
+      const until = m.off_date && m.off_date < td ? m.off_date : td, chain = [];
+      for (let from = m.on_date, i = 0; i < 80; i++) { const to = U.lpoEnd(from, m.hire, m.lpo_n); chain.push({ from, to }); if (to >= until) break; from = U.shift(to, 1); }
+      if ([0, 7, 13].includes(k) && chain.length > 1) chain.pop();  /* 没续签：已超期 */
+      const cur = chain.pop(), raise = k % 4 === 0;
+      m.lpo_hist = chain.map((c, i) => ({ lpo: `${m.lpo}-${String.fromCharCode(65 + i)}`, hire: m.hire, rate: raise ? Math.round(m.rate * 0.95) : m.rate, from: c.from, to: c.to }));
+      m.lpo_from = cur.from; m.lpo_to = cur.to;
+      /* 快到期：把当前这张 LPO 挪到 N 天后到期，开始日按租赁时长倒推，上一张的到期日跟着接上 */
+      const soon = { 1: 3, 11: 1 }[k];
+      if (soon != null) { m.lpo_to = U.shift(td, soon); m.lpo_from = U.shift(U.addMonths(U.shift(m.lpo_to, 1), -m.lpo_n), 0);
+        const h = m.lpo_hist[m.lpo_hist.length - 1]; if (h) { h.to = U.shift(m.lpo_from, -1); if (h.to < h.from) h.from = U.shift(h.to, -20); } }
+      return m;
+    });
+  }
   function table(t) {
     let v = ld(t);
     if (!v) {
       v = {};
-      if (t === 'machines') SEED.machines.forEach((m, k) => {
-        /* 演示：LPO 期限按今天错开，有已超期的、快到期的、正常的；部分有进出场费 */
-        const td = U.today(), x = { ...m };
-        x.lpo_to = [U.shift(td, -3), U.shift(td, 3), U.shift(td, 1)][k % 7] || U.shift(td, 8 + k * 2);
-        x.lpo_from = x.hire === 'Weekly' ? U.shift(x.lpo_to, -6) : U.shift(U.addMonths(x.lpo_to, -1), 1);
-        if (x.lpo_from < (x.on_date || '')) x.lpo_from = x.on_date;
-        if (k % 3 === 0) { x.mob_fee = 1500; x.demob_fee = 1500; }
-        if (k === 4) x.lpo_hist = [{ lpo: (x.lpo || 'LPO') + '-OLD', hire: x.hire, rate: Math.round((+x.rate || 0) * 0.9), from: x.on_date || U.shift(x.lpo_from, -30), to: U.shift(x.lpo_from, -1) }];
-        v[x.id] = x;
-      });
+      if (t === 'machines') demoMachines().forEach(x => v[x.id] = x);
       if (t === 'profiles') SEED.people.forEach(p => v[p.id] = p);
       /* 演示：每台机械的 PIN = 车牌里的数字取后 4 位 */
       if (t === 'pins') SEED.machines.forEach(m => v[m.id] = (String(m.reg).replace(/\D/g, '').padStart(4, '0')).slice(-4));
