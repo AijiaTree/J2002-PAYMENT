@@ -1267,8 +1267,11 @@ async function loginView() {
   if (!DB.live) {
     const roles = ['foreman', 'se', 'mechanic', 'admin'], pins = await DB.pins();
     app.innerHTML = `<div class="login" style="max-width:640px"><h2>${t('pickUser')}</h2><h3 class="grp">${T('操作手：不登录，扫机械上的二维码（演示：点一台机械，PIN 写在下面）', 'Operators: no login, scan the machine QR (demo: tap a machine, PIN shown)')}</h3><div class="grid sm">${SEED.machines.map(m => `<a class="tile" style="text-decoration:none;color:inherit;text-align:center" href="?m=${encodeURIComponent(m.reg)}">${esc(m.reg)}<small>PIN ${esc(pins[m.id] || '—')}</small></a>`).join('')}</div>` + roles.map(r => `<h3 class="grp">${t('role_' + r)}</h3><div class="grid">${SEED.people.filter(p => p.role === r).map(p => `<button class="tile" data-l="${esc(p.id)}">${esc(p.name)}</button>`).join('')}</div>`).join('')
-      + `<div class="brow"><button class="btn" data-l="__sample">${T('生成今天和昨天的演示数据', 'Sample: today + yesterday')}</button><button class="btn" data-l="__month">${T('生成一个月的演示数据（上个月整月 + 本月至今）', 'Sample: last month + this month')}</button><button class="btn redo" data-l="__reset">${T('清空演示数据', 'Reset demo data')}</button></div></div>`;
-    app.onclick = async e => { const b = e.target.closest('[data-l]'); if (!b) return; if (b.dataset.l === '__reset') { DB.resetDemo(); location.reload(); return; } if (b.dataset.l === '__sample') { await DEMO.fill(); toast(T('已生成今天和昨天的演示数据', 'Sample data created')); return; }
+      + `<div class="demobox"><h3 class="grp">${T('演示数据', 'Demo data')}<small>${T('只存在这台设备的浏览器里，不影响真实数据', 'Kept in this browser only')}</small></h3><div class="dgrid">
+        <button data-l="__sample"><b>${T('生成今天和昨天', 'Today + yesterday')}</b><small>${T('用来试核对、审核', 'To try checking and approving')}</small></button>
+        <button data-l="__month"><b>${T('生成一个月', 'One month')}</b><small>${T('上个月整月 + 本月至今', 'Last month + this month to date')}</small></button>
+        <button data-l="__reset" class="red"><b>${T('清空演示数据', 'Reset demo data')}</b><small>${T('删掉这台设备上的全部演示记录', 'Delete all demo records here')}</small></button></div></div></div>`;
+    app.onclick = async e => { const b = e.target.closest('[data-l]'); if (!b) return; if (b.dataset.l === '__reset') { if (!confirm(T('清空这台设备上的全部演示数据？', 'Delete all demo data on this device?'))) return; DB.resetDemo(); location.reload(); return; } if (b.dataset.l === '__sample') { await DEMO.fill(); toast(T('已生成今天和昨天的演示数据', 'Sample data created')); return; }
       if (b.dataset.l === '__month') { b.disabled = true; const n = await DEMO.fillMonth(); b.disabled = false; toast(T(`已生成一个月的演示数据（${n} 张工时单）`, `One month of sample data created (${n} timesheets)`)); return; } await DB.login(b.dataset.l); app.onclick = null; start(); };
     return;
   }
