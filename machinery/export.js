@@ -97,7 +97,7 @@ window.EXPORT = (() => {
       </tbody></table>
       <table class="tcf"><tr><td><b>TOTAL WORKING DAYS</b></td><td>${c.wd}</td><td><b>Total Hour</b></td><td>${fh(c.tot)}</td><td><b>Total B/D Hour</b></td><td>${fh(c.tbd)}</td><td><b>CORDINATOR'S SIGN</b></td><td class="sg"></td></tr>
       <tr><td colspan="3" class="c"><b>ENGINEER'S SIGN</b></td><td colspan="3" class="c"><b>CONSTRUCTION MANAGER SIGN</b></td><td colspan="2" class="c"><b>DEPARTEMENT'S MANAGER SIGN</b></td></tr>
-      <tr class="sgr"><td colspan="3"></td><td colspan="3"></td><td colspan="2"></td></tr></table></section>`;
+      <tr class="tsign"><td colspan="3"></td><td colspan="3"></td><td colspan="2"></td></tr></table></section>`;
   }
   function print(S, only) {
     const cards = (only || picked(S)).map(m => card(S, m));
@@ -185,7 +185,7 @@ window.EXPORT = (() => {
   function qr(S, only) {
     const base = location.origin + location.pathname;
     const box = document.getElementById('print');
-    box.innerHTML = `<div class="qrs">${(only || S.machines.filter(m => m.active !== false)).map(m => `<div class="qr"><div class="qri" data-u="${esc(base + '?m=' + encodeURIComponent(m.reg))}"></div><b>${esc(m.reg)}</b><span>${esc(m.type)}</span><small>扫码填写今日工时 · Scan for today's timesheet</small></div>`).join('')}</div>`;
+    box.innerHTML = `<div class="qrs">${(only || S.machines.filter(m => m.active !== false)).map(m => `<div class="qr"><div class="qri" data-u="${esc(base + '?m=' + encodeURIComponent(m.reg))}"></div><b>${esc(m.reg)}</b><span>${esc(m.type)}</span><small>${U.T('扫码填写今日工时', "Scan for today's timesheet")}</small></div>`).join('')}</div>`;
     box.querySelectorAll('.qri').forEach(el => { if (window.QRCode) new QRCode(el, { text: el.dataset.u, width: 150, height: 150, correctLevel: QRCode.CorrectLevel.M }); else el.textContent = el.dataset.u; });
     document.body.classList.add('printing');
     setTimeout(() => window.print(), 200);

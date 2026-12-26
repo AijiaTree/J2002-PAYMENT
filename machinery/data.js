@@ -11,7 +11,7 @@ window.DB = (() => {
   /* ---------- 演示模式存储 ---------- */
   const K = 'mts_demo_';
   const ld = t => { try { return JSON.parse(localStorage.getItem(K + t)) || null; } catch (e) { return null; } };
-  const sv = (t, v) => { try { localStorage.setItem(K + t, JSON.stringify(v)); } catch (e) { throw { message: '本机存储空间已满 / Storage full' }; } };
+  const sv = (t, v) => { try { localStorage.setItem(K + t, JSON.stringify(v)); } catch (e) { throw { message: (localStorage.getItem('mts_lang') === 'en') ? 'Storage full on this device' : '本机存储空间已满' }; } };
   function table(t) {
     let v = ld(t);
     if (!v) {

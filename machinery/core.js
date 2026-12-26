@@ -2,7 +2,7 @@
 window.U = (() => {
   const L = window.LISTS;
   const DICT = {
-    app: ['机械 Timesheet', 'Machinery Timesheet'],
+    app: ['机械工时', 'Machinery Timesheet'],
     demo: ['演示模式：数据只存在这台设备上，未连接数据库', 'Demo mode: data is saved on this device only'],
     login: ['登录', 'Log in'], username: ['用户名', 'Username'], pin: ['密码（6 位数字）', 'PIN (6 digits)'],
     loginFail: ['用户名或密码不对', 'Wrong username or PIN'], noProfile: ['这个账号还没有登记，请联系管理员', 'Account not registered. Ask the admin.'],
