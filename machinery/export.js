@@ -27,20 +27,22 @@ window.EXPORT = (() => {
   function card(S, m) {
     const pname = id => (S.people.find(p => p.id === id) || {}).name || '';
     const rows = [];
-    let wd = 0, tot = 0, tbd = 0, skipped = 0;
+    let wd = 0, tot = 0, tbd = 0, skipped = 0, hamt = 0; const lpos = new Set();
     for (let d = 1; d <= days(E.month); d++) {
       const date = E.month + '-' + pad(d), ts = E.ts.find(x => x.machine_id === m.id && x.date === date);
       const sunday = U.isRest(date);
       if (ts && !use(ts) && !['none', 'idle'].includes(ts.status || 'none')) skipped++;
       if (!use(ts)) { rows.push({ d, sunday }); continue; }
       const g = gross(ts), bd = bdHours(E.bds, m.id, date), wh = Math.max(0, r2(g - bd));
-      if (wh > 0) wd++; tot += wh; tbd += bd;
+      if (wh > 0) wd++; tot += wh; tbd += bd; hamt += wh * U.rateOn(m, date); if (wh > 0) lpos.add(U.lpoOn(m, date));
       const segs = segsOf(ts, m), hrs = segCalc(ts, m.by_trip, E.bds.filter(b => b.machine_id === m.id && b.date === date && b.status === 'confirmed'));
       const lines = segs.map(({ sg, i }) => segLabel(sg, true) + (m.by_trip ? ` (${sg.n} trip)` : (segs.length > 1 ? ` (${fh(hrs[i].h)}h)` : ''))).join('; ');
       const sups = [...new Set(segs.map(({ sg }) => pname(sg.foreman || m.foreman)).filter(Boolean))];
       rows.push({ d, sunday, am: ts.am, pm: ts.pm, nt: ts.nt, wh, bd, sup: sups, op: (ts.operator_name || opN(m)), work: lines + (ts.ot ? ` [OT: ${t2en(ts.ot)}]` : ''), status: ts.status });
     }
-    return { m, rows, wd, tot: r2(tot), tbd: r2(tbd), skipped, amount: r2(tot * rateH(m)), operator: opN(m) };
+    const inM = d => d && d.slice(0, 7) === E.month, mob = inM(m.on_date) ? +m.mob_fee || 0 : 0, demob = inM(m.off_date) ? +m.demob_fee || 0 : 0;
+    const lp = [...lpos]; if (!lp.length) lp.push(U.lpoOn(m, E.month + '-01'));
+    return { m, rows, wd, tot: r2(tot), tbd: r2(tbd), skipped, hamt: r2(hamt), mob, demob, lpos: lp, amount: r2(hamt + mob + demob), operator: opN(m) };
   }
   const opN = m => m.operator_name || ((window.APP && APP.people.find(p => p.id === m.operator)) || {}).name || '';
   const segsOf = (ts, m) => { const a = (ts.segs || []).map((sg, i) => ({ sg, i })); return m.by_trip ? a.filter(x => x.sg.n > 0) : a.sort((x, y) => U.mins(x.sg.from || '00:00') - U.mins(y.sg.from || '00:00')); };
@@ -69,12 +71,12 @@ window.EXPORT = (() => {
     h += `<div class="toolbar" style="margin-bottom:10px"><label class="search">${ICONS}<input id="exq" value="${esc(E.q)}" placeholder="${esc(T('查找车牌、机型、供应商、LPO、操作手', 'Find reg, machine, supplier, LPO, operator'))}" autocomplete="off"></label>
       <button class="btn" data-x="selAll">${q ? T('全选找到的', 'Select found') : T('全选', 'Select all')}</button><button class="btn" data-x="selNone">${q ? T('取消找到的', 'Clear found') : T('全部取消', 'Clear all')}</button>
       <span class="hint" style="margin:0">${T(`已选 ${sel.length} / ${cards.length} 台`, `${sel.length} of ${cards.length} selected`)}${q ? T(` · 找到 ${shown.length} 台`, ` · ${shown.length} found`) : ''}</span></div>`;
-    h += `<div class="tblw"><table class="sum tbl"><thead><tr><th><button class="ck ${allOn ? 'on' : ''}" data-x="${allOn ? 'selNone' : 'selAll'}" aria-label="${T('全选', 'Select all')}" aria-pressed="${!!allOn}">✓</button></th><th>${t('machine')}</th><th class="sup">${T('供应商 · LPO', 'Supplier · LPO')}</th><th>${T('租赁', 'Hire')}</th><th class="n">AED/h</th><th class="n">${T('天数', 'Days')}</th><th class="n">${T('工时', 'Hours')}</th><th class="n">B/D</th><th class="n">${T('金额 AED', 'Amount AED')}</th></tr></thead><tbody>
-      ${shown.length ? '' : `<tr><td colspan="9" class="empty">${T('没有找到', 'Nothing found')}</td></tr>`}${shown.map(c => { const m = c.m, on = !E.off.has(m.id); return `<tr class="rowb ${E.focus === m.id ? 'sel' : ''} ${on ? '' : 'dim'}" data-x="focus" data-v="${esc(m.id)}"><td><button class="ck ${on ? 'on' : ''}" data-x="sel" data-v="${esc(m.id)}" aria-label="${T('选择', 'Select')}" aria-pressed="${on}">✓</button></td>
+    h += `<div class="tblw"><table class="sum tbl"><thead><tr><th><button class="ck ${allOn ? 'on' : ''}" data-x="${allOn ? 'selNone' : 'selAll'}" aria-label="${T('全选', 'Select all')}" aria-pressed="${!!allOn}">✓</button></th><th>${t('machine')}</th><th class="sup">${T('供应商 · LPO', 'Supplier · LPO')}</th><th>${T('租赁', 'Hire')}</th><th class="n">AED/h</th><th class="n">${T('天数', 'Days')}</th><th class="n">${T('工时', 'Hours')}</th><th class="n">B/D</th><th class="n">${T('进出场费', 'Mob/demob')}</th><th class="n">${T('金额 AED', 'Amount AED')}</th></tr></thead><tbody>
+      ${shown.length ? '' : `<tr><td colspan="10" class="empty">${T('没有找到', 'Nothing found')}</td></tr>`}${shown.map(c => { const m = c.m, on = !E.off.has(m.id); return `<tr class="rowb ${E.focus === m.id ? 'sel' : ''} ${on ? '' : 'dim'}" data-x="focus" data-v="${esc(m.id)}"><td><button class="ck ${on ? 'on' : ''}" data-x="sel" data-v="${esc(m.id)}" aria-label="${T('选择', 'Select')}" aria-pressed="${on}">✓</button></td>
         <td><b class="r">${esc(m.reg)}</b><small>${esc(m.type)}${m.active === false ? ' · ' + T('已退场', 'off hire') : ''}</small></td><td class="sup" style="max-width:280px"><span style="font-size:12px">${esc(m.supplier || '')}</span><small class="mono">${esc(m.lpo || '')}</small></td><td class="nw">${hireName(m.hire)}</td>
-        <td class="n">${rateH(m).toFixed(2)}</td><td class="n">${c.wd}</td><td class="n">${fh(c.tot)}</td><td class="n red">${c.tbd ? fh(c.tbd) : ''}</td><td class="n"><b>${money(c.amount)}</b></td></tr>`; }).join('')}
-      </tbody><tfoot><tr><td></td><td colspan="2">${T('合计（已选）', 'Total (selected)')} ${sel.length}</td><td></td><td></td><td></td><td class="n">${fh(r2(sum('tot')))}</td><td class="n red">${fh(r2(sum('tbd')))}</td><td class="n">${money(sum('amount'))}</td></tr></tfoot></table></div>
-      <p class="hint">${T('小时单价 = 租金 ÷ 折算小时（月租 260、周租 60、日租 10）。金额 = 计费工时 × 小时单价，B/D 已扣除。休息日 / 假期开工照常计费。', 'Hourly rate = rent ÷ hours (monthly 260, weekly 60, daily 10). Amount = billable hours × rate; B/D deducted. Rest days are billed at the same rate.')}</p>`;
+        <td class="n">${c.lpos.map(x => rateH(x).toFixed(2)).join(' / ')}</td><td class="n">${c.wd}</td><td class="n">${fh(c.tot)}</td><td class="n red">${c.tbd ? fh(c.tbd) : ''}</td><td class="n">${c.mob + c.demob ? money(c.mob + c.demob) : ''}</td><td class="n"><b>${money(c.amount)}</b></td></tr>`; }).join('')}
+      </tbody><tfoot><tr><td></td><td colspan="2">${T('合计（已选）', 'Total (selected)')} ${sel.length}</td><td></td><td></td><td></td><td class="n">${fh(r2(sum('tot')))}</td><td class="n red">${fh(r2(sum('tbd')))}</td><td class="n">${money(sum('mob') + sum('demob'))}</td><td class="n">${money(sum('amount'))}</td></tr></tfoot></table></div>
+      <p class="hint">${T('小时单价 = 租金 ÷ 折算小时（月租 260、周租 60、日租 10）。金额 = 计费工时 × 当天所属 LPO 的小时单价（续签后新旧单价分开算），B/D 已扣除；进场费算在进场当月，退场费算在退场当月。休息日 / 假期开工照常计费。', 'Hourly rate = rent ÷ hours (monthly 260, weekly 60, daily 10). Amount = billable hours × the rate of the LPO valid that day (old and new LPO rates kept apart), B/D deducted; mobilisation is billed in the on-hire month, demobilisation in the off-hire month. Rest days are billed at the same rate.')}</p>`;
     const c = cards.find(x => x.m.id === E.focus);
     return page(h, c ? preview(c) : '');
   }
@@ -86,7 +88,7 @@ window.EXPORT = (() => {
         <tr><th>D</th><th>AM IN</th><th>OUT</th><th>PM IN</th><th>OUT</th><th>HR</th><th>B/D</th><th>WORK &amp; LOCATION</th></tr>
         ${c.rows.map(r => `<tr class="${r.sunday && !r.wh ? 'sun' : ''}"><td>${r.d}</td>${tm(r.am)}${tm(r.pm)}<td>${r.wh != null ? fh(r.wh) : ''}</td><td class="bdv">${r.bd ? fh(r.bd) : ''}</td><td class="w" title="${esc(r.work || '')}">${esc(r.work || '')}</td></tr>`).join('')}</table></div>
       ${c.skipped ? `<p class="hint" style="margin:0">${T(`还有 ${c.skipped} 天未审核，没有算进来`, `${c.skipped} days not approved yet, not included`)}</p>` : ''}
-      <div class="kv"><span>${T('供应商', 'Supplier')}</span><span>${esc(m.supplier || '—')}</span><span>LPO</span><span class="mono">${esc(m.lpo || '—')}</span><span>${T('结算', 'Settlement')}</span><span>${fh(c.tot)} h × ${rateH(m).toFixed(2)} = <b>${money(c.amount)} AED</b></span></div>
+      <div class="kv"><span>${T('供应商', 'Supplier')}</span><span>${esc(m.supplier || '—')}</span><span>LPO</span><span class="mono">${esc(m.lpo || '—')}</span><span>${T('工时金额', 'Hours')}</span><span>${c.lpos.length > 1 ? T('按 LPO 分段：', 'by LPO: ') + c.lpos.map(x => `${esc(x.lpo || '—')} ${rateH(x).toFixed(2)}/h`).join('；') + ' = ' : `${fh(c.tot)} h × ${rateH(c.lpos[0]).toFixed(2)} = `}${money(c.hamt)} AED</span>${c.mob ? `<span>${T('进场费', 'Mobilisation')}</span><span>${money(c.mob)} AED</span>` : ''}${c.demob ? `<span>${T('退场费', 'Demobilisation')}</span><span>${money(c.demob)} AED</span>` : ''}<span>${T('结算', 'Settlement')}</span><span><b>${money(c.amount)} AED</b></span></div>
       <div class="acts"><button class="btn go" data-x="print1">${T('打印这一台', 'Print this one')}</button><button class="btn" data-x="xlsx1">${T('下载 Excel', 'Download Excel')}</button></div>`;
   }
 
@@ -122,8 +124,8 @@ window.EXPORT = (() => {
     const wb = new ExcelJS.Workbook(); wb.creator = 'J2002 Machinery Timesheet';
     const thin = { style: 'thin' }, B = { top: thin, left: thin, bottom: thin, right: thin };
     const sum = wb.addWorksheet('Summary');
-    sum.columns = [{ header: 'Reg No.', width: 12 }, { header: 'Machinery', width: 26 }, { header: 'Supplier', width: 38 }, { header: 'LPO', width: 24 }, { header: 'Hire', width: 10 }, { header: 'Rent (AED)', width: 12 }, { header: 'Rate / h', width: 10 }, { header: 'Working days', width: 13 }, { header: 'Hours', width: 10 }, { header: 'B/D hours', width: 11 }, { header: 'Amount (AED)', width: 14 }];
-    cards.forEach(c => sum.addRow([c.m.reg, `${c.m.type} ${c.m.capacity || ''}`.trim(), c.m.supplier || '', c.m.lpo || '', c.m.hire, +c.m.rate || 0, r2(rateH(c.m)), c.wd, c.tot, c.tbd, c.amount]));
+    sum.columns = [{ header: 'Reg No.', width: 12 }, { header: 'Machinery', width: 26 }, { header: 'Supplier', width: 38 }, { header: 'LPO', width: 24 }, { header: 'Hire', width: 10 }, { header: 'Rent (AED)', width: 12 }, { header: 'Rate / h', width: 10 }, { header: 'Working days', width: 13 }, { header: 'Hours', width: 10 }, { header: 'B/D hours', width: 11 }, { header: 'Hours amount (AED)', width: 16 }, { header: 'Mobilisation (AED)', width: 16 }, { header: 'Demobilisation (AED)', width: 18 }, { header: 'Amount (AED)', width: 14 }];
+    cards.forEach(c => sum.addRow([c.m.reg, `${c.m.type} ${c.m.capacity || ''}`.trim(), c.m.supplier || '', c.lpos.map(x => x.lpo || '').join(' / '), c.m.hire, c.lpos.map(x => +x.rate || 0).join(' / '), c.lpos.map(x => r2(rateH(x))).join(' / '), c.wd, c.tot, c.tbd, c.hamt, c.mob, c.demob, c.amount]));
     sum.getRow(1).font = { bold: true }; sum.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFC20E' } };
     sum.eachRow(r => r.eachCell(c => { c.border = B; }));
     sum.addRow([]); sum.addRow([`Month: ${monthName(E.month)}`, E.unapproved ? 'Includes unapproved timesheets' : 'Approved timesheets only']);
@@ -196,16 +198,18 @@ window.EXPORT = (() => {
   function analyse(S, ms) {
     const pname = id => (S.people.find(p => p.id === id) || {}).name || '';
     return ms.map(m => {
-      const c = card(S, m), rate = rateH(m), lines = [];
+      const c = card(S, m), rate = rateH(c.lpos[c.lpos.length - 1]), lines = [];
       for (const ts of E.ts.filter(x => x.machine_id === m.id && use(x)).sort((a, b) => a.date.localeCompare(b.date))) {
         const bdl = E.bds.filter(b => b.machine_id === m.id && b.date === ts.date && b.status === 'confirmed');
         const day = Math.max(0, r2(gross(ts) - bdHours(E.bds, m.id, ts.date))), segs = segsOf(ts, m), hrs = segCalc(ts, m.by_trip, bdl);
         const nSum = segs.reduce((a, { sg }) => a + (+sg.n || 0), 0);
         for (const { sg, i } of segs) {
           const h = m.by_trip ? (nSum ? day * (+sg.n || 0) / nSum : 0) : hrs[i].h, k = codeOf(sg);
-          lines.push({ date: ts.date, zone: zoneName(sg.zone), fm: pname(sg.foreman || m.foreman), work: k.it ? `${k.g} · ${k.it}` : k.g, code: k.code, c2: code2(k.code), n: m.by_trip ? (+sg.n || 0) : 0, h, cost: h * rate });
+          lines.push({ date: ts.date, zone: zoneName(sg.zone), fm: pname(sg.foreman || m.foreman), work: k.it ? `${k.g} · ${k.it}` : k.g, code: k.code, c2: code2(k.code), n: m.by_trip ? (+sg.n || 0) : 0, h, cost: h * U.rateOn(m, ts.date) });
         }
       }
+      const fee = (date, label, v) => v && lines.push({ date, zone: '', fm: '', work: label, code: T('进出场费', 'Mob/demob'), c2: T('进出场费', 'Mob/demob'), n: 0, h: 0, cost: v });
+      fee(m.on_date, T('进场费', 'Mobilisation'), c.mob); fee(m.off_date, T('退场费', 'Demobilisation'), c.demob);
       return { m, c, rate, lines };
     });
   }
@@ -238,7 +242,7 @@ window.EXPORT = (() => {
     A.forEach((a, k) => {
       const m = a.m;
       h += `<section class="rm ${multi ? 'pb' : ''}">${multi && k === 0 ? `<h2>${T('四、每台机械明细', '4. Each machine')}</h2>` : ''}<h2 class="${multi ? 'mh' : ''}">${multi ? `<span class="mono">${esc(m.reg)}</span> ${esc(m.type)} ${esc(m.capacity || '')}` : T('一、成本代码汇总', '1. By cost code')}</h2>
-        <div class="rinfo"><span>${T('供应商', 'Supplier')}</span><b>${esc(m.supplier || '—')}</b><span>LPO</span><b class="mono">${esc(m.lpo || '—')}</b><span>${T('租赁', 'Hire')}</span><b>${esc(hireName(m.hire))} ${money(+m.rate || 0)} AED · ${a.rate.toFixed(2)} AED/h</b><span>${T('操作手', 'Operator')}</span><b>${esc(a.c.operator || '—')}</b>
+        <div class="rinfo"><span>${T('供应商', 'Supplier')}</span><b>${esc(m.supplier || '—')}</b><span>${T('租赁 / LPO', 'Hire / LPO')}</span><b>${a.c.lpos.map(x => `${esc(x.lpo || '—')}: ${esc(hireName(x.hire))} ${money(+x.rate || 0)} AED · ${rateH(x).toFixed(2)} AED/h`).join('<br>')}</b><span>${T('操作手', 'Operator')}</span><b>${esc(a.c.operator || '—')}</b>
         <span>${T('本月', 'This month')}</span><b>${a.c.wd} ${T('天', 'days')} · ${f1(a.c.tot)} h · B/D ${f1(a.c.tbd)} h · <u>${money(a.c.amount)} AED</u></b></div>
         ${a.lines.length ? codeTable(a.lines, a.c.amount, m.by_trip) : `<p class="sm">${T('本月没有记录', 'No records this month')}</p>`}
         ${a.lines.length ? `<h3>${multi ? '' : T('二、', '2. ')}${T('每日明细', 'Daily detail')}</h3><table class="rt dt"><thead><tr><th>${T('日期', 'Date')}</th><th>${T('地点', 'Place')}</th><th>${T('工长', 'Foreman')}</th><th>${T('工作内容', 'Work')}</th><th>${T('代码', 'Code')}</th>${m.by_trip ? `<th class="n">${T('趟', 'Trips')}</th>` : ''}<th class="n">${T('小时', 'Hours')}</th><th class="n">AED</th></tr></thead><tbody>
