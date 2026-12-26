@@ -797,7 +797,7 @@ function lpoBlock(m, canEdit) {
     <div class="r2">${esc(m.lpo_from || '—')} → ${esc(m.lpo_to || '—')}</div>
     ${x.k === 'over' || x.k === 'soon' ? `<div class="r3">${x.k === 'over' ? T('LPO 已经过期，请尽快安排签延期 LPO', 'This LPO has expired — arrange an extension LPO now') : T('LPO 快到期了，请安排签延期 LPO', 'This LPO ends soon — arrange an extension LPO')}</div>` : ''}
     ${canEdit && mStatus(m) !== 'off' ? `<button class="btn ${x.k === 'over' || x.k === 'soon' ? 'go' : ''}" data-a="lpoRenew">${T('续签 LPO', 'Extend LPO')}</button>` : ''}
-    ${hist.length ? `<details><summary>${T(`以前的 LPO（${hist.length}）`, `Earlier LPOs (${hist.length})`)}</summary>${hist.map(h => `<div class="lh"><span class="mono">${esc(h.lpo || '—')}</span><span>${esc(h.from)} → ${esc(h.to)}</span><span>${hireName(h.hire)} ${money(+h.rate || 0)}</span></div>`).join('')}</details>` : ''}</div>`;
+    ${hist.length ? `<details><summary>${T(`以前的 LPO（${hist.length}）`, `Earlier LPOs (${hist.length})`)}</summary>${hist.map(h => `<div class="lh"><div class="mono no">${esc(h.lpo || '—')}</div><div class="dt"><span class="mono">${esc(h.from)} → ${esc(h.to)}</span><span>${hireName(h.hire)} ${money(+h.rate || 0)} AED</span></div></div>`).join('')}</details>` : ''}</div>`;
 }
 function lpoRenewView(m) {
   const d = S.lpoNew;

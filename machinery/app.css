@@ -468,5 +468,6 @@ textarea.inp{min-height:90px;resize:vertical}
 .lpob .r3{font-size:13px;font-weight:600}.lpob.red .r3{color:var(--redt)}.lpob.amb .r3{color:var(--amb)}
 .lpob .btn{align-self:flex-start}
 .lpob details{font-size:13px}.lpob summary{cursor:pointer;color:var(--icon)}
-.lpob .lh{display:grid;grid-template-columns:1fr auto auto;gap:8px;padding:4px 0;border-bottom:1px solid var(--line);font-size:12px}
+.lpob .lh{display:block;padding:6px 0;border-bottom:1px solid var(--line);font-size:12px;color:var(--ink)}.lpob .lh:last-child{border-bottom:0}
+.lpob .lh .no{font-weight:600;overflow-wrap:anywhere}.lpob .lh .dt{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;color:var(--tx3);margin-top:2px}.lpob .lh .dt span{display:inline;margin:0;font-size:12px;color:inherit}
 .fld2 .durw{display:flex;align-items:center;gap:8px;margin:0;font-size:13px}.durw input{flex:1;min-width:0}.durw b{font-weight:500;color:var(--tx3);white-space:nowrap}
