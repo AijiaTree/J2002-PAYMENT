@@ -263,7 +263,7 @@ window.EXPORT = (() => {
     const base = location.origin + location.pathname;
     const box = document.getElementById('print');
     box.innerHTML = `<div class="qrs">${(only || S.machines.filter(m => m.active !== false)).map(m => `<div class="qr"><div class="qri" data-u="${esc(base + '?m=' + encodeURIComponent(m.reg))}"></div><b>${esc(m.reg)}</b><span>${esc(m.type)}</span><small>${U.T('扫码填写今日工时', "Scan for today's timesheet")}</small></div>`).join('')}</div>`;
-    box.querySelectorAll('.qri').forEach(el => { if (window.QRCode) new QRCode(el, { text: el.dataset.u, width: 150, height: 150, correctLevel: QRCode.CorrectLevel.M }); else el.textContent = el.dataset.u; });
+    box.querySelectorAll('.qri').forEach(el => { if (window.QRCode) new QRCode(el, { text: el.dataset.u, width: 600, height: 600, correctLevel: QRCode.CorrectLevel.M }); else el.textContent = el.dataset.u; });
     document.body.classList.add('printing');
     setTimeout(() => window.print(), 200);
   }
