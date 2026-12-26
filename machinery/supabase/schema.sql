@@ -26,11 +26,12 @@ $$ select role from profiles where id = auth.uid() and active $$;
 -- dispatch   派工            id = 日期_机械
 -- timesheets 每日工时单      id = 日期_机械
 -- breakdowns 故障            id = 随机
+-- bookings   预约            id = 随机（date = 预约日期，machine_id = 机械）
 -- settings   基础设置        id = main（区域、工作类别、上班时间、休息日、锁定月份）
 do $$
 declare t text;
 begin
-  foreach t in array array['machines','workfaces','dispatch','timesheets','breakdowns','settings'] loop
+  foreach t in array array['machines','workfaces','dispatch','timesheets','breakdowns','bookings','settings'] loop
     execute format('create table if not exists %I (
       id text primary key,
       date text,
@@ -67,6 +68,12 @@ create policy "write" on timesheets for all to authenticated
 drop policy if exists "write" on settings;
 create policy "write" on settings for all to authenticated
   using (app_role() = 'admin') with check (app_role() = 'admin');
+
+-- 预约：工长 / SE 自己约，机械调度员 / 管理员协调时可以改任何一条
+drop policy if exists "write" on bookings;
+create policy "write" on bookings for all to authenticated
+  using (app_role() in ('admin','mechanic') or (app_role() in ('foreman','se') and data->>'by' = auth.uid()::text))
+  with check (app_role() in ('admin','mechanic') or (app_role() in ('foreman','se') and data->>'by' = auth.uid()::text));
 
 drop policy if exists "write" on breakdowns;
 create policy "write" on breakdowns for all to authenticated
