@@ -44,6 +44,10 @@ window.DB = (() => {
     }
     return out;
   }
+  async function putMany(t, arr) {
+    if (live) { for (const o of arr) await put(t, o); return; }
+    const v = table(t); arr.forEach(o => { v[o.id] = JSON.parse(JSON.stringify(o)); }); sv(t, v);
+  }
   async function put(t, o) {
     o = JSON.parse(JSON.stringify(o));
     if (!live) { const v = table(t); v[o.id] = o; sv(t, v); return o; }
@@ -168,5 +172,5 @@ window.DB = (() => {
 
   function resetDemo() { ['machines', 'profiles', 'workfaces', 'dispatch', 'timesheets', 'breakdowns', 'settings', 'pins', 'me'].forEach(t => localStorage.removeItem(K + t)); }
 
-  return { live, broken, list, put, del, restore, login, logout, createUser, resetPin, opLoad, pins, setPin, isOp: () => !!op, needsBootstrap, bootstrap, photo, resetDemo, me: () => me };
+  return { live, broken, list, put, putMany, del, restore, login, logout, createUser, resetPin, opLoad, pins, setPin, isOp: () => !!op, needsBootstrap, bootstrap, photo, resetDemo, me: () => me };
 })();
