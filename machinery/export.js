@@ -59,7 +59,7 @@ window.EXPORT = (() => {
     let h = `<div class="toolbar"><div class="dnav"><button data-x="mon" data-v="-1" aria-label="${T('上个月', 'Previous month')}">‹</button><span class="d mono">${esc(E.month)}</span><button data-x="mon" data-v="1" aria-label="${T('下个月', 'Next month')}">›</button></div>
       <div class="seg"><button data-x="ua" data-v="0" class="${!E.unapproved ? 'on' : ''}">${T('只含已审核', 'Approved only')}</button><button data-x="ua" data-v="1" class="${E.unapproved ? 'on' : ''}">${T('含未审核', 'Include unapproved')}</button></div>
       ${locked ? `<span class="chip st-checked">🔒 ${T('本月已锁定', 'Month locked')}</span>` : ''}<span class="sp"></span>
-      <button class="btn go" data-x="print" ${sel.length ? '' : 'disabled'}>${T('打印月度表', 'Print time cards')}</button><button class="btn" data-x="xlsx" ${sel.length ? '' : 'disabled'}>${T('月度表 Excel', 'Time cards Excel')}</button><button class="btn" data-x="report" ${sel.length ? '' : 'disabled'}>${T('成本分析报告', 'Cost analysis report')}</button>
+      <button class="btn go" data-x="print" ${sel.length ? '' : 'disabled'}>${T('打印月度表', 'Print time cards')}</button><button class="btn" data-x="xlsx" ${sel.length ? '' : 'disabled'}>${T('月度表 Excel', 'Time cards Excel')}</button>${admin ? `<button class="btn" data-x="report" ${sel.length ? '' : 'disabled'}>${T('成本分析报告', 'Cost analysis report')}</button>` : ''}
       ${admin ? (locked ? `<button class="btn" data-x="unlock">${T('解锁本月', 'Unlock month')}</button>` : `<button class="btn" data-x="lock">${T('锁定本月', 'Lock month')}</button>`) : ''}</div>`;
     if (pending && !E.unapproved) h += `<div class="warn" style="margin-bottom:14px">${T(`本月还有 ${pending} 张工时单未审核，未计入下表`, `${pending} timesheets this month are not approved yet and are left out`)}</div>`;
     h += `<div class="kpis"><div><b>${sel.length}</b>${T('台机械', 'machines')}</div><div><b>${fh(r2(sum('tot')))}</b>${T('计费工时', 'billable hours')}</div><div class="kc-red"><b class="red">${fh(r2(sum('tbd')))}</b>${T('故障小时（已扣）', 'B/D hours (deducted)')}</div><div><b>${money(sum('amount'))}</b>${T('金额 AED', 'amount AED')}</div></div>`;
@@ -284,8 +284,8 @@ window.EXPORT = (() => {
     if (k === 'print1') return print(S, S.machines.filter(m => m.id === E.focus));
     if (k === 'xlsx') return xlsx(S);
     if (k === 'xlsx1') return xlsx(S, S.machines.filter(m => m.id === E.focus));
-    if (k === 'data') return data(S);
-    if (k === 'report') return report(S);
+    if (k === 'data') return S.me.role === 'admin' ? data(S) : undefined;
+    if (k === 'report') return S.me.role === 'admin' ? report(S) : undefined;
     if (k === 'selAll' || k === 'selNone') { e.stopPropagation(); const q = E.q.trim().toLowerCase(); machinesOf(S).filter(m => !q || `${m.reg} ${m.type} ${m.capacity || ''} ${m.supplier || ''} ${m.lpo || ''} ${opN(m)}`.toLowerCase().includes(q)).forEach(m => k === 'selAll' ? E.off.delete(m.id) : E.off.add(m.id)); }
     if (k === 'lock') { if (!confirm(T(`锁定 ${E.month}？锁定后操作手、工长和 SE 都不能再改这个月的记录。`, `Lock ${E.month}? Nobody but the admin can change it afterwards.`))) return; await setLock(true); }
     if (k === 'unlock') await setLock(false);
