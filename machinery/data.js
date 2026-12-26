@@ -16,7 +16,16 @@ window.DB = (() => {
     let v = ld(t);
     if (!v) {
       v = {};
-      if (t === 'machines') SEED.machines.forEach(m => v[m.id] = m);
+      if (t === 'machines') SEED.machines.forEach((m, k) => {
+        /* 演示：LPO 期限按今天错开，有已超期的、快到期的、正常的；部分有进出场费 */
+        const td = U.today(), x = { ...m };
+        x.lpo_to = [U.shift(td, -3), U.shift(td, 3), U.shift(td, 1)][k % 7] || U.shift(td, 8 + k * 2);
+        x.lpo_from = x.hire === 'Weekly' ? U.shift(x.lpo_to, -6) : U.shift(U.addMonths(x.lpo_to, -1), 1);
+        if (x.lpo_from < (x.on_date || '')) x.lpo_from = x.on_date;
+        if (k % 3 === 0) { x.mob_fee = 1500; x.demob_fee = 1500; }
+        if (k === 4) x.lpo_hist = [{ lpo: (x.lpo || 'LPO') + '-OLD', hire: x.hire, rate: Math.round((+x.rate || 0) * 0.9), from: x.on_date || U.shift(x.lpo_from, -30), to: U.shift(x.lpo_from, -1) }];
+        v[x.id] = x;
+      });
       if (t === 'profiles') SEED.people.forEach(p => v[p.id] = p);
       /* 演示：每台机械的 PIN = 车牌里的数字取后 4 位 */
       if (t === 'pins') SEED.machines.forEach(m => v[m.id] = (String(m.reg).replace(/\D/g, '').padStart(4, '0')).slice(-4));

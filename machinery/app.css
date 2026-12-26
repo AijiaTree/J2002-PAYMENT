@@ -457,3 +457,15 @@ textarea.inp{min-height:90px;resize:vertical}
   body.printing #print .rpt tr{page-break-inside:avoid}
   body.printing #print .rpt .rb i,body.printing #print .rpt tr.tbd td,body.printing #print .rpt .rt th,body.printing #print .rpt h2.mh{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
+
+/* ---------- LPO 期限提醒 ---------- */
+.lpoban{display:flex;align-items:center;gap:10px;flex-wrap:wrap;width:100%;text-align:left;margin:0 0 12px;padding:10px 14px;border-radius:10px;border:1px solid var(--amb);background:var(--ambbg);color:var(--ink);font-size:14px}
+.lpoban b{color:var(--amb)}.lpoban span{flex:1;min-width:0}.lpoban i{font-style:normal;font-weight:600;color:var(--amb);white-space:nowrap}
+.lpoban.red{border-color:var(--red);background:var(--redbg)}.lpoban.red b,.lpoban.red i{color:var(--redt)}
+.lpob{border:1px solid var(--paneLine,var(--line));background:var(--paneCard,var(--card));border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:6px}
+.lpob.amb{border-color:var(--amb);background:var(--ambbg)}.lpob.red{border-color:var(--red);background:var(--redbg)}
+.lpob .r1{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}.lpob .r2{font-family:"IBM Plex Mono",monospace;font-size:13px;color:var(--tx3)}
+.lpob .r3{font-size:13px;font-weight:600}.lpob.red .r3{color:var(--redt)}.lpob.amb .r3{color:var(--amb)}
+.lpob .btn{align-self:flex-start}
+.lpob details{font-size:13px}.lpob summary{cursor:pointer;color:var(--icon)}
+.lpob .lh{display:grid;grid-template-columns:1fr auto auto;gap:8px;padding:4px 0;border-bottom:1px solid var(--line);font-size:12px}

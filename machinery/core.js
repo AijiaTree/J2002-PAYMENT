@@ -190,6 +190,26 @@ window.U = (() => {
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000);
   }
 
-  return { T, theme, setTheme, isRest, mgroup, t, setLang, lang: () => lang, L2, $, esc, pad, ymd, today, shift, dow, fmtDate, nowHM, mins, span, r2, fh, uid, gross, bdOverlap, bdHours, bdPending, catOf, catLabel, zoneOf, zoneName, roadsOf, segLabel, segCalc,
+  /* ---------- LPO：期限、提醒、按日期取单价 ---------- */
+  const addMonths = (d, n) => { const [y, m, dd] = d.split('-').map(Number); const x = new Date(y, m - 1 + n, dd); if (x.getDate() !== dd) x.setDate(0); return ymd(x); };
+  /* 默认到期日：月租 = 一个月后前一天；周租 = 6 天后；日租 = 当天 */
+  const lpoEnd = (from, hire) => !from ? '' : hire === 'Weekly' ? shift(from, 6) : hire === 'Daily' ? from : shift(addMonths(from, 1), -1);
+  const LPO_WARN = { Monthly: 7, Weekly: 2, Daily: 1 };
+  const daysBetween = (a, b) => Math.round((new Date(b + 'T00:00:00') - new Date(a + 'T00:00:00')) / 864e5);
+  /* 返回 { k: 'none'|'ok'|'soon'|'over', days } —— days = 到期日 - 今天；退场的不提醒 */
+  function lpoState(m, d = today()) {
+    if (m.active === false || (m.off_date && m.off_date <= d) || !m.lpo_to) return { k: 'none', days: null };
+    const days = daysBetween(d, m.lpo_to);
+    if (m.off_date && m.off_date <= m.lpo_to) return { k: 'ok', days };
+    return { k: days < 0 ? 'over' : days <= (LPO_WARN[m.hire] || 7) ? 'soon' : 'ok', days };
+  }
+  /* 某天适用的 LPO（历史 LPO 覆盖这一天就用历史的单价） */
+  const lpoOn = (m, date) => {
+    const all = [...(m.lpo_hist || []).filter(h => h.from), { ...m, from: m.lpo_from || '' }].sort((a, b) => a.from.localeCompare(b.from));
+    let pick = all[0]; for (const x of all) if (x.from <= date) pick = x;   /* 那天已经开始的最新一张 LPO；更早的日期用最早那张 */
+    return pick === all[all.length - 1] ? m : pick;
+  };
+  const rateOn = (m, date) => { const x = lpoOn(m, date); return (+x.rate || 0) / ((LISTS.hoursPer || {})[x.hire] || 260); };
+  return { addMonths, lpoEnd, lpoState, lpoOn, rateOn, daysBetween, T, theme, setTheme, isRest, mgroup, t, setLang, lang: () => lang, L2, $, esc, pad, ymd, today, shift, dow, fmtDate, nowHM, mins, span, r2, fh, uid, gross, bdOverlap, bdHours, bdPending, catOf, catLabel, zoneOf, zoneName, roadsOf, segLabel, segCalc,
     sheet, toast, pickTime, pickNum, pickOne, pickText, shrink, download };
 })();
