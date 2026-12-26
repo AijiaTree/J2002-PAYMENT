@@ -95,7 +95,7 @@ window.SEED={
    "foreman": "rizwan",
    "by_trip": false,
    "active": true,
-   "operator_name": "设备操作手 Plant Operator",
+   "operator_name": "Imran Ali",
    "operator_phone": ""
   },
   {
@@ -111,7 +111,7 @@ window.SEED={
    "foreman": "rizwan",
    "by_trip": false,
    "active": true,
-   "operator_name": "设备操作手 Plant Operator",
+   "operator_name": "Rashid Mehmood",
    "operator_phone": ""
   },
   {
@@ -175,7 +175,7 @@ window.SEED={
    "foreman": "cao",
    "by_trip": false,
    "active": true,
-   "operator_name": "设备操作手 Plant Operator",
+   "operator_name": "Sajid Hussain",
    "operator_phone": ""
   },
   {
@@ -207,7 +207,7 @@ window.SEED={
    "foreman": "cao",
    "by_trip": false,
    "active": true,
-   "operator_name": "设备操作手 Plant Operator",
+   "operator_name": "Bilal Ahmed",
    "operator_phone": ""
   },
   {
@@ -271,7 +271,7 @@ window.SEED={
    "foreman": "nabeel",
    "by_trip": false,
    "active": true,
-   "operator_name": "设备操作手 Plant Operator",
+   "operator_name": "Naveed Akhtar",
    "operator_phone": ""
   },
   {
@@ -287,7 +287,7 @@ window.SEED={
    "foreman": "nabeel",
    "by_trip": false,
    "active": true,
-   "operator_name": "设备操作手 Plant Operator",
+   "operator_name": "Zubair Khan",
    "operator_phone": ""
   },
   {
@@ -303,7 +303,7 @@ window.SEED={
    "foreman": "nabeel",
    "by_trip": false,
    "active": true,
-   "operator_name": "设备操作手 Plant Operator",
+   "operator_name": "Asif Iqbal",
    "operator_phone": ""
   }
  ],
@@ -311,7 +311,7 @@ window.SEED={
   {
    "id": "admin",
    "username": "admin",
-   "name": "管理员 Admin",
+   "name": "Admin",
    "role": "admin",
    "lang": "zh"
   },
@@ -346,7 +346,7 @@ window.SEED={
   {
    "id": "mech",
    "username": "mech",
-   "name": "机械调度员 Equipment Dispatcher",
+   "name": "Dispatcher",
    "role": "mechanic",
    "lang": "zh"
   }

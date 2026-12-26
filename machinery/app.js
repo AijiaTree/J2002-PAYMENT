@@ -141,6 +141,9 @@ function afterRender() {
 }
 function drawTheme() {
   const th = U.theme();
+  const lg = $('.brand h1'); if (lg) lg.innerHTML = `J2002<span class="long"> ${T('机械调度中心', 'Machinery Control')}</span><small>${T('Jumeirah Golf Estates 二期', 'Jumeirah Golf Estates Ph.2')}</small>`;
+  document.title = T('J2002 机械调度中心', 'J2002 Machinery Control');
+  $('#thL').setAttribute('aria-label', T('浅色', 'Light')); $('#thD').setAttribute('aria-label', T('深色', 'Dark'));
   $('#thL').classList.toggle('on', th === 'light'); $('#thD').classList.toggle('on', th === 'dark');
   $('#thL').setAttribute('aria-pressed', th === 'light'); $('#thD').setAttribute('aria-pressed', th === 'dark');
 }
@@ -275,7 +278,7 @@ function vBoard() {
   const row = (k, label, opts) => `<div class="frow"><span>${label}</span><button class="fchip ${!f[k] ? 'on' : ''}" data-a="bf" data-k="${k}" data-v="">${T('全部', 'All')} <i>${info.filter(i => ok(i, k)).length}</i></button>${opts.map(([v, l]) => { const n = cnt(k, v); return `<button class="fchip ${f[k] === v ? 'on' : ''}" data-a="bf" data-k="${k}" data-v="${esc(v)}" ${n || f[k] === v ? '' : 'disabled'}>${l} <i>${n}</i></button>`; }).join('')}</div>`;
   const c = st => info.filter(i => i.st === st).length;
   let h = `<div class="toolbar">${dateNav()}<span class="sp"></span><span class="hint" style="margin:0"><span class="dot" style="background:var(--ok)"></span> ${T('实时', 'Live')} · ${esc(S.loadedAt)} ${T('更新', 'updated')}</span><button class="btn" data-a="refresh">${t('refresh')}</button></div>`;
-  h += `<div class="kpis">${kpi(c('work'), T('工作中 Working', 'Working'), 'ok', 'bfs', 'work', f.s === 'work')}${kpi(c('bd'), T('故障 Breakdown', 'Breakdown'), 'red', 'bfs', 'bd', f.s === 'bd')}${kpi(c('done'), T('已收工 Done', 'Done'), 'icon', 'bfs', 'done', f.s === 'done')}${kpi(c('idle'), T('未开工 No record', 'No record'), 'none', 'bfs', 'idle', f.s === 'idle')}</div>`;
+  h += `<div class="kpis">${kpi(c('work'), T('工作中', 'Working'), 'ok', 'bfs', 'work', f.s === 'work')}${kpi(c('bd'), T('故障', 'Breakdown'), 'red', 'bfs', 'bd', f.s === 'bd')}${kpi(c('done'), T('已收工', 'Done'), 'icon', 'bfs', 'done', f.s === 'done')}${kpi(c('idle'), T('未开工', 'No record'), 'none', 'bfs', 'idle', f.s === 'idle')}</div>`;
   h += `<div class="filters"><div class="frow">${searchBox('bq', f.q, T('搜索车牌号或操作手', 'Search reg no. or operator'))}<span class="sp" style="flex:1"></span><span class="hint" style="margin:0" id="bcount">${T('显示', 'Showing')} ${list.length} / ${info.length}</span>${f.s || f.z || f.c || f.f || f.q ? `<button class="linkb" data-a="bfClear">${T('清除筛选', 'Clear filters')}</button>` : ''}</div>
     ${row('z', T('区域', 'Zone'), L.zones.map(z => [z.id, z.name]))}
     ${row('c', T('机型', 'Type'), L.mgroups.map(g => [g.id, L2(g)]))}
@@ -294,7 +297,7 @@ function boardPane(i) {
   if (!i) return `<p class="hint">${t('empty')}</p>`;
   const { m, st, ts, sg, bd, fm } = i, ms = monthStats(m), hrs = hasRecord(ts) ? calc(ts, m) : [];
   const recent = S.bds.filter(b => b.machine_id === m.id && b.status !== 'rejected').sort((a, b) => (b.date + b.start).localeCompare(a.date + a.start)).slice(0, 4);
-  return `<div class="pane-h"><span>${T('机械资料 · Machine details', 'Machine details')}</span><span>${esc(grpName(mgroup(m)))}</span></div>
+  return `<div class="pane-h"><span>${T(T('机械资料', 'Machine details'), 'Machine details')}</span><span>${esc(grpName(mgroup(m)))}</span></div>
     <div class="dtop"><div><div class="big">${esc(m.reg)}</div><div class="sub">${esc(m.type)} ${esc(m.capacity || '')}</div></div>${sdot(st)}</div>
     ${sg ? `<div class="pcard"><div class="lbl" style="margin:0">${T('现在在', 'Now at')}</div><div style="font-size:20px;font-weight:600">${esc(zoneName(sg.zone))}</div><div class="hint" style="margin:0">${m.by_trip ? '' : `${T('自', 'since')} ${esc(sg.from || '')} · `}${esc(pname(fm))} ${T('叫的', 'called')}</div></div>` : `<div class="pcard hint" style="margin:0">${ts && ts.status === 'idle' ? t('st_idle') : t('noRecord')}</div>`}
     ${hasRecord(ts) ? `<div><div class="lbl">${T('今天的轨迹', "Today's track")}</div>${trackBar(ts, m)}</div>
@@ -378,7 +381,7 @@ function opTrips(m, ts, edit) {
 }
 
 /* ================= 扫码填报（简化版）：开始工作 → 地点 → 工长；换地方 / 机器坏了 / 收工 ================= */
-const bi = (en, zh, cls = '') => `<span class="bi ${cls}"><b>${en}</b><small>${zh}</small></span>`;
+const bi = (title, sub = '', cls = '') => `<span class="bi ${cls}"><b>${title}</b>${sub ? `<small>${sub}</small>` : ''}</span>`;
 function opBdsToday(m, ts) {
   return S.bds.filter(b => b.machine_id === m.id && b.date === S.date).map(b => {
     const e = b.end || (S.date === today() ? nowHM() : L.defaultBlocks.pm[1]);
@@ -426,44 +429,44 @@ function vOpScan(m, ts) {
   const back = `<button class="opback" data-a="opStep" data-v="">‹ ${T('返回', 'Back')}</button>`;
 
   if (step === 'idle') {
-    h += `<div class="opmid">${bi('Not started', T('今天还没开工', 'Today'), 'c')}</div>
-      <button class="ophero" data-a="opGo" data-v="start" ${edit ? '' : 'disabled'}><i>▶</i><b>Start work</b><small>开始工作</small></button>
+    h += `<div class="opmid">${bi(T('今天还没开工', 'Not started today'), '', 'c')}</div>
+      <button class="ophero" data-a="opGo" data-v="start" ${edit ? '' : 'disabled'}><i>▶</i><b>${T('开始工作', 'Start work')}</b></button>
       <p class="hint c">${T('然后选：在哪干活 → 哪个工长叫的', 'Then choose: place → foreman')}</p>`;
   } else if (step === 'place') {
-    h += `<div class="opsteps"><i class="on"></i><i></i></div>${bi('Where are you working?', '在哪干活？')}
+    h += `<div class="opsteps"><i class="on"></i><i></i></div>${bi(T('在哪干活？', 'Where are you working?'))}
       <div class="optiles">${L.zones.map(z => `<button data-a="opZone" data-v="${esc(z.id)}" class="${lastSg && S.opWhy === 'move' && z.id === lastSg.zone ? 'cur' : ''}"><b>${esc(z.name)}</b>${z.sub ? `<small>${esc(z.sub)}</small>` : ''}</button>`).join('')}</div>${back}`;
   } else if (step === 'fm') {
     const fms = foremen();
-    h += `<div class="opsteps"><i class="on"></i><i class="on"></i></div>${bi('Who called you?', `哪个工长叫你来的？ · <b>${esc(zoneName(S.opZone))}</b>`)}
+    h += `<div class="opsteps"><i class="on"></i><i class="on"></i></div>${bi(T('哪个工长叫你来的？', 'Who called you?'), esc(zoneName(S.opZone)))}
       <div class="opfms">${fms.map(p => `<button data-a="opFm" data-v="${esc(p.id)}"><i>${esc((p.name || '?').replace(/^Mr\.?\s*/i, '').slice(0, 1).toUpperCase())}</i><b>${esc(p.name)}</b></button>`).join('')}
       <button data-a="opFm" data-v="" class="dim"><i>?</i><b>${T('不知道 / 没人叫', 'Not sure')}</b></button></div>
       <button class="opback" data-a="opStep" data-v="place">‹ ${T('返回', 'Back')}</button>`;
   } else if (step === 'working') {
     const since = m.by_trip ? '' : `<span class="mono">${T('自', 'since')} ${esc(segs.length === 1 ? (ts.am[0] || ts.pm[0] || lastSg.from) : lastSg.from)}</span>`;
-    h += `<div class="opnow"><div class="r"><span>● WORKING 工作中</span>${since}</div><div class="z">${esc(zoneName(lastSg.zone))}</div><div class="f">for ${esc(pname(lastSg.foreman))} · ${T('给他干活', 'called you')}</div></div>`;
+    h += `<div class="opnow"><div class="r"><span>● ${T('工作中', 'WORKING')}</span>${since}</div><div class="z">${esc(zoneName(lastSg.zone))}</div><div class="f">${T('给 ' + esc(pname(lastSg.foreman)) + ' 干活', 'for ' + esc(pname(lastSg.foreman)))}</div></div>`;
     if (m.by_trip) h += `<button class="optrip" data-a="opTrip" ${edit ? '' : 'disabled'}><b>+1 ${T('趟', 'trip')}</b><small>${T('这里已经', 'here so far')} ${+lastSg.n || 0} ${T('趟', 'trips')}</small></button>`;
-    h += `<button class="opmove" data-a="opGo" data-v="move" ${edit ? '' : 'disabled'}>${bi('⇄ Moved to another place', '换地方了（再选地点 → 工长）')}</button>
-      <div class="op2"><button class="opbroke" data-a="opStep" data-v="part" ${edit ? '' : 'disabled'}>${bi('⚠ Broke down', '机器坏了')}</button><button class="opfin" data-a="opFinish" ${edit ? '' : 'disabled'}>${bi('■ Finish work', '收工')}</button></div>
+    h += `<button class="opmove" data-a="opGo" data-v="move" ${edit ? '' : 'disabled'}>${bi('⇄ ' + T('换地方了', 'Moved to another place'), T('再选地点 → 工长', 'Pick place → foreman again'))}</button>
+      <div class="op2"><button class="opbroke" data-a="opStep" data-v="part" ${edit ? '' : 'disabled'}>${bi('⚠ ' + T('机器坏了', 'Broke down'))}</button><button class="opfin" data-a="opFinish" ${edit ? '' : 'disabled'}>${bi('■ ' + T('收工', 'Finish work'))}</button></div>
       <div class="lbl">${T('今天的记录（自动记时间）', "Today's record (times are automatic)")}</div>${opRows(m, ts, true)}`;
   } else if (step === 'part') {
-    h += `${bi('What broke?', '哪里坏了？（时间自动记）')}
-      <div class="optiles">${L.bdParts.map(p => `<button data-a="opPart" data-v="${esc(p.id)}"><b>${esc(p.en || L2(p))}</b><small>${esc(p.zh || '')}</small></button>`).join('')}</div>
+    h += `${bi(T('哪里坏了？', 'What broke?'), T('时间自动记', 'Time is recorded automatically'))}
+      <div class="optiles">${L.bdParts.map(p => `<button data-a="opPart" data-v="${esc(p.id)}"><b>${esc(L2(p))}</b></button>`).join('')}</div>
       <label class="opphoto" for="opph">${S.opPhoto ? '✓ ' : '📷 '}${T('拍照（可选）', 'Photo (optional)')}</label><input id="opph" type="file" accept="image/*" capture="environment" hidden>${back}`;
   } else if (step === 'bd') {
-    h += `<div class="opbd"><div class="r"><span>● BROKEN 故障中</span><span class="mono">since ${esc(cur.start)}</span></div><div class="z">${esc(L2(L.bdParts.find(p => p.id === cur.part)))}</div><div class="f">${lastSg ? `at ${esc(zoneName(lastSg.zone))} · ` : ''}${T('机械调度员已收到', 'dispatcher notified')}</div></div>
-      <button class="ophero fix" data-a="bdFix" data-v="${esc(cur.id)}"><i>✓</i><b>Fixed</b><small>修好了，继续干活</small></button>
+    h += `<div class="opbd"><div class="r"><span>● ${T('故障中', 'BROKEN')}</span><span class="mono">${T('自', 'since')} ${esc(cur.start)}</span></div><div class="z">${esc(L2(L.bdParts.find(p => p.id === cur.part)))}</div><div class="f">${lastSg ? `${T('在', 'at')} ${esc(zoneName(lastSg.zone))} · ` : ''}${T('机械调度员已收到', 'dispatcher notified')}</div></div>
+      <button class="ophero fix" data-a="bdFix" data-v="${esc(cur.id)}"><i>✓</i><b>${T('修好了', 'Fixed')}</b><small>${T('继续干活', 'Back to work')}</small></button>
       <p class="hint c">${T('坏的时间不计工时（机械调度员确认后扣除）', 'Broken hours are not paid (deducted after the dispatcher confirms)')}</p>`;
   } else if (step === 'finish' || step === 'done') {
     const s = opSums(m, ts), done = step === 'done';
     if (st === 'returned') h += `<div class="retbox"><div class="who2">${esc(pname(ts.returned_by))}${ts.returned_at ? ' · ' + esc(fmtAt(ts.returned_at)) : ''}</div><div class="why">${esc(ts.return_reason || '')}</div><div class="hint" style="margin:4px 0 0">${T('改好后点“重新提交”', 'Fix it, then tap Resubmit')}</div></div>`;
-    if (done) h += `<div class="opdone"><i>✓</i>${bi('Submitted', st === 'submitted' ? '已提交，等工长核对' : t('st_' + st), 'c')}<div class="n mono">${fh(s.net)} h</div><small>${T('今天计费工时', 'Paid hours today')}</small></div>`;
-    else h += bi('Finish work?', '收工了吗？看一眼，不对就点时间改');
+    if (done) h += `<div class="opdone"><i>✓</i>${bi(T('已提交', 'Submitted'), st === 'submitted' ? T('等工长核对', 'Waiting for the foreman') : t('st_' + st), 'c')}<div class="n mono">${fh(s.net)} h</div><small>${T('今天计费工时', 'Paid hours today')}</small></div>`;
+    else h += bi(T('收工了吗？', 'Finish work?'), T('看一眼，不对就点时间改', 'Check it, tap a time to fix it'));
     if (!done) h += timesBlock(ts, edit, 'op', st === 'returned');
     h += opRows(m, ts, false);
     if (!done) h += `<p class="hint">${T('午饭 11:30–13:00 不算', 'Lunch 11:30–13:00 not counted')}</p>
       <div class="opsum"><div><b class="mono">${fh(s.g)}</b><small>${T('合计', 'Total')}</small></div><div><b class="mono red">${fh(s.bd)}</b><small>${T('故障', 'Broken')}</small></div><div class="hi"><b class="mono">${fh(s.net)}</b><small>${T('计费', 'Paid hours')}</small></div></div>
       <button class="add" data-a="opMeter" data-v="1" ${edit ? '' : 'disabled'}>${T('表读数（可选）', 'Meter reading (optional)')}${ts.meter && ts.meter[1] ? ': ' + esc(ts.meter[1]) : ''}</button>
-      <div class="op2">${st === 'returned' ? '' : `<button class="opback" data-a="opStep" data-v="">‹ ${T('还没收工', 'Not yet')}</button>`}<button class="opsub" data-a="opSubmit" ${edit && (ts.segs || []).length ? '' : 'disabled'}>${bi('✓ ' + (st === 'returned' ? 'Resubmit' : st === 'submitted' ? 'Save' : 'Submit'), st === 'returned' ? '重新提交' : st === 'submitted' ? '保存' : '提交')}</button></div>`;
+      <div class="op2">${st === 'returned' ? '' : `<button class="opback" data-a="opStep" data-v="">‹ ${T('还没收工', 'Not yet')}</button>`}<button class="opsub" data-a="opSubmit" ${edit && (ts.segs || []).length ? '' : 'disabled'}>${bi('✓ ' + (st === 'returned' ? T('重新提交', 'Resubmit') : st === 'submitted' ? T('保存', 'Save') : T('提交', 'Submit')))}</button></div>`;
     else if (edit) h += `<button class="opback" data-a="opStep" data-v="finish">✎ ${T('有错就改（工长核对前）', 'Something wrong? Fix it (before the foreman checks)')}</button>`;
     else h += `<p class="hint c">${T('工长已核对，不能再改。有问题找机械调度员。', 'Checked by the foreman. Ask the dispatcher for changes.')}</p>`;
   }
@@ -675,7 +678,7 @@ function remindText(rows) {
   if (!rows.length) return T('今天都填好了。', 'All done today.');
   const a = rows.filter(r => r.kind !== 'fm'), b = rows.filter(r => r.kind === 'fm');
   let s = '';
-  if (a.length) s += `【J2002 ${T('机械工时', 'Machinery timesheet')}】${fmtDate(S.date)} ${T('还没提交', 'not submitted yet')}：\n` + a.map(r => `${r.m.reg} ${opName(r.m)}${r.n >= 2 ? `（${T('已连续', 'missing')} ${r.n} ${T('天', 'days')}）` : ''}${r.kind === 'part' ? `（${T('填了没提交', 'not submitted')}）` : ''}`).join('\n') + `\n${T('请尽快在手机上提交。', 'Please submit on your phone.')}`;
+  if (a.length) s += `${T('【J2002 机械工时】', '[J2002 Machinery timesheet] ')}${fmtDate(S.date)} ${T('还没提交：', 'not submitted yet:')}\n` + a.map(r => `${r.m.reg} ${opName(r.m)}${r.n >= 2 ? T(`（已连续 ${r.n} 天）`, ` (missing ${r.n} days)`) : ''}${r.kind === 'part' ? T('（填了没提交）', ' (not submitted)') : ''}`).join('\n') + `\n${T('请尽快在手机上提交。', 'Please submit on your phone.')}`;
   if (b.length) s += (s ? '\n\n' : '') + `${T('工长待核对', 'Foremen to check')}：\n` + b.map(r => `${r.m.reg} → ${r.who.join('、')}`).join('\n');
   return s;
 }
@@ -892,7 +895,7 @@ function personPane() {
     ${isNew ? `<label class="fld2"><span>${T('登录 PIN（6 位数字）', 'PIN (6 digits)')}</span><input data-b="pDraft._pin" value="${esc(d._pin)}" inputmode="numeric" maxlength="6" class="mono"></label>`
     : `<div class="pcard" style="display:flex;align-items:center;gap:12px"><div style="flex:1"><div class="lbl" style="margin:0">${T('登录 PIN', 'PIN')}</div><div class="mono" style="font-size:22px;font-weight:600;letter-spacing:4px">${S.pPin ? esc(S.pPin.slice(0, 3) + ' ' + S.pPin.slice(3)) : '••• •••'}</div><div class="hint" style="margin:0;font-size:11px">${S.pPin ? T('新 PIN 只显示这一次，请告诉本人', 'Shown once — tell the person') : T('PIN 不保存明文，忘了就重置', 'PINs are not stored; reset if forgotten')}</div></div>${['admin', 'mechanic'].includes(S.me.role) ? `<button class="btn go" data-a="pReset">${T('重置 PIN', 'Reset PIN')}</button>` : ''}</div>`}
     ${d.role === 'foreman' && !isNew ? `<div><div class="lbl">${d.role === 'operator' ? T('负责机械（换车时在这里改，历史记录保留）', 'Machines (change here when swapped)') : T('负责区域（只用于显示和筛选）', 'Zones (for display and filters)')}</div><div class="chips" style="margin:0">${duty.map(x => `<span class="chip" style="font-size:13px;padding:6px 10px">${esc(x)}</span>`).join('')}${ed ? `<button data-a="pDuty">+ ${T('更改', 'Change')}</button>` : ''}</div></div>` : ''}
-    ${!isNew ? `<div><div class="lbl">${T('登录卡预览（打印后发给本人）', 'Login card (print and hand over)')}</div><div style="background:#fff;color:#111;border-radius:8px;padding:12px;display:flex;gap:12px;align-items:center"><div data-qr="${esc(base + '?u=' + encodeURIComponent(d.username))}" style="width:72px;height:72px;flex:none"></div><div style="font-family:Arial,sans-serif"><div style="font-size:11px;color:#555">J2002 Machinery · ${T('扫码登录', 'scan to log in')}</div><div style="font-size:16px;font-weight:700">${esc(d.name)}</div><div style="font-size:12px">User: <b>${esc(d.username)}</b> · ${T('PIN 单独告知', 'PIN given separately')}</div></div></div></div>` : ''}
+    ${!isNew ? `<div><div class="lbl">${T('登录卡预览（打印后发给本人）', 'Login card (print and hand over)')}</div><div style="background:#fff;color:#111;border-radius:8px;padding:12px;display:flex;gap:12px;align-items:center"><div data-qr="${esc(base + '?u=' + encodeURIComponent(d.username))}" style="width:72px;height:72px;flex:none"></div><div style="font-family:Arial,sans-serif"><div style="font-size:11px;color:#555">${T('J2002 机械工时 · 扫码登录', 'J2002 Machinery · scan to log in')}</div><div style="font-size:16px;font-weight:700">${esc(d.name)}</div><div style="font-size:12px">User: <b>${esc(d.username)}</b> · ${T('PIN 单独告知', 'PIN given separately')}</div></div></div></div>` : ''}
     ${ed ? `<div class="acts">${isNew ? `<button class="btn" data-a="pCancel">${t('cancel')}</button>` : `<button class="btn ${d.active === false ? '' : 'redo'}" data-a="pActive">${d.active === false ? T('重新启用', 'Reactivate') : T('停用账号', 'Deactivate')}</button>`}<button class="btn go" data-a="pSave">${isNew ? T('创建账号', 'Create') : t('save')}</button></div>` : ''}`;
 }
 async function savePerson() {
@@ -909,7 +912,7 @@ async function savePerson() {
 }
 function printCards(ps) {
   const base = location.origin + location.pathname, box = $('#print');
-  box.innerHTML = `<div class="qrs">${ps.map(p => `<div class="qr"><div class="qri" data-u="${esc(base + '?u=' + encodeURIComponent(p.username))}"></div><b>${esc(p.name)}</b><span>User: ${esc(p.username)}</span><small>J2002 Machinery · ${t('role_' + p.role)}</small></div>`).join('')}</div>`;
+  box.innerHTML = `<div class="qrs">${ps.map(p => `<div class="qr"><div class="qri" data-u="${esc(base + '?u=' + encodeURIComponent(p.username))}"></div><b>${esc(p.name)}</b><span>User: ${esc(p.username)}</span><small>${T('J2002 机械工时', 'J2002 Machinery')} · ${t('role_' + p.role)}</small></div>`).join('')}</div>`;
   box.querySelectorAll('.qri').forEach(el => { if (window.QRCode) new QRCode(el, { text: el.dataset.u, width: 150, height: 150, correctLevel: QRCode.CorrectLevel.M }); else el.textContent = el.dataset.u; });
   document.body.classList.add('printing'); setTimeout(() => window.print(), 200);
 }
@@ -931,7 +934,7 @@ function vSettings() {
       <span>${T('超过 10 小时', 'Over 10 h')}</span><span>${T('同样单价，超时原因选填', 'Same rate, reason optional')}</span><span>${T('水车', 'Water tanker')}</span><span>${T('按趟数分摊当天工时', 'Day hours split by trips')}</span></div>`, 'setHours')}
     ${card(T('休息日与假期', 'Rest days & holidays'), T('影响“缺报”统计和月度表灰色日期', 'Affects “Missing” and grey rows'), `<div class="kv2"><span>${T('每周休息', 'Weekly rest')}</span><span>${(L.restDays || []).map(wk).join('、') || '—'}</span><span>${T('公共假期', 'Holidays')}</span><span class="mono">${(L.holidays || []).map(x => x.slice(5)).join('、') || '—'}</span><span>${T('休息日 / 假期开工', 'Working on rest days')}</span><span>${T('照常按小时单价计费', 'Billed at the normal hourly rate')}</span></div>`, 'setRest')}
     ${card(T('审核与修改规则', 'Review rules'), T('保证记录能对账、能追溯', 'Keeps records traceable'), `<div class="kv2"><span>${T('工长核对期限', 'Foreman check')}</span><span>${T('次日 10:00 前，过期出现在“缺报”', 'by 10:00 next day, else listed in “Missing”')}</span><span>${T('审核后修改', 'After approval')}</span><span>${T('必须由 SE 先解锁，写原因', 'SE unlocks with a reason')}</span>
-      <span>${T('补录', 'Back-fill')}</span><span>${T('只有机械调度员 / admin，必须写原因', 'Dispatcher / admin only, with a reason')}</span><span>${T('修改记录', 'History')}</span><span>${T('每次修改都记下谁、什么时候、改了什么', 'Who, when and what for every change')}</span>
+      <span>${T('补录', 'Back-fill')}</span><span>${T('只有机械调度员 / 管理员，必须写原因', 'Dispatcher / admin only, with a reason')}</span><span>${T('修改记录', 'History')}</span><span>${T('每次修改都记下谁、什么时候、改了什么', 'Who, when and what for every change')}</span>
       <span>${T('已锁定月份', 'Locked months')}</span><span>${(L.locked || []).length ? L.locked.map(x => `<span class="chip" style="margin:0 6px 4px 0">${esc(x)}${ed ? ` <button data-a="unlockMonth" data-v="${esc(x)}" aria-label="${T('解锁', 'Unlock')}" style="color:var(--redt)">×</button>` : ''}</span>`).join('') : '—'}</span></div>`)}
   </div>`;
   return page(h, '', true);
@@ -1346,7 +1349,7 @@ function opPinView(err) {
   $('#who').textContent = qm; $('#lang').textContent = U.lang() === 'zh' ? 'EN' : '中文';
   const draw = e2 => {
     app.innerHTML = `<div class="login"><div><div class="lbl" style="margin:0">${T('机械', 'Machine')}</div><div class="mono" style="font-size:34px;font-weight:600;line-height:1.1">${esc(qm)}</div></div>
-      <div style="font-size:16px">${T('输入这台机械的 4 位 PIN', "Enter this machine's 4-digit PIN")}<br><span class="mut" style="font-size:14px">${T("Enter this machine's 4-digit PIN", '输入这台机械的 4 位 PIN')}</span></div>
+      <div style="font-size:16px">${T('输入这台机械的 4 位 PIN', "Enter this machine's 4-digit PIN")}</div>
       <div class="pins">${[0, 1, 2, 3].map(i => `<i class="${i < p.length ? 'on' : ''}"></i>`).join('')}</div>
       ${e2 ? `<p class="err" style="margin:0">${esc(e2)}</p>` : ''}
       <div class="keys">${['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '⌫'].map(k => `<button data-p="${k}" ${k ? '' : 'disabled'} aria-label="${k === '⌫' ? t('del') : k}">${k}</button>`).join('')}</div>
@@ -1404,11 +1407,11 @@ window.DEMO = {
       mk(d0, 'SW-214', 'open', [{ from: '06:30', zone: 'Z02', foreman: 'rizwan' }]),
       mk(d0, 'SW-215', 'open', [{ from: '06:30', zone: 'Z02', foreman: 'nabeel' }]),
       mk(d0, 'SG-266', 'open', [{ from: '06:30', zone: 'STORE', foreman: 'rizwan' }]),
-      mk(d0, 'SB-19', 'checked', [{ from: '06:30', zone: 'PRECAST', ...ok('cao', 'OTHER', { catNote: '钢筋加工 Rebar bending' }) }]),
+      mk(d0, 'SB-19', 'checked', [{ from: '06:30', zone: 'PRECAST', ...ok('cao', 'OTHER', { catNote: '钢筋加工' }) }]),
       mk(d1, '29768', 'checked', [{ from: '06:30', zone: 'Z02', ...ok('nabeel', '1016-SWD-02') }, { from: '13:00', zone: 'Z02', ...ok('nabeel', '1016-EW-01') }]),
       mk(d1, '92934', 'checked', [{ zone: 'Z01', ...ok('cao', '3014-7-P'), n: 3 }, { zone: 'STORE', ...ok('nabeel', '3014-6-P'), n: 1 }]),
       mk(d1, '11742', 'checked', [{ from: '06:30', zone: 'STORE', ...ok('cao', '3014-6-P') }]),
-      mk(d1, 'SB-19', 'checked', [{ from: '06:30', zone: 'PRECAST', ...ok('cao', 'OTHER', { catNote: '钢筋加工 Rebar bending' }) }]),
+      mk(d1, 'SB-19', 'checked', [{ from: '06:30', zone: 'PRECAST', ...ok('cao', 'OTHER', { catNote: '钢筋加工' }) }]),
       mk(d1, '79190', 'submitted', [{ from: '06:30', zone: 'P4A', foreman: 'rizwan' }, { from: '14:00', zone: 'P3B', ...ok('nabeel', '1016-EW-03') }], { pm: ['13:00', '19:00'], ot: 'ot1' }),
       mk(d1, '16714', 'submitted', [{ from: '06:30', zone: 'PRECAST', foreman: 'cao' }]),
       mk(d1, '18273', 'returned', [{ from: '06:30', zone: 'Z01', foreman: 'cao' }], { return_reason: '下午下班时间写错了，实际 17:00 走的 / PM finish time is wrong, you left at 17:00', returned_by: 'mao', returned_at: iso }),

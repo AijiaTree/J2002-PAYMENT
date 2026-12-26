@@ -327,7 +327,7 @@ textarea.inp{min-height:90px;resize:vertical}
   .tc table{width:100%;border-collapse:collapse;table-layout:fixed}.tc td,.tc th{border:1px solid #000;padding:2px 3px;text-align:center;overflow-wrap:anywhere}
   .tc .c{text-align:center}.tc .w{text-align:left;font-size:8px}.tc .logo{font-weight:900;font-size:13px}
   .tcb tr.sun td{background:#d9d9d9!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-  .tcb td{height:20px}.tcf .sgr td{height:44px}
+  .tcb td{height:20px}.tcf .tsign td{height:44px}
   .qrs{display:grid;grid-template-columns:repeat(3,1fr);gap:6mm}
   .qr{border:1px dashed #000;padding:4mm;text-align:center;page-break-inside:avoid;font-family:Arial,sans-serif;color:#000}
   .qr .qri{display:flex;justify-content:center;margin-bottom:2mm}.qr b{display:block;font-size:18px}.qr span,.qr small{display:block;font-size:11px}
