@@ -140,7 +140,7 @@ function render() {
   $('#tabs').innerHTML = tabs.length > 1 ? tabs.map(k => `<button data-a="tab" data-v="${k}" class="${k === S.tab ? 'on' : ''}">${T(...TABN[k])}${k === 'bookd' && SCAN.conflicts().length ? ` <i class="tbadge">${SCAN.conflicts().length}</i>` : ''}</button>`).join('') : '';
   $('#tabs').style.display = tabs.length > 1 ? '' : 'none';
   document.body.classList.toggle('office', wide() && tabs.length > 1 && !['scan', 'book', 'fm'].includes(S.tab));
-  const v = { scan: SCAN.view, book: SCAN.vBook, bookd: () => page(SCAN.vBookDisp(), '', true), board: vBoard, op: vOpPage, fm: SCAN.vMine, approve: vApprove, missing: vMissing, bd: vBd, export: vExport, machines: vMachines, people: vPeople, settings: vSettings }[S.tab];
+  const v = { scan: SCAN.view, book: SCAN.vBook, bookd: () => `<div class="page solo bkpage"><div class="pm">${SCAN.vBookDisp()}</div></div>`, board: vBoard, op: vOpPage, fm: SCAN.vMine, approve: vApprove, missing: vMissing, bd: vBd, export: vExport, machines: vMachines, people: vPeople, settings: vSettings }[S.tab];
   const keep = document.activeElement && document.activeElement.id;
   app.innerHTML = (S.loading ? `<p class="hint" style="padding:0 24px">${t('loading')}</p>` : '') + v();
   afterRender();
@@ -1832,7 +1832,7 @@ const SCAN = window.SCAN = (() => {
       if (!C.length) return h + `<div class="fmnone"><i>✓</i><b>${T('没有冲突', 'No clashes')}</b><small>${T('工长预约撞时间时会出现在这里', 'Clashing bookings show up here')}</small></div>`;
       const keys = C.map(gkey); if (!keys.includes(S.bkSel)) { S.bkSel = keys[0]; S.bkVd = ''; }
       const selG = C[keys.indexOf(S.bkSel)], panel = bkTimeline(selG);
-      h += `<div class="bkwrap"><div class="bkl"><p class="hint" style="margin:0 0 8px">${T('点一组冲突，右边显示那天同类机械的时间轴', 'Tap a clash to see that day for all machines of the same type')}</p>` + C.map(grp => {
+      h = `<div class="bkwrap"><div class="bkl">${h}<p class="hint" style="margin:0">${T('点一组冲突，右边显示那天同类机械的时间轴', 'Tap a clash to see that day for all machines of the same type')}</p>` + C.map(grp => {
         const ids = grp.map(b => b.id), ds = ids.map(draftOf), first = grp[0], on = gkey(grp) === S.bkSel;
         const sameType = mach(first.machine_id) ? S.machines.filter(x => x.active !== false && x.type === mach(first.machine_id).type) : [];
         let warn = '';
