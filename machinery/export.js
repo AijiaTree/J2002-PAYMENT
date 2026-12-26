@@ -2,7 +2,7 @@
 window.EXPORT = (() => {
   const { t, esc, pad, r2, fh, gross, bdHours, segLabel, segCalc, zoneName, toast, download } = U;
   const L = LISTS;
-  const E = { month: '', ts: [], bds: [], off: new Set(), focus: '', unapproved: false, loaded: '' };
+  const E = { month: '', ts: [], bds: [], off: new Set(), focus: '', unapproved: false, loaded: '', q: '' };
   const zh = () => U.lang() === 'zh';
   const curMonth = () => { const d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1); };
   const days = m => { const [y, mo] = m.split('-').map(Number); return new Date(y, mo, 0).getDate(); };
@@ -46,6 +46,7 @@ window.EXPORT = (() => {
   const segsOf = (ts, m) => { const a = (ts.segs || []).map((sg, i) => ({ sg, i })); return m.by_trip ? a.filter(x => x.sg.n > 0) : a.sort((x, y) => U.mins(x.sg.from || '00:00') - U.mins(y.sg.from || '00:00')); };
   const t2en = k => ({ ot1: 'No lunch break', ot2: 'Urgent work', ot3: 'Night work', ot4: 'Other' }[k] || k);
   const T = U.T, money = n => Math.round(n).toLocaleString('en');
+  const ICONS = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>';
   const hireName = h => ({ Monthly: T('月租', 'Monthly'), Weekly: T('周租', 'Weekly'), Daily: T('日租', 'Daily') }[h] || h || '');
 
   function view(S, page) {
@@ -58,12 +59,17 @@ window.EXPORT = (() => {
     let h = `<div class="toolbar"><div class="dnav"><button data-x="mon" data-v="-1" aria-label="${T('上个月', 'Previous month')}">‹</button><span class="d mono">${esc(E.month)}</span><button data-x="mon" data-v="1" aria-label="${T('下个月', 'Next month')}">›</button></div>
       <div class="seg"><button data-x="ua" data-v="0" class="${!E.unapproved ? 'on' : ''}">${T('只含已审核', 'Approved only')}</button><button data-x="ua" data-v="1" class="${E.unapproved ? 'on' : ''}">${T('含未审核', 'Include unapproved')}</button></div>
       ${locked ? `<span class="chip st-checked">🔒 ${T('本月已锁定', 'Month locked')}</span>` : ''}<span class="sp"></span>
-      <button class="btn go" data-x="print" ${sel.length ? '' : 'disabled'}>${T('打印月度表', 'Print time cards')}</button><button class="btn" data-x="xlsx" ${sel.length ? '' : 'disabled'}>${T('月度表 Excel', 'Time cards Excel')}</button><button class="btn" data-x="data">${T('导出分析数据', 'Analysis data')}</button>
+      <button class="btn go" data-x="print" ${sel.length ? '' : 'disabled'}>${T('打印月度表', 'Print time cards')}</button><button class="btn" data-x="xlsx" ${sel.length ? '' : 'disabled'}>${T('月度表 Excel', 'Time cards Excel')}</button><button class="btn" data-x="report" ${sel.length ? '' : 'disabled'}>${T('成本分析报告', 'Cost analysis report')}</button>
       ${admin ? (locked ? `<button class="btn" data-x="unlock">${T('解锁本月', 'Unlock month')}</button>` : `<button class="btn" data-x="lock">${T('锁定本月', 'Lock month')}</button>`) : ''}</div>`;
     if (pending && !E.unapproved) h += `<div class="warn" style="margin-bottom:14px">${T(`本月还有 ${pending} 张工时单未审核，未计入下表`, `${pending} timesheets this month are not approved yet and are left out`)}</div>`;
     h += `<div class="kpis"><div><b>${sel.length}</b>${T('台机械', 'machines')}</div><div><b>${fh(r2(sum('tot')))}</b>${T('计费工时', 'billable hours')}</div><div class="kc-red"><b class="red">${fh(r2(sum('tbd')))}</b>${T('故障小时（已扣）', 'B/D hours (deducted)')}</div><div><b>${money(sum('amount'))}</b>${T('金额 AED', 'amount AED')}</div></div>`;
-    h += `<div class="tblw"><table class="sum tbl"><thead><tr><th></th><th>${t('machine')}</th><th class="sup">${T('供应商 · LPO', 'Supplier · LPO')}</th><th>${T('租赁', 'Hire')}</th><th class="n">AED/h</th><th class="n">${T('天数', 'Days')}</th><th class="n">${T('工时', 'Hours')}</th><th class="n">B/D</th><th class="n">${T('金额 AED', 'Amount AED')}</th></tr></thead><tbody>
-      ${cards.map(c => { const m = c.m, on = !E.off.has(m.id); return `<tr class="rowb ${E.focus === m.id ? 'sel' : ''} ${on ? '' : 'dim'}" data-x="focus" data-v="${esc(m.id)}"><td><button class="ck ${on ? 'on' : ''}" data-x="sel" data-v="${esc(m.id)}" aria-label="${T('选择', 'Select')}" aria-pressed="${on}">✓</button></td>
+    const q = E.q.trim().toLowerCase(), shown = cards.filter(c => !q || `${c.m.reg} ${c.m.type} ${c.m.capacity || ''} ${c.m.supplier || ''} ${c.m.lpo || ''} ${c.operator}`.toLowerCase().includes(q));
+    const allOn = shown.length && shown.every(c => !E.off.has(c.m.id));
+    h += `<div class="toolbar" style="margin-bottom:10px"><label class="search">${ICONS}<input id="exq" value="${esc(E.q)}" placeholder="${esc(T('查找车牌、机型、供应商、LPO、操作手', 'Find reg, machine, supplier, LPO, operator'))}" autocomplete="off"></label>
+      <button class="btn" data-x="selAll">${q ? T('全选找到的', 'Select found') : T('全选', 'Select all')}</button><button class="btn" data-x="selNone">${q ? T('取消找到的', 'Clear found') : T('全部取消', 'Clear all')}</button>
+      <span class="hint" style="margin:0">${T(`已选 ${sel.length} / ${cards.length} 台`, `${sel.length} of ${cards.length} selected`)}${q ? T(` · 找到 ${shown.length} 台`, ` · ${shown.length} found`) : ''}</span></div>`;
+    h += `<div class="tblw"><table class="sum tbl"><thead><tr><th><button class="ck ${allOn ? 'on' : ''}" data-x="${allOn ? 'selNone' : 'selAll'}" aria-label="${T('全选', 'Select all')}" aria-pressed="${!!allOn}">✓</button></th><th>${t('machine')}</th><th class="sup">${T('供应商 · LPO', 'Supplier · LPO')}</th><th>${T('租赁', 'Hire')}</th><th class="n">AED/h</th><th class="n">${T('天数', 'Days')}</th><th class="n">${T('工时', 'Hours')}</th><th class="n">B/D</th><th class="n">${T('金额 AED', 'Amount AED')}</th></tr></thead><tbody>
+      ${shown.length ? '' : `<tr><td colspan="9" class="empty">${T('没有找到', 'Nothing found')}</td></tr>`}${shown.map(c => { const m = c.m, on = !E.off.has(m.id); return `<tr class="rowb ${E.focus === m.id ? 'sel' : ''} ${on ? '' : 'dim'}" data-x="focus" data-v="${esc(m.id)}"><td><button class="ck ${on ? 'on' : ''}" data-x="sel" data-v="${esc(m.id)}" aria-label="${T('选择', 'Select')}" aria-pressed="${on}">✓</button></td>
         <td><b class="r">${esc(m.reg)}</b><small>${esc(m.type)}${m.active === false ? ' · ' + T('已退场', 'off hire') : ''}</small></td><td class="sup" style="max-width:280px"><span style="font-size:12px">${esc(m.supplier || '')}</span><small class="mono">${esc(m.lpo || '')}</small></td><td class="nw">${hireName(m.hire)}</td>
         <td class="n">${rateH(m).toFixed(2)}</td><td class="n">${c.wd}</td><td class="n">${fh(c.tot)}</td><td class="n red">${c.tbd ? fh(c.tbd) : ''}</td><td class="n"><b>${money(c.amount)}</b></td></tr>`; }).join('')}
       </tbody><tfoot><tr><td></td><td colspan="2">${T('合计（已选）', 'Total (selected)')} ${sel.length}</td><td></td><td></td><td></td><td class="n">${fh(r2(sum('tot')))}</td><td class="n red">${fh(r2(sum('tbd')))}</td><td class="n">${money(sum('amount'))}</td></tr></tfoot></table></div>
@@ -166,8 +172,8 @@ window.EXPORT = (() => {
     return out;
   }
   const HEAD = ['Date', 'Reg No.', 'Machine', 'Capacity', 'Supplier', 'Hire', 'LPO', 'Operator', 'From', 'Zone', 'Called by (foreman)', 'Road', 'Part', 'Work for (step 1)', '第一步：给什么干的', 'Work (step 2)', '第二步：干的什么活', 'Cost code II', 'Cost code III', 'Detail', 'Trips', 'Segment hours', 'Segment B/D', 'Day gross hours', 'Day B/D hours', 'Day billable hours', 'Checked by', 'Approved by (SE)', 'Overtime reason', 'Status'];
-  async function data(S) {
-    const rows = analysisRows(S);
+  async function data(S, ms) {
+    const ids = ms ? new Set(ms.map(m => m.id)) : null, rows = analysisRows(S).filter(r => !ids || ms.some(m => m.reg === r[1]));
     if (!rows.length) return toast(t('empty'));
     if (window.ExcelJS) {
       const wb = new ExcelJS.Workbook(), ws = wb.addWorksheet('Machinery ' + E.month);
@@ -179,6 +185,76 @@ window.EXPORT = (() => {
     }
     const csv = [HEAD, ...rows].map(r => r.map(v => { const s = String(v ?? ''); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }).join(',')).join('\r\n');
     download(`Machinery-Data-J2002-${E.month}.csv`, new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' }));
+  }
+
+  /* ---------- 成本分析报告：按成本代码汇总小时和金额 ---------- */
+  const codeOf = sg => { const c = U.catOf(sg.cat); if (!sg.cat) return { code: 'TBD', g: T('未选工作类别', 'No work type'), it: '' };
+    if (sg.cat === 'OTHER') return { code: 'TBD', g: T('其他（待定代码）', 'Other (code TBD)'), it: sg.catNote || '' };
+    return c ? { code: c.code || 'TBD', g: U.L2(c.g), it: U.L2(c.it), gid: c.g.id } : { code: 'TBD', g: sg.cat, it: '' }; };
+  const code2 = code => code === 'TBD' ? 'TBD' : code.startsWith('3014') ? '3014' : code.split('-').slice(0, 2).join('-');
+  function analyse(S, ms) {
+    const pname = id => (S.people.find(p => p.id === id) || {}).name || '';
+    return ms.map(m => {
+      const c = card(S, m), rate = rateH(m), lines = [];
+      for (const ts of E.ts.filter(x => x.machine_id === m.id && use(x)).sort((a, b) => a.date.localeCompare(b.date))) {
+        const bdl = E.bds.filter(b => b.machine_id === m.id && b.date === ts.date && b.status === 'confirmed');
+        const day = Math.max(0, r2(gross(ts) - bdHours(E.bds, m.id, ts.date))), segs = segsOf(ts, m), hrs = segCalc(ts, m.by_trip, bdl);
+        const nSum = segs.reduce((a, { sg }) => a + (+sg.n || 0), 0);
+        for (const { sg, i } of segs) {
+          const h = m.by_trip ? (nSum ? day * (+sg.n || 0) / nSum : 0) : hrs[i].h, k = codeOf(sg);
+          lines.push({ date: ts.date, zone: zoneName(sg.zone), fm: pname(sg.foreman || m.foreman), work: k.it ? `${k.g} · ${k.it}` : k.g, code: k.code, c2: code2(k.code), n: m.by_trip ? (+sg.n || 0) : 0, h, cost: h * rate });
+        }
+      }
+      return { m, c, rate, lines };
+    });
+  }
+  const groupBy = (lines, key, label) => { const o = {}; for (const l of lines) { const k = key(l); (o[k] = o[k] || { k, label: new Set(), h: 0, n: 0, cost: 0, days: new Set() }); o[k].h += l.h; o[k].n += l.n; o[k].cost += l.cost; o[k].days.add(l.date); if (label) o[k].label.add(label(l)); }
+    return Object.values(o).sort((a, b) => (a.k === 'TBD') - (b.k === 'TBD') || b.cost - a.cost || b.h - a.h); };
+  function reportHTML(S, ms) {
+    const A = analyse(S, ms), all = A.flatMap(a => a.lines), multi = A.length > 1;
+    const totH = A.reduce((s, a) => s + a.c.tot, 0), totBd = A.reduce((s, a) => s + a.c.tbd, 0), totC = A.reduce((s, a) => s + a.c.amount, 0);
+    const tbdH = all.filter(l => l.code === 'TBD').reduce((s, l) => s + l.h, 0);
+    const f1 = n => (Math.round(n * 10) / 10).toLocaleString('en'), pct = (a, b) => b ? Math.round(a / b * 1000) / 10 + '%' : '—';
+    const bar = (v, max) => `<span class="rb"><i style="width:${max ? Math.max(2, v / max * 100) : 0}%"></i></span>`;
+    const codeTable = (lines, cost, trips) => { const g = groupBy(lines, l => l.code, l => l.work), max = Math.max(...g.map(x => x.cost), 0);
+      return `<table class="rt"><thead><tr><th>${T('成本代码', 'Cost code')}</th><th>${T('工作内容', 'Work')}</th>${trips ? `<th class="n">${T('趟数', 'Trips')}</th>` : ''}<th class="n">${T('小时', 'Hours')}</th><th class="n">${T('金额 AED', 'Cost AED')}</th><th class="n">${T('占比', 'Share')}</th><th style="width:22%"></th></tr></thead><tbody>
+        ${g.map(x => `<tr class="${x.k === 'TBD' ? 'tbd' : ''}"><td class="mono">${esc(x.k)}</td><td>${[...x.label].map(esc).join('<br>')}</td>${trips ? `<td class="n">${x.n}</td>` : ''}<td class="n">${f1(x.h)}</td><td class="n">${money(x.cost)}</td><td class="n">${pct(x.cost, cost)}</td><td>${bar(x.cost, max)}</td></tr>`).join('')}
+        </tbody><tfoot><tr><td colspan="2">${T('合计', 'Total')}</td>${trips ? `<td class="n">${g.reduce((s, x) => s + x.n, 0)}</td>` : ''}<td class="n">${f1(g.reduce((s, x) => s + x.h, 0))}</td><td class="n">${money(g.reduce((s, x) => s + x.cost, 0))}</td><td class="n">100%</td><td></td></tr></tfoot></table>`; };
+    const now = new Date(), stamp = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+    let h = `<div class="rpt"><header class="rh"><div><div class="rk">J2002 · ${T('机械成本分析报告', 'Machinery cost analysis')}</div><h1>${esc(E.month)}${multi ? '' : ' · ' + esc(A[0].m.reg)}</h1>
+      <p>${multi ? T(`${A.length} 台机械`, `${A.length} machines`) : esc(A[0].m.type + ' ' + (A[0].m.capacity || '')) + ' · ' + esc(A[0].m.supplier || '')} · ${E.unapproved ? T('含未审核记录', 'includes unapproved records') : T('只含 SE 已审核记录', 'SE-approved records only')}</p></div>
+      <div class="rmeta">${T('生成时间', 'Generated')} ${stamp}<br>${esc(S.me.name || '')}</div></header>
+      <div class="rkpi"><div><b>${f1(totH)}</b><span>${T('计费小时', 'Billable hours')}</span></div><div><b>${money(totC)}</b><span>${T('金额 AED', 'Cost AED')}</span></div><div><b>${f1(totBd)}</b><span>${T('故障小时（已扣）', 'B/D hours (deducted)')}</span></div><div class="${tbdH ? 'warnk' : ''}"><b>${pct(tbdH, totH)}</b><span>${T('待定代码的小时', 'Hours with code TBD')}</span></div></div>`;
+    if (multi) {
+      const g2 = groupBy(all, l => l.c2, l => l.work.split(' · ')[0]), max2 = Math.max(...g2.map(x => x.cost), 0);
+      h += `<h2>${T('一、按成本代码汇总（全部机械）', '1. By cost code (all machines)')}</h2>${codeTable(all, totC, false)}
+        <h2>${T('二、按代码大类汇总', '2. By cost code group')}</h2><table class="rt"><thead><tr><th>${T('代码大类', 'Code group')}</th><th>${T('给什么干的', 'Work for')}</th><th class="n">${T('小时', 'Hours')}</th><th class="n">${T('金额 AED', 'Cost AED')}</th><th class="n">${T('占比', 'Share')}</th><th style="width:22%"></th></tr></thead><tbody>
+        ${g2.map(x => `<tr class="${x.k === 'TBD' ? 'tbd' : ''}"><td class="mono">${esc(x.k)}</td><td>${[...x.label].map(esc).join('、')}</td><td class="n">${f1(x.h)}</td><td class="n">${money(x.cost)}</td><td class="n">${pct(x.cost, totC)}</td><td>${bar(x.cost, max2)}</td></tr>`).join('')}</tbody></table>
+        <h2>${T('三、按机械汇总', '3. By machine')}</h2><table class="rt"><thead><tr><th>${T('机械', 'Machine')}</th><th>${T('供应商', 'Supplier')}</th><th class="n">AED/h</th><th class="n">${T('天数', 'Days')}</th><th class="n">${T('小时', 'Hours')}</th><th class="n">B/D</th><th class="n">${T('金额 AED', 'Cost AED')}</th><th>${T('主要代码', 'Main code')}</th></tr></thead><tbody>
+        ${A.map(a => { const top = groupBy(a.lines, l => l.code)[0]; return `<tr><td><b class="mono">${esc(a.m.reg)}</b> ${esc(a.m.type)}</td><td class="sm">${esc(a.m.supplier || '')}</td><td class="n">${a.rate.toFixed(2)}</td><td class="n">${a.c.wd}</td><td class="n">${f1(a.c.tot)}</td><td class="n">${a.c.tbd ? f1(a.c.tbd) : ''}</td><td class="n">${money(a.c.amount)}</td><td class="mono sm">${top ? esc(top.k) + ' · ' + pct(top.cost, a.c.amount) : '—'}</td></tr>`; }).join('')}</tbody>
+        <tfoot><tr><td colspan="3">${T('合计', 'Total')}</td><td class="n">${A.reduce((s, a) => s + a.c.wd, 0)}</td><td class="n">${f1(totH)}</td><td class="n">${f1(totBd)}</td><td class="n">${money(totC)}</td><td></td></tr></tfoot></table>`;
+    }
+    A.forEach((a, k) => {
+      const m = a.m;
+      h += `<section class="rm ${multi ? 'pb' : ''}">${multi && k === 0 ? `<h2>${T('四、每台机械明细', '4. Each machine')}</h2>` : ''}<h2 class="${multi ? 'mh' : ''}">${multi ? `<span class="mono">${esc(m.reg)}</span> ${esc(m.type)} ${esc(m.capacity || '')}` : T('一、成本代码汇总', '1. By cost code')}</h2>
+        <div class="rinfo"><span>${T('供应商', 'Supplier')}</span><b>${esc(m.supplier || '—')}</b><span>LPO</span><b class="mono">${esc(m.lpo || '—')}</b><span>${T('租赁', 'Hire')}</span><b>${esc(hireName(m.hire))} ${money(+m.rate || 0)} AED · ${a.rate.toFixed(2)} AED/h</b><span>${T('操作手', 'Operator')}</span><b>${esc(a.c.operator || '—')}</b>
+        <span>${T('本月', 'This month')}</span><b>${a.c.wd} ${T('天', 'days')} · ${f1(a.c.tot)} h · B/D ${f1(a.c.tbd)} h · <u>${money(a.c.amount)} AED</u></b></div>
+        ${a.lines.length ? codeTable(a.lines, a.c.amount, m.by_trip) : `<p class="sm">${T('本月没有记录', 'No records this month')}</p>`}
+        ${a.lines.length ? `<h3>${multi ? '' : T('二、', '2. ')}${T('每日明细', 'Daily detail')}</h3><table class="rt dt"><thead><tr><th>${T('日期', 'Date')}</th><th>${T('地点', 'Place')}</th><th>${T('工长', 'Foreman')}</th><th>${T('工作内容', 'Work')}</th><th>${T('代码', 'Code')}</th>${m.by_trip ? `<th class="n">${T('趟', 'Trips')}</th>` : ''}<th class="n">${T('小时', 'Hours')}</th><th class="n">AED</th></tr></thead><tbody>
+          ${a.lines.map(l => `<tr class="${l.code === 'TBD' ? 'tbd' : ''}"><td class="mono">${esc(l.date.slice(5))}</td><td>${esc(l.zone)}</td><td>${esc(l.fm)}</td><td>${esc(l.work)}</td><td class="mono">${esc(l.code)}</td>${m.by_trip ? `<td class="n">${l.n}</td>` : ''}<td class="n">${f1(l.h)}</td><td class="n">${money(l.cost)}</td></tr>`).join('')}</tbody></table>` : ''}</section>`;
+    });
+    h += `<footer class="rf">${T('计算方法：金额 = 计费小时 × 小时单价（租金 ÷ 折算小时：月租 260、周租 60、日租 10），故障小时已扣除。一天分几段的，按每段小时分到各自代码；水车按当天各处的趟数比例分摊小时和金额。TBD = 工长选了“其他”或没选工作类别，需要补代码。', 'Method: cost = billable hours × hourly rate (rent ÷ 260 monthly / 60 weekly / 10 daily), B/D deducted. Split days are allocated to each segment’s code; water tankers are split by the share of trips. TBD = “Other” or no work type, needs a code.')}</footer></div>`;
+    return h;
+  }
+  function report(S) {
+    const ms = picked(S); if (!ms.length) return toast(t('empty'));
+    let ov = document.getElementById('rptov'); if (!ov) { ov = document.createElement('div'); ov.id = 'rptov'; document.body.appendChild(ov); }
+    ov.innerHTML = `<div class="rbar"><b>${T('成本分析报告', 'Cost analysis report')} · ${esc(E.month)} · ${T(`${ms.length} 台`, `${ms.length} machines`)}</b><span class="sp"></span><button class="btn go" data-r="print">${T('打印 / 保存 PDF', 'Print / save PDF')}</button><button class="btn" data-r="xlsx">${T('明细数据 Excel', 'Detail data Excel')}</button><button class="btn" data-r="close">${T('关闭', 'Close')}</button></div><div class="rscroll">${reportHTML(S, ms)}</div>`;
+    ov.hidden = false; document.body.style.overflow = 'hidden';
+    ov.onclick = async e => { const b = e.target.closest('[data-r]'); if (!b) return; const k = b.dataset.r;
+      if (k === 'close') { ov.hidden = true; document.body.style.overflow = ''; }
+      if (k === 'xlsx') data(S, ms);
+      if (k === 'print') { const box = document.getElementById('print'); box.innerHTML = ov.querySelector('.rscroll').innerHTML; document.body.classList.add('printing'); setTimeout(() => window.print(), 150); } };
   }
 
   /* ---------- 二维码 ---------- */
@@ -209,10 +285,13 @@ window.EXPORT = (() => {
     if (k === 'xlsx') return xlsx(S);
     if (k === 'xlsx1') return xlsx(S, S.machines.filter(m => m.id === E.focus));
     if (k === 'data') return data(S);
+    if (k === 'report') return report(S);
+    if (k === 'selAll' || k === 'selNone') { e.stopPropagation(); const q = E.q.trim().toLowerCase(); machinesOf(S).filter(m => !q || `${m.reg} ${m.type} ${m.capacity || ''} ${m.supplier || ''} ${m.lpo || ''} ${opN(m)}`.toLowerCase().includes(q)).forEach(m => k === 'selAll' ? E.off.delete(m.id) : E.off.add(m.id)); }
     if (k === 'lock') { if (!confirm(T(`锁定 ${E.month}？锁定后操作手、工长和 SE 都不能再改这个月的记录。`, `Lock ${E.month}? Nobody but the admin can change it afterwards.`))) return; await setLock(true); }
     if (k === 'unlock') await setLock(false);
     window.RENDER && RENDER();
   });
 
-  return { view, load, qr, _card: card, _rows: analysisRows, _E: E };
+  document.addEventListener('input', e => { if (e.target.id !== 'exq') return; E.q = e.target.value; const pos = e.target.selectionStart; window.RENDER && RENDER(); const i = document.getElementById('exq'); if (i) { i.focus(); try { i.setSelectionRange(pos, pos); } catch (x) {} } });
+  return { view, load, qr, _report: reportHTML, _card: card, _rows: analysisRows, _E: E };
 })();

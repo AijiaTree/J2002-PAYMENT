@@ -420,3 +420,37 @@ textarea.inp{min-height:90px;resize:vertical}
 .fmtop .seg:not(.full) button{padding:6px 10px}
 .mdone{text-align:center;padding:10px 0 4px}.mdone>i{font-style:normal;display:block;font-size:34px;color:var(--ok);line-height:1}.mdone>b{display:block;font-size:15px;color:var(--ok);margin:4px 0 6px}
 .mdone .big{font-family:"IBM Plex Mono",monospace;font-size:30px;font-weight:600}.mdone .sub{color:var(--tx3);font-size:14px}
+
+/* ---------- 成本分析报告 ---------- */
+#rptov{position:fixed;inset:0;z-index:30;background:rgba(5,10,16,.6);display:flex;flex-direction:column}
+#rptov[hidden]{display:none}
+#rptov .rbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 16px;background:var(--card);border-bottom:1px solid var(--line);color:var(--ink)}
+#rptov .rbar .sp{flex:1}
+#rptov .rscroll{flex:1;overflow:auto;padding:20px 12px 60px}
+.rpt{background:#fff;color:#1b1f24;max-width:880px;margin:0 auto;padding:30px 34px;border-radius:6px;font:13px/1.45 "IBM Plex Sans","Noto Sans SC",Arial,sans-serif;box-shadow:0 6px 30px rgba(0,0,0,.25)}
+.rpt .mono{font-family:"IBM Plex Mono",monospace}
+.rpt .rh{display:flex;justify-content:space-between;gap:16px;border-bottom:2px solid #1b1f24;padding-bottom:12px;margin-bottom:16px}
+.rpt .rk{font-size:12px;letter-spacing:.04em;color:#5b6470;text-transform:uppercase}.rpt h1{margin:2px 0 4px;font-size:26px}.rpt .rh p{margin:0;color:#5b6470}
+.rpt .rmeta{font-size:11px;color:#5b6470;text-align:right;white-space:nowrap}
+.rpt .rkpi{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:18px}
+.rpt .rkpi div{border:1px solid #d8dde3;border-radius:6px;padding:8px 10px}.rpt .rkpi b{display:block;font-size:20px;font-family:"IBM Plex Mono",monospace}.rpt .rkpi span{font-size:11px;color:#5b6470}
+.rpt .rkpi .warnk{border-color:#c98a00;background:#fff7e3}
+.rpt h2{font-size:16px;margin:22px 0 8px;padding-bottom:4px;border-bottom:1px solid #d8dde3}.rpt h2.mh{border:0;background:#eef2f6;padding:6px 10px;border-radius:4px}
+.rpt h3{font-size:13px;margin:14px 0 6px;color:#3a434d}
+.rpt .rt{width:100%;border-collapse:collapse;margin-bottom:8px}
+.rpt .rt th,.rpt .rt td{border-bottom:1px solid #e3e7eb;padding:5px 6px;text-align:left;vertical-align:top}
+.rpt .rt th{font-size:11px;color:#5b6470;font-weight:600;background:#f6f8fa}
+.rpt .rt .n{text-align:right;white-space:nowrap;font-family:"IBM Plex Mono",monospace}
+.rpt .rt tfoot td{font-weight:700;border-top:2px solid #1b1f24;border-bottom:0}
+.rpt .rt tr.tbd td{background:#fff7e3}
+.rpt .rt.dt{font-size:11.5px}.rpt .sm{font-size:11.5px;color:#5b6470}
+.rpt .rb{display:block;height:8px;background:#eef2f6;border-radius:4px;overflow:hidden;margin-top:5px}.rpt .rb i{display:block;height:100%;background:#2f6fde}
+.rpt .rinfo{display:grid;grid-template-columns:auto 1fr;gap:3px 14px;margin:6px 0 12px;font-size:12.5px}.rpt .rinfo span{color:#5b6470}.rpt .rinfo b{font-weight:500}
+.rpt .rf{margin-top:24px;padding-top:10px;border-top:1px solid #d8dde3;font-size:11px;color:#5b6470}
+@media(max-width:600px){.rpt{padding:18px 14px}.rpt .rkpi{grid-template-columns:repeat(2,1fr)}.rpt .rt .rb{display:none}}
+@media print{
+  body.printing #print .rpt{box-shadow:none;max-width:none;padding:0;margin:0;font-size:11px}
+  body.printing #print .rpt .pb{page-break-before:always}
+  body.printing #print .rpt tr{page-break-inside:avoid}
+  body.printing #print .rpt .rb i,body.printing #print .rpt tr.tbd td,body.printing #print .rpt .rt th,body.printing #print .rpt h2.mh{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
