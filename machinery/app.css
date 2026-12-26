@@ -110,7 +110,9 @@ h2{font-size:21px;margin:6px 0 12px;font-weight:600}h3.grp{font-size:13px;color:
 .loglist{font-size:12px}.loglist div{display:grid;grid-template-columns:96px 1fr;gap:8px;padding:6px 0;border-bottom:1px solid var(--paneLine)}.loglist div:last-child{border:0}.loglist span:first-child{font-family:"IBM Plex Mono",monospace;color:var(--mut)}
 
 /* ---------- 看板 ---------- */
-.filters{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px;display:grid;gap:8px;margin-bottom:14px}
+.filters{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:flex;flex-wrap:wrap;align-items:center;gap:8px 22px;margin-bottom:12px}
+.filters>.frow:first-child{flex:1 1 100%}
+.filters>.frow:not(:first-child){flex:0 1 auto;gap:6px}
 .frow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .frow>span:first-child{width:34px;font-size:12px;color:var(--mut);flex:none}
 .fchip{padding:4px 10px;border-radius:6px;border:1px solid var(--line2);font-size:12px;color:var(--tx3);display:inline-flex;align-items:center;gap:6px}
@@ -393,9 +395,9 @@ textarea.inp{min-height:90px;resize:vertical}
 .fmnone{border-radius:16px;background:var(--okbg);border:1px solid var(--ok);padding:16px;text-align:center;margin-top:12px}
 .fmnone i{font-style:normal;display:block;font-size:28px;color:var(--ok)}.fmnone b{display:block;font-size:16px}.fmnone small{font-size:13px;color:var(--mut)}
 .fmlist{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:0 14px}
-.frow{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:58px;padding:8px 0;border:0;border-bottom:1px solid var(--line);background:none;text-align:left;color:var(--ink)}
-.frow:last-child{border-bottom:0}.frow b{font-size:16px}.frow .mut{font-size:13px}.frow small{display:block;font-size:13px;color:var(--mut)}
+.fmrow{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:58px;padding:8px 0;border:0;border-bottom:1px solid var(--line);background:none;text-align:left;color:var(--ink)}
+.fmrow:last-child{border-bottom:0}.fmrow b{font-size:16px}.fmrow .mut{font-size:13px}.fmrow small{display:block;font-size:13px;color:var(--mut)}
 .pill{padding:4px 10px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
 .p-ok{background:var(--okbg);color:var(--ok)}.p-red{background:var(--redbg);color:var(--redt)}.p-amb{background:var(--ambbg);color:var(--amb)}.p-none{background:var(--chip,var(--line));color:var(--mut)}
-.frow>span:first-child{flex:1;min-width:0;display:block}.frow>span:first-child>*{display:inline}.frow>span:first-child>small{display:block}
-.frow b,.frow{color:var(--ink)}
+.fmrow>span:first-child{flex:1;min-width:0;display:block}.fmrow>span:first-child>*{display:inline}.fmrow>span:first-child>small{display:block}
+.fmrow b,.fmrow{color:var(--ink)}
