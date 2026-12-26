@@ -401,3 +401,10 @@ textarea.inp{min-height:90px;resize:vertical}
 .p-ok{background:var(--okbg);color:var(--ok)}.p-red{background:var(--redbg);color:var(--redt)}.p-amb{background:var(--ambbg);color:var(--amb)}.p-none{background:var(--chip,var(--line));color:var(--mut)}
 .fmrow>span:first-child{flex:1;min-width:0;display:block}.fmrow>span:first-child>*{display:inline}.fmrow>span:first-child>small{display:block}
 .fmrow b,.fmrow{color:var(--ink)}
+.demobox{margin-top:22px;padding-top:6px;border-top:1px solid var(--line)}
+.demobox .grp small{font-weight:400;color:var(--mut);margin-left:8px;font-size:12px}
+.dgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.dgrid button{text-align:left;padding:12px 14px;border-radius:10px;border:1px solid var(--line2);background:var(--card);color:var(--ink);display:flex;flex-direction:column;gap:3px;white-space:normal}
+.dgrid button b{font-size:14px}.dgrid button small{font-size:12px;color:var(--mut);line-height:1.35}
+.dgrid button.red{border-color:var(--red)}.dgrid button.red b{color:var(--redt)}
+.dgrid button:disabled{opacity:.5}
