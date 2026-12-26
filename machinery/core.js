@@ -193,7 +193,10 @@ window.U = (() => {
   /* ---------- LPO：期限、提醒、按日期取单价 ---------- */
   const addMonths = (d, n) => { const [y, m, dd] = d.split('-').map(Number); const x = new Date(y, m - 1 + n, dd); if (x.getDate() !== dd) x.setDate(0); return ymd(x); };
   /* 默认到期日：月租 = 一个月后前一天；周租 = 6 天后；日租 = 当天 */
-  const lpoEnd = (from, hire) => !from ? '' : hire === 'Weekly' ? shift(from, 6) : hire === 'Daily' ? from : shift(addMonths(from, 1), -1);
+  const lpoEnd = (from, hire, n = 1) => { n = Math.max(1, Math.round(+n || 1)); return !from ? '' : hire === 'Weekly' ? shift(from, 7 * n - 1) : hire === 'Daily' ? shift(from, n - 1) : (e => e.slice(8) !== from.slice(8) ? e : shift(e, -1))(addMonths(from, n)); };  /* 1 月 31 日租一个月 → 2 月最后一天 */
+  /* 从开始日和到期日倒推租了几个月 / 几周 / 几天（旧数据没存时长时用） */
+  const lpoN = m => { if (+m.lpo_n > 0) return +m.lpo_n; const a = m.lpo_from || m.on_date, b = m.lpo_to; if (!a || !b) return 1;
+    const days = daysBetween(a, b) + 1; return Math.max(1, m.hire === 'Weekly' ? Math.round(days / 7) : m.hire === 'Daily' ? days : Math.round(days / 30.4)); };
   const LPO_WARN = { Monthly: 7, Weekly: 2, Daily: 1 };
   const daysBetween = (a, b) => Math.round((new Date(b + 'T00:00:00') - new Date(a + 'T00:00:00')) / 864e5);
   /* 返回 { k: 'none'|'ok'|'soon'|'over', days } —— days = 到期日 - 今天；退场的不提醒 */
@@ -210,6 +213,6 @@ window.U = (() => {
     return pick === all[all.length - 1] ? m : pick;
   };
   const rateOn = (m, date) => { const x = lpoOn(m, date); return (+x.rate || 0) / ((LISTS.hoursPer || {})[x.hire] || 260); };
-  return { addMonths, lpoEnd, lpoState, lpoOn, rateOn, daysBetween, T, theme, setTheme, isRest, mgroup, t, setLang, lang: () => lang, L2, $, esc, pad, ymd, today, shift, dow, fmtDate, nowHM, mins, span, r2, fh, uid, gross, bdOverlap, bdHours, bdPending, catOf, catLabel, zoneOf, zoneName, roadsOf, segLabel, segCalc,
+  return { addMonths, lpoEnd, lpoN, lpoState, lpoOn, rateOn, daysBetween, T, theme, setTheme, isRest, mgroup, t, setLang, lang: () => lang, L2, $, esc, pad, ymd, today, shift, dow, fmtDate, nowHM, mins, span, r2, fh, uid, gross, bdOverlap, bdHours, bdPending, catOf, catLabel, zoneOf, zoneName, roadsOf, segLabel, segCalc,
     sheet, toast, pickTime, pickNum, pickOne, pickText, shrink, download };
 })();
