@@ -330,9 +330,12 @@ textarea.inp{min-height:90px;resize:vertical}
   .tc .c{text-align:center}.tc .w{text-align:left;font-size:8px}.tc .logo{font-weight:900;font-size:13px}
   .tcb tr.sun td{background:#d9d9d9!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   .tcb td{height:20px}.tcf .tsign td{height:44px}
-  .qrs{display:grid;grid-template-columns:repeat(3,1fr);gap:6mm}
-  .qr{border:1px dashed #000;padding:4mm;text-align:center;page-break-inside:avoid;font-family:Arial,sans-serif;color:#000}
-  .qr .qri{display:flex;justify-content:center;margin-bottom:2mm}.qr b{display:block;font-size:18px}.qr span,.qr small{display:block;font-size:11px}
+  .qrs{display:block}
+  /* 一张 A4 一个二维码 */
+  .qr{height:270mm;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6mm;text-align:center;page-break-after:always;break-after:page;font-family:Arial,sans-serif;color:#000;border:1.5mm solid #000;border-radius:6mm;padding:10mm}
+  .qr:last-child{page-break-after:auto;break-after:auto}
+  .qr .qri{display:flex;justify-content:center}.qr .qri img,.qr .qri canvas{width:150mm!important;height:150mm!important;image-rendering:pixelated}
+  .qr b{display:block;font-size:64pt;line-height:1;letter-spacing:1pt}.qr span{display:block;font-size:26pt}.qr small{display:block;font-size:22pt;margin-top:4mm}
 }
 @media(max-width:1023px){.top .tabs{order:3;flex-basis:100%;padding:0 0 2px}.top .tabs:empty{display:none}}
 
