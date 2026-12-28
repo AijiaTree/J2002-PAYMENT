@@ -517,7 +517,7 @@ textarea.inp{min-height:90px;resize:vertical}
 .bkbar u{position:absolute;top:0;bottom:0;width:1px;background:var(--line2);opacity:.55}
 .bkbar s{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--redt);z-index:2}
 .bkbar i{z-index:1}
-.bkax{margin-bottom:-4px}.bkax>div{position:relative;height:14px}.bkax em{position:absolute;transform:translateX(-50%);font-style:normal;font-size:10px;color:var(--mut);font-family:var(--mono,monospace)}
+.bkax{margin-bottom:-4px}.bkax>div{position:relative;height:14px}.bkax em{position:absolute;transform:translateX(-50%);font-style:normal;font-size:10px;color:var(--mut);font-family:"IBM Plex Mono",ui-monospace,monospace}
 .bkdrop{color:var(--redt);border-color:var(--redt);white-space:nowrap;padding:8px 12px;font-size:13px;justify-self:start}
 .bkcn{font-size:12px;color:var(--redt);padding:2px 12px 8px}
 /* 预约协调：左冲突 + 右时间轴 */
@@ -545,7 +545,7 @@ textarea.inp{min-height:90px;resize:vertical}
 @media(max-width:1100px){.tlh>b{flex:1 1 100%}.bkwrap{grid-template-columns:1fr}.tlside{display:none}.tlin{display:block}.tlr{grid-template-columns:76px 1fr}}
 /* 时间轴细化 + 建议 + 工长卡片 + 全部预约 */
 .tlbar u.h{opacity:.45}
-.tlax em{font-size:10px;letter-spacing:-.2px}
+.tlax em{font-size:10px;letter-spacing:-.2px;font-family:"IBM Plex Mono",ui-monospace,monospace}
 .tlnow{font-size:11px;color:var(--ok);margin-top:2px}
 .tlbar i.okb{background:#cfe0fb;color:#1d3f7a}.tlbar i.adj{background:#dcdcf7;color:#3a46a0}
 [data-theme=dark] .tlbar i.okb{background:#22406f;color:#dbe7ff}[data-theme=dark] .tlbar i.adj{background:#30335c;color:#d4d8ff}
@@ -579,6 +579,9 @@ textarea.inp{min-height:90px;resize:vertical}
 /* 故障：一台机械的汇总 */
 .bdsum{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:12px;display:flex;flex-direction:column;gap:10px}
 .bdsh{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.bdsh .r{font-size:18px}.bdsh .sp{flex:1}.bdsh .mut{font-size:12px}
-.bdk{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.bdk>div{background:var(--chip);border-radius:9px;padding:8px 10px;display:flex;flex-direction:column}.bdk b{font-size:20px;font-family:var(--mono,monospace)}.bdk b.amb{color:var(--amb)}.bdk span{font-size:12px;color:var(--mut)}
+.bdk{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.bdk>div{background:var(--chip);border-radius:9px;padding:8px 10px;display:flex;flex-direction:column}.bdk b{font-size:20px;font-family:"IBM Plex Mono",ui-monospace,monospace}.bdk b.amb{color:var(--amb)}.bdk span{font-size:12px;color:var(--mut)}
 .bdrow{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.bdrow .lbl{margin:0 6px 0 0;min-width:56px}
 @media(max-width:600px){.bdk{grid-template-columns:repeat(2,1fr)}}
+/* 轨迹：待命（在场、没人叫）和 未到场（迟到，不计费） */
+.track .sb{background:var(--chip);color:var(--mut);box-shadow:inset 0 0 0 1px var(--line2)}
+.track .na{background:repeating-linear-gradient(135deg,var(--line2) 0 4px,transparent 4px 8px);color:var(--mut)}
