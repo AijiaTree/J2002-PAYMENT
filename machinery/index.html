@@ -8,6 +8,20 @@
 <meta http-equiv="Expires" content="0">
 <title>J2002 机械调度中心 · Machinery</title>
 <script>
+/* 版本检查：手机浏览器常把旧页面缓存住（尤其是从二维码打开），发现服务器上有新版本就带新版本号重新打开一次 */
+window.APP_V = '44';
+(function () {
+  try {
+    fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (v) {
+      v = (v || '').trim();
+      if (!v || v === window.APP_V) return;
+      var k = 'mts_reload_' + v; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1');
+      var u = new URL(location.href); u.searchParams.set('v', v); location.replace(u.toString());
+    }).catch(function () {});
+  } catch (e) {}
+})();
+</script>
+<script>
 /* 明暗模式：用户选过就用选的；没选过跟随系统 */
 (function () {
   var s = null; try { s = localStorage.getItem('mts_theme'); } catch (e) {}
@@ -16,7 +30,7 @@
   if (!s && mq && mq.addEventListener) mq.addEventListener('change', function (e) { var c = null; try { c = localStorage.getItem('mts_theme'); } catch (x) {} if (!c) { document.documentElement.dataset.theme = e.matches ? 'dark' : 'light'; if (window.RENDER) window.RENDER(); } });
 })();
 </script>
-<link rel="stylesheet" href="app.css?v=43">
+<link rel="stylesheet" href="app.css?v=44">
 </head>
 <body>
 <header class="top"><div class="row">
@@ -33,12 +47,12 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js" defer></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" defer></script>
-<script src="config.js?v=43"></script>
-<script src="lists.js?v=43"></script>
-<script src="seed.js?v=43"></script>
-<script src="core.js?v=43"></script>
-<script src="data.js?v=43"></script>
-<script src="export.js?v=43"></script>
-<script src="app.js?v=43"></script>
+<script src="config.js?v=44"></script>
+<script src="lists.js?v=44"></script>
+<script src="seed.js?v=44"></script>
+<script src="core.js?v=44"></script>
+<script src="data.js?v=44"></script>
+<script src="export.js?v=44"></script>
+<script src="app.js?v=44"></script>
 </body>
 </html>

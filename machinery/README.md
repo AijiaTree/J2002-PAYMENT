@@ -105,3 +105,8 @@
 | `lists.js` | 可修改的选项清单 |
 | `seed.js` | 演示数据（来自机械清单） |
 | `supabase/schema.sql`、`seed.sql` | 数据库结构和机械清单导入 |
+
+
+## 发布新版本
+
+改完代码后，`index.html` 里的 `?v=N`、`window.APP_V` 和 `version.txt` 三处一起加一。旧页面打开时会读 `version.txt`，发现版本不同就自动带新版本号重新打开，手机扫码也能拿到最新页面。
