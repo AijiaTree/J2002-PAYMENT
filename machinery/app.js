@@ -18,7 +18,7 @@ const S = { me: null, tab: '', date: today(), machines: [], people: [], ts: [], 
   bsel: '', bf: { s: '', z: '', c: '', f: '', q: '' },
   apFilter: 'todo', apSel: new Set(), apOpen: '', apEdit: false,
   missSel: '', bfd: null,
-  bdFilter: 'todo', bdSel: '', bdTs: {}, bdH: {},
+  bdFilter: 'todo', bdSel: '', bdTs: {}, bdH: {}, bdQ: '', bdMid: '', bdHist: {},
   mFilter: 'on', mQ: '', mSel: '', mDraft: null,
   pins: {}, pFilter: 'foreman', pQ: '', pSel: '', pDraft: null, pPin: '' };
 window.APP = S;
@@ -130,6 +130,7 @@ function getTs(mid) { const have = tsOf(mid); if (have) return have; const key =
 function render() {
   const app = $('#app');
   drawTheme();
+  const dm = $('#demo'); if (dm && !dm.hidden) dm.textContent = t('demo');
   if (!S.me) return;
   const tabs = TABS[S.me.role] || [];
   if (S.scanReg && S.tab !== 'scan') { const m = S.machines.find(x => x.reg === S.scanReg || x.id === S.scanReg); S.scanMid = m ? m.id : ''; S.tab = 'scan'; }
@@ -282,7 +283,7 @@ function vBoard() {
   const f = S.bf, q = f.q.toLowerCase();
   const zoneI = i => i.sg ? i.sg.zone : '';
   const ok = (i, skip) => (skip === 's' || !f.s || i.st === f.s) && (skip === 'z' || !f.z || zoneI(i) === f.z) && (skip === 'c' || !f.c || mgroup(i.m) === f.c) && (skip === 'f' || !f.f || i.fm === f.f)
-    && (!q || `${i.m.reg} ${i.m.type} ${opName(i.m)}`.toLowerCase().includes(q));
+    && (!q || `${mText(i.m)} ${opName(i.m)}`.toLowerCase().includes(q));
   const list = info.filter(i => ok(i));
   if (!list.find(i => i.m.id === S.bsel)) S.bsel = list[0] ? list[0].m.id : '';
   const cnt = (k, v) => info.filter(i => ok(i, k) && (k === 's' ? i.st === v : k === 'z' ? zoneI(i) === v : k === 'c' ? mgroup(i.m) === v : i.fm === v)).length;
@@ -722,18 +723,60 @@ function missPane(r) {
 }
 
 /* ================= 故障确认 ================= */
+/* 故障：按状态 / 机械筛选；选中一台机械时看它一年内的故障记录 */
+/* 搜机械：车牌、英文机型、中文叫法（挖机、吊车…）、规格、供应商都能搜 */
+const mText = m => `${m.reg} ${m.type} ${SCAN.zhType(m)} ${m.capacity || ''} ${m.supplier || ''}`;
+function bdHistOf(mid) {
+  if (!(mid in S.bdHist)) { S.bdHist[mid] = null; DB.list('breakdowns', { machine_id: mid, from: shift(today(), -365), to: shift(today(), 1) }).then(r => { S.bdHist[mid] = r; render(); }).catch(() => { S.bdHist[mid] = []; render(); }); }
+  return S.bdHist[mid];
+}
 function vBd() {
-  const f = S.bdFilter, inF = b => f === 'todo' ? ['open', 'pending'].includes(b.status) : b.status === f;
-  const list = S.bds.filter(inF).sort((a, b) => (b.date + b.start).localeCompare(a.date + a.start));
-  if (!list.find(b => b.id === S.bdSel)) S.bdSel = list[0] ? list[0].id : '';
+  const f = S.bdFilter, q = S.bdQ.trim().toLowerCase();
+  const inF = b => f === 'all' || f === 'mach' ? true : f === 'todo' ? ['open', 'pending'].includes(b.status) : b.status === f;
+  const partName = b => L2(L.bdParts.find(p => p.id === b.part)) || '';
+  const hit = b => { if (!q) return true; const m = mach(b.machine_id) || { reg: b.machine_id, type: '' }; return `${mText(m)} ${partName(b)} ${b.note || ''}`.toLowerCase().includes(q); };
+  const ms = q ? S.machines.filter(m => mText(m).toLowerCase().includes(q)) : [];
+  const mid = S.bdMid || (ms.length === 1 ? ms[0].id : '');
+  const hist = mid ? bdHistOf(mid) : null;
+  const src = mid && hist ? [...S.bds.filter(b => b.machine_id === mid), ...hist.filter(x => !S.bds.some(b => b.id === x.id))] : S.bds;
+  const list = src.filter(b => inF(b) && (mid ? b.machine_id === mid : hit(b))).sort((a, b) => (b.date + b.start).localeCompare(a.date + a.start));
   const nTodo = S.bds.filter(b => ['open', 'pending'].includes(b.status)).length;
-  let h = `<div class="toolbar">${seg('bdFilter', f, [['todo', `${T('待确认', 'To confirm')} ${nTodo}`], ['confirmed', t('bd_confirmed')], ['rejected', t('bd_rejected')]])}<span class="sp"></span><span class="hint" style="margin:0">${T('操作手在手机上点“机器坏了”后，这里会立即出现', 'Breakdowns reported by operators appear here')}</span></div>`;
+  let h = `<div class="toolbar">${seg('bdFilter', f, [['todo', `${T('待确认', 'To confirm')} ${nTodo}`], ['confirmed', t('bd_confirmed')], ['rejected', t('bd_rejected')], ['all', T('全部', 'All')], ['mach', T('按机械汇总', 'By machine')]])}
+    ${searchBox('bdq', S.bdQ, T('搜车牌、机型、部位，如：29768、挖机、液压', 'Search reg, type, part'))}${S.bdQ || S.bdMid ? `<button class="btn" data-a="bdClr">${T('清除筛选', 'Clear')}</button>` : ''}<span class="sp"></span>
+    <span class="hint" style="margin:0">${T('工长扫码点「机器坏了」后，这里会立即出现', 'Breakdowns reported by scanning appear here')}</span></div>`;
+  if (mid) h += bdSummary(mach(mid) || { id: mid, reg: mid }, hist, src.filter(b => b.machine_id === mid));
+  if (f === 'mach' && !mid) {
+    const rows = S.machines.map(m => { const bs = S.bds.filter(b => b.machine_id === m.id && b.status !== 'rejected');
+      return { m, n: bs.length, open: bs.filter(b => ['open', 'pending'].includes(b.status)).length, hrs: bs.filter(b => b.status === 'confirmed').reduce((x, b) => x + (+b.hours || 0), 0), last: bs.map(b => b.date).sort().pop() || '', now: bs.some(b => b.status === 'open') }; })
+      .filter(r => r.n && (!q || mText(r.m).toLowerCase().includes(q))).sort((a, b) => b.n - a.n || b.hrs - a.hrs);
+    if (!wide()) h += rows.map(r => `<button class="lrow" style="--bar:var(--${r.now ? 'red' : r.open ? 'amb' : 'line2'})" data-a="bdMach" data-v="${esc(r.m.id)}"><i></i><span><b class="r">${esc(r.m.reg)}</b> <span class="mut">${esc(SCAN.typeLabel(r.m))}</span><small>${esc(r.m.supplier || '')}${r.last ? ' · ' + T('最近', 'last') + ' ' + esc(fmtDate(r.last)) : ''}</small></span>
+      <span class="rt"><span class="mono">${r.n} ${T('次', 'x')} · ${fh(r.hrs)}h</span>${r.now ? `<span class="chip bd-open">${T('故障中', 'Down')}</span>` : r.open ? `<span class="chip bd-pending">${r.open} ${T('待确认', 'to confirm')}</span>` : ''}</span></button>`).join('') || `<p class="empty">${t('empty')}</p>`;
+    else h += `<div class="tblw"><table class="tbl"><thead><tr><th>${t('machine')}</th><th>${T('供应商', 'Supplier')}</th><th class="n">${T('近 60 天故障', 'Last 60 days')}</th><th class="n">${T('待确认', 'To confirm')}</th><th class="n">${T('已扣小时', 'Hours deducted')}</th><th>${T('最近一次', 'Last')}</th><th></th></tr></thead><tbody>
+      ${rows.map(r => `<tr class="rowb" data-a="bdMach" data-v="${esc(r.m.id)}"><td><b class="r">${esc(r.m.reg)}</b> <small class="mut">${esc(SCAN.typeLabel(r.m))} ${esc(r.m.capacity || '')}</small>${r.now ? ` <span class="chip bd-open">${T('故障中', 'Down')}</span>` : ''}</td><td>${esc(r.m.supplier || '—')}</td><td class="n mono">${r.n}</td><td class="n mono">${r.open || '—'}</td><td class="n mono">${fh(r.hrs)}</td><td class="mono">${esc(r.last ? fmtDate(r.last) : '—')}</td><td><span class="linkb">${T('看记录', 'View')} →</span></td></tr>`).join('') || `<tr><td colspan="7" class="empty">${t('empty')}</td></tr>`}</tbody></table></div>
+      <p class="hint">${T('点一台机械，看它一年内的全部故障记录', 'Tap a machine to see its breakdowns for the past year')}</p>`;
+    return page(h, '');
+  }
+  if (!list.find(b => b.id === S.bdSel)) S.bdSel = list[0] ? list[0].id : '';
   h += list.map(b => { const m = mach(b.machine_id) || {};
     return `<button class="lrow ${b.id === S.bdSel ? 'sel' : ''}" style="--bar:var(--${b.status === 'open' ? 'red' : b.status === 'pending' ? 'amb' : 'line2'})" data-a="bdSel" data-v="${esc(b.id)}"><i></i>
-      <span><b class="r">${esc(m.reg || b.machine_id)}</b> <span class="mut">${esc(m.type || '')}</span><small><b style="color:var(--ink)">${esc(L2(L.bdParts.find(p => p.id === b.part)))}</b> · ${esc(fmtDate(b.date))}${b.note ? ' · ' + esc(b.note) : ''}</small></span>
-      <span class="rt"><span class="mono">${esc(b.start || '--:--')} → ${esc(b.end || T('修理中', 'ongoing'))}</span><span class="chip bd-${b.status}">${t('bd_' + b.status)}${b.status === 'confirmed' ? ' ' + fh(b.hours) + 'h' : ''}</span></span></button>`; }).join('') || `<p class="empty">${t('empty')}</p>`;
-  h += `<p class="hint">${T('只有确认后的故障小时才会从工时里扣除，并写进月度表的 B/D 栏', 'Only confirmed hours are deducted and printed in the B/D column')}</p>`;
-  return page(h, bdPane(byId(S.bds, S.bdSel)));
+      <span><b class="r">${esc(m.reg || b.machine_id)}</b> <span class="mut">${esc(m.type || '')}</span><small><b style="color:var(--ink)">${esc(partName(b))}</b> · ${esc(fmtDate(b.date))}${b.note ? ' · ' + esc(b.note) : ''}</small></span>
+      <span class="rt"><span class="mono">${esc(b.start || '--:--')} → ${esc(b.end || T('修理中', 'ongoing'))}</span><span class="chip bd-${b.status}">${t('bd_' + b.status)}${b.status === 'confirmed' ? ' ' + fh(b.hours) + 'h' : ''}</span></span></button>`; }).join('')
+    || `<p class="empty">${mid && hist === null ? T('正在读取这台机械的记录…', 'Loading…') : q || mid ? T('没有符合筛选的故障', 'No breakdowns match') : t('empty')}</p>`;
+  h += `<p class="hint">${T('只有确认后的故障小时才会从工时里扣除，并写进月度表的 B/D 栏', 'Only confirmed hours are deducted and printed in the B/D column')}${mid ? '' : T('；列表是最近 60 天，看更早的请搜车牌或用「按机械汇总」', '; list covers 60 days — search a reg for older records')}</p>`;
+  return page(h, bdPane(src.find(b => b.id === S.bdSel)));
+}
+/* 一台机械的故障汇总：次数、扣的小时、常坏的部位、按月 */
+function bdSummary(m, hist, bs) {
+  const ok = bs.filter(b => b.status !== 'rejected'), hrs = ok.filter(b => b.status === 'confirmed').reduce((x, b) => x + (+b.hours || 0), 0);
+  const todo = ok.filter(b => ['open', 'pending'].includes(b.status)).length, down = ok.find(b => b.status === 'open');
+  const parts = {}; ok.forEach(b => { const n = L2(L.bdParts.find(p => p.id === b.part)) || T('其他', 'Other'); parts[n] = (parts[n] || 0) + 1; });
+  const months = {}; ok.forEach(b => { const k = b.date.slice(0, 7); months[k] = months[k] || { n: 0, h: 0 }; months[k].n++; if (b.status === 'confirmed') months[k].h += +b.hours || 0; });
+  const mk = Object.keys(months).sort().reverse().slice(0, 6);
+  return `<div class="bdsum"><div class="bdsh"><div><b class="r">${esc(m.reg)}</b> <span class="mut">${esc(SCAN.typeLabel(m))} ${esc(m.capacity || '')} · ${esc(m.supplier || '')}</span></div>
+      ${down ? `<span class="chip bd-open">${T('现在故障中', 'Down now')} · ${T('自', 'since')} ${esc(fmtDate(down.date))} ${esc(down.start || '')}</span>` : `<span class="chip bd-confirmed">${T('现在正常', 'Running')}</span>`}<span class="sp"></span><span class="mut">${hist === null ? T('正在读取一年内记录…', 'Loading 12 months…') : T('一年内', 'Past 12 months')}</span></div>
+    <div class="bdk"><div><b>${ok.length}</b><span>${T('次故障', 'breakdowns')}</span></div><div><b>${fh(hrs)} h</b><span>${T('已扣工时', 'hours deducted')}</span></div><div><b class="${todo ? 'amb' : ''}">${todo}</b><span>${T('待确认', 'to confirm')}</span></div><div><b>${bs.length - ok.length}</b><span>${T('驳回', 'rejected')}</span></div></div>
+    <div class="bdrow"><span class="lbl">${T('坏的部位', 'Parts')}</span>${Object.entries(parts).sort((a, b) => b[1] - a[1]).map(([k, n]) => `<span class="chip">${esc(k)} × ${n}</span>`).join('') || '—'}</div>
+    <div class="bdrow"><span class="lbl">${T('按月', 'By month')}</span>${mk.map(k => `<span class="chip">${+k.slice(5)}${T('月', '/' + k.slice(2, 4))} · ${months[k].n} ${T('次', 'x')}${months[k].h ? ' · ' + fh(months[k].h) + 'h' : ''}</span>`).join('') || '—'}</div></div>`;
 }
 function bdPane(b) {
   if (!b) return '';
@@ -749,14 +792,14 @@ function bdPane(b) {
   const C = { open: 'bd-open', pending: 'bd-pending', confirmed: 'bd-confirmed', rejected: 'bd-rejected' };
   return `<div class="pane-h"><span>${T('故障核实', 'Breakdown check')}</span><span>${t('reportedBy')}：${esc((b.reported_name || pname(b.reported_by)))}</span></div>
     <div class="dtop"><div><div class="big">${esc(m.reg)}</div><div class="sub">${esc(m.type || '')} · ${esc(fmtDate(b.date))}</div></div><span class="chip ${C[b.status]}">${t('bd_' + b.status)}</span></div>
-    ${b.photo && (/^https:\/\//.test(b.photo) || /^data:image\//.test(b.photo)) ? `<img src="${esc(b.photo)}" alt="${T('故障照片', 'Breakdown photo')}" style="width:100%;border-radius:10px;cursor:zoom-in" data-a="bdPh" data-v="${esc(b.id)}">` : `<div class="pcard hint" style="margin:0;text-align:center;padding:24px">${T('操作手没有上传照片', 'No photo uploaded')}</div>`}
+    ${b.photo && (/^https:\/\//.test(b.photo) || /^data:image\//.test(b.photo)) ? `<img src="${esc(b.photo)}" alt="${T('故障照片', 'Breakdown photo')}" style="width:100%;border-radius:10px;cursor:zoom-in" data-a="bdPh" data-v="${esc(b.id)}">` : `<div class="pcard hint" style="margin:0;text-align:center;padding:24px">${T('没有上传照片', 'No photo uploaded')}</div>`}
     <div class="pcard" style="display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:center">
       <button style="text-align:left" data-a="bdT" data-v="${esc(b.id)}" data-f="start" ${done ? 'disabled' : ''}><span class="lbl" style="margin:0">${T('开始', 'Start')}</span><b class="mono" style="font-size:22px">${esc(b.start || '--:--')}</b></button><span class="mut">→</span>
       <button style="text-align:left" data-a="bdT" data-v="${esc(b.id)}" data-f="end" ${done ? 'disabled' : ''}><span class="lbl" style="margin:0">${T('结束', 'End')}</span><b class="mono" style="font-size:22px">${esc(b.end || T('修理中', 'ongoing'))}</b></button></div>
     <div><div class="lbl">${T('当天上班时间与故障重叠', 'Overlap with working hours')}${ts === undefined ? ' …' : ts === null ? ` · ${T('没有工时单，按默认上班时间', 'no timesheet, default hours')}` : ''}</div>${trackBar(base, { ...m, by_trip: false }, [b])}</div>
     <div class="pcard"><div class="lbl">${T('扣除工时（默认 = 与上班时间重叠的部分，可修改）', 'Hours to deduct (default = overlap, editable)')}</div>
       <div style="display:flex;align-items:center;gap:10px"><button class="btn" data-a="bdStep" data-v="-0.5" aria-label="−0.5" ${done ? 'disabled' : ''}>−</button><div class="mono" style="font-size:30px;font-weight:600;flex:1;text-align:center">${fh(hv)} h</div><button class="btn go" data-a="bdStep" data-v="0.5" aria-label="+0.5" ${done ? 'disabled' : ''}>+</button></div></div>
-    <div class="kv"><span>${T('说明', 'Note')}</span><span>${esc(b.note || '—')}</span><span>${T('供应商', 'Supplier')}</span><span>${esc(m.supplier || '—')}</span><span>${T('本月故障', 'This month')}</span><span>${inMonth.length} ${T('次，已确认', 'times, confirmed')} ${fh(okH)}h</span>${b.confirmed_by ? `<span>${T('处理人', 'Handled by')}</span><span>${esc(pname(b.confirmed_by))}</span>` : ''}</div>
+    <div class="kv"><span>${T('说明', 'Note')}</span><span>${esc(b.note || '—')}</span><span>${T('供应商', 'Supplier')}</span><span>${esc(m.supplier || '—')}</span><span>${T('本月故障', 'This month')}</span><span>${inMonth.length} ${T('次，已确认', 'times, confirmed')} ${fh(okH)}h${S.bdMid === b.machine_id ? '' : ` · <button class="linkb" data-a="bdMach" data-v="${esc(b.machine_id)}">${T('看这台的全部故障', 'All for this machine')} →</button>`}</span>${b.confirmed_by ? `<span>${T('处理人', 'Handled by')}</span><span>${esc(pname(b.confirmed_by))}</span>` : ''}</div>
     ${done ? (isAdmin() || S.me.role === 'mechanic' ? `<div class="acts"><button class="btn" data-a="bdReopen" data-v="${esc(b.id)}">${T('重新处理', 'Reopen')}</button></div>` : '')
       : ['mechanic', 'admin'].includes(S.me.role) ? `<div class="acts"><button class="btn" data-a="bdRej" data-v="${esc(b.id)}">${t('rejectBd')}</button><button class="btn red" data-a="bdOk" data-v="${esc(b.id)}" ${b.end ? '' : 'disabled'}>${b.end ? `${T('确认扣除', 'Deduct')} ${fh(hv)} h` : T('等修好后确认', 'Confirm after repair')}</button></div>` : ''}`;
 }
@@ -791,7 +834,7 @@ function vMachines() {
   const q = S.mQ.toLowerCase();
   const all = S.machines, f = S.mFilter;
   const alerts = lpoAlerts();
-  const ms = (f === 'lpo' ? alerts : all).filter(m => (f === 'all' || f === 'lpo' || (f === 'on' ? mStatus(m) !== 'off' : mStatus(m) === 'off')) && (!q || `${m.reg} ${m.type} ${m.supplier} ${m.lpo}`.toLowerCase().includes(q)));
+  const ms = (f === 'lpo' ? alerts : all).filter(m => (f === 'all' || f === 'lpo' || (f === 'on' ? mStatus(m) !== 'off' : mStatus(m) === 'off')) && (!q || `${mText(m)} ${m.lpo}`.toLowerCase().includes(q)));
   if (!ms.find(m => m.id === S.mSel)) { S.mSel = ms[0] ? ms[0].id : ''; S.mDraft = null; }
   const C = { on: [T('在场', 'On site'), 'st-approved'], soon: [T('待进场', 'Coming'), 'st-open'], off: [T('已退场', 'Off hire'), 'st-none'] };
   let h = `<div class="toolbar">${seg('mFilter', f, [['on', `${T('在场', 'On site')} ${all.filter(m => mStatus(m) !== 'off').length}`], ['lpo', `${T('LPO 提醒', 'LPO alerts')}${alerts.length ? ' ' + alerts.length : ''}`], ['off', T('已退场', 'Off hire')], ['all', T('全部', 'All')]])}${searchBox('mq', S.mQ, T('搜索车牌、供应商、LPO', 'Search reg, supplier, LPO'))}<span class="sp"></span>
@@ -1171,6 +1214,8 @@ const A = {
   copyRemind: async () => { const txt = $('#remind').textContent; try { await navigator.clipboard.writeText(txt); toast(T('已复制', 'Copied')); } catch (e) { const r = document.createRange(); r.selectNodeContents($('#remind')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); toast(T('已选中，按 Ctrl+C 复制', 'Selected — press Ctrl+C')); } },
   /* 故障（机械调度员） */
   bdSel: v => { S.bdSel = v; S.paneOpen = true; render(); },
+  bdMach: v => { const m = mach(v); S.bdMid = v; S.bdQ = m ? m.reg : ''; S.bdFilter = 'all'; S.bdSel = ''; render(); },
+  bdClr: () => { S.bdQ = ''; S.bdMid = ''; S.bdSel = ''; if (S.bdFilter === 'all') S.bdFilter = 'todo'; render(); },
   bdT: (v, el) => { const b = byId(S.bds, v), f = el.dataset.f; pickTime(t('bdTime'), b[f], async x => { b[f] = x; delete S.bdH[b.id]; if (f === 'end' && x && b.status === 'open') b.status = 'pending'; render(); await save('breakdowns', b); }); },
   bdStep: v => { const b = byId(S.bds, S.bdSel), key = b.date + '_' + b.machine_id, base = S.bdTs[key] || { am: [...L.defaultBlocks.am], pm: [...L.defaultBlocks.pm], nt: ['', ''] }; const cur = S.bdH[b.id] ?? bdOverlap(b, base); S.bdH[b.id] = Math.max(0, r2(cur + +v)); render(); },
   bdOk: async v => {
@@ -1331,6 +1376,7 @@ document.addEventListener('input', e => {
   const el = e.target;
   if (el.id === 'bq') { S.bf.q = el.value; const g = $('#mgrid'); if (g) { render(); } return; }
   if (el.id === 'mq') { S.mQ = el.value; render(); return; }
+  if (el.id === 'bdq') { S.bdQ = el.value; S.bdMid = ''; render(); return; }
   if (el.id === 'bkq') { S.bkQ = el.value; render(); return; }
   if (el.id === 'bkaq') { S.bkAQ = el.value; render(); return; }
   if (el.id === 'pq') { S.pQ = el.value; render(); return; }
