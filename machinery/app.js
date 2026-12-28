@@ -1723,7 +1723,7 @@ const SCAN = window.SCAN = (() => {
       ${canScan() ? `<button class="ophero fix" data-a="bdFix" data-v="${esc(bd.id)}"><i>✓</i><b>${T('修好了', 'Fixed')}</b><small>${T('可以继续干活', 'Back to work')}</small></button>` : ''}`;
     else if (!cur) {
       const last = ts && (ts.segs || []).filter(s => s.to).sort((a, b) => mins(a.to) - mins(b.to)).pop();
-      h += `<div class="scidle"><b>${T('空闲', 'Free')}</b><small>${last ? T(`上一段 ${last.from}–${last.to} 给 ${pname(last.foreman)}`, `Last: ${last.from}–${last.to} for ${pname(last.foreman)}`) : T('今天还没开工', 'Not used today yet')}</small></div>`;
+      h += `<div class="scidle"><b>${last ? T('待命', 'Standby') : T('未开工', 'Not started')}</b><small>${last ? T(`上一段 ${last.from}–${last.to} 给 ${pname(last.foreman)}`, `Last: ${last.from}–${last.to} for ${pname(last.foreman)}`) : T('今天还没开工', 'Not used today yet')}</small></div>`;
       h += canScan() ? `<button class="ophero" data-a="scStep" data-v="zone"><i>▶</i><b>${T('开始工作', 'Start work')}</b><small>${T('然后选区域 → 工作内容', 'Then area → work')}</small></button>`
         : `<p class="hint c">${T('只有工长 / SE 可以扫码开始', 'Only foremen / SEs can start')}</p>`;
     } else if (mine) {
