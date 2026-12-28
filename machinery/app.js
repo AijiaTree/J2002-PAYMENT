@@ -227,6 +227,17 @@ function askText(title, cb, ph, val) {
   setTimeout(() => $('#atx') && $('#atx').focus(), 60);
 }
 
+/* ---------- 今天截至现在的计费小时（只算已经过去的上班时间） ---------- */
+const nowMin = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
+const hm2 = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+function blocksNow(ts) { const live = ts.date === today(), n = nowMin();
+  return ['am', 'pm', 'nt'].map(k => ts[k]).filter(x => x && x[0] && x[1]).map(([a, b]) => { let x = mins(a), y = mins(b); if (y < x) y += 1440; if (live) y = Math.min(y, n); return [x, y]; }).filter(([x, y]) => y > x); }
+const half = h => Math.floor(h * 2 + 1e-9) / 2;   /* 今天还在走的小时，按半小时往下取，和计费单位一致 */
+const grossNow = ts => !ts ? 0 : ts.date !== today() ? gross(ts) : half(blocksNow(ts).reduce((s, [x, y]) => s + (y - x) / 60, 0));
+/* 一段工作实际占了多少上班时间（扣午饭；今天还没结束的算到现在） */
+function segSoFar(ts, sg) { const a = mins(sg.from || '06:30'); let b = sg.to ? mins(sg.to) : (ts.date === today() ? nowMin() : 1440); if (b < a) b += 1440;
+  const h = blocksNow(ts).reduce((s, [x, y]) => s + Math.max(0, Math.min(b, y) - Math.max(a, x)) / 60, 0); return sg.to ? h : half(h); }
+
 /* ---------- 机械当前状态（看板用） ---------- */
 function mstate(m) {
   const ts = tsOf(m.id);
@@ -236,15 +247,15 @@ function mstate(m) {
   let st = 'idle';
   const run = has && SCAN.running(ts).length;
   if (bd) st = 'bd'; else if (run) st = 'work'; else if (has) st = 'done';
-  const g = hasRecord(ts) ? gross(ts) : 0, b = bdHours(S.bds, m.id, S.date);
-  return { st, ts, bd, sg, fm: sg ? owner(sg, m) : m.foreman, hours: hasRecord(ts) ? Math.max(0, r2(g - b)) : null };
+  const g = hasRecord(ts) ? gross(ts) : 0, gn = hasRecord(ts) ? grossNow(ts) : 0, b = bdHours(S.bds, m.id, S.date);
+  return { st, ts, bd, sg, fm: sg ? owner(sg, m) : m.foreman, hours: hasRecord(ts) ? Math.max(0, r2(gn - b)) : null, full: hasRecord(ts) ? Math.max(0, r2(g - b)) : null };
 }
-const SD = () => ({ work: ['s-work', T('工作中', 'Working')], bd: ['s-bd', T('故障', 'Breakdown')], done: ['s-done', T('空闲（今天用过）', 'Free (used today)')], idle: ['s-idle', T('今天没用', 'Unused today')] });
+const SD = () => ({ work: ['s-work', T('工作中', 'Working')], bd: ['s-bd', T('故障', 'Breakdown')], done: ['s-done', T('待命', 'Standby')], idle: ['s-idle', T('未开工', 'Not started')] });
 const sdot = st => `<span class="sdot ${SD()[st][0]}">${SD()[st][1]}</span>`;
 function monthStats(m) {
   const ym = S.date.slice(0, 7);
   const list = S.mts.filter(x => x.machine_id === m.id && hasRecord(x));
-  let h = 0; for (const x of list) h += Math.max(0, gross(x) - bdHours(S.bds, m.id, x.date));
+  let h = 0; for (const x of list) h += Math.max(0, grossNow(x) - bdHours(S.bds, m.id, x.date));
   const bd = S.bds.filter(b => b.machine_id === m.id && b.status === 'confirmed' && b.date.startsWith(ym)).reduce((s, b) => s + (+b.hours || 0), 0);
   return { h: r2(h), bd: r2(bd), amt: h * rateH(m) };
 }
@@ -255,17 +266,22 @@ function trackBar(ts, m, extraBd) {
   const isToday = ts.date === today(), now = isToday ? mins(nowHM(true)) : 99999;
   const bds = (extraBd || S.bds.filter(b => b.machine_id === m.id && b.date === ts.date && b.status !== 'rejected')).map(b => ({ a: mins(b.start), b: b.end ? mins(b.end) : Math.min(now, blocks[blocks.length - 1][1]), id: b.id })).filter(x => x.a != null);
   const segs = m.by_trip ? [] : sortedIdx(ts);
-  const cuts = [...segs.map(x => mins(x.sg.from)), ...bds.flatMap(x => [x.a, x.b]), now].filter(x => x != null);
+  const cuts = [...segs.flatMap(x => [mins(x.sg.from), x.sg.to ? mins(x.sg.to) : null]), ...bds.flatMap(x => [x.a, x.b]), now].filter(x => x != null);
   const live = !m.by_trip && isToday && ['open', 'returned'].includes(ts.status);
   const cls = x => {
     if (x > now) return { c: 'gp', k: 'fut', l: '' };
     const d = bds.find(q => x >= q.a && x < q.b); if (d) return { c: 'bd', k: 'bd' + d.id, l: 'B/D' };
     if (m.by_trip) { const n = (ts.segs || []).reduce((s, q) => s + (+q.n || 0), 0); return { c: 's1', k: 'trip', l: `${n} ${t('trips')}` }; }
+    if (segs.length && x < mins(segs[0].sg.from)) return { c: 'sb', k: 'sb0', l: T('待命', 'Standby') };
     let k = 0; segs.forEach((q, j) => { if (mins(q.sg.from) <= x) k = j; });
     const sg = segs[k] && segs[k].sg, last = k === segs.length - 1;
+    if (sg && sg.to && x >= mins(sg.to)) return { c: 'sb', k: 'sb' + k, l: T('待命', 'Standby') };
     return { c: live && last ? 'live' : (k % 2 ? 's2' : 's1'), k: 'sg' + k, l: sg ? zoneName(sg.zone).replace('Zone ', 'Z') + (live && last ? ' · ' + T('进行中', 'now') : '') : '' };
   };
   const out = []; let prev = null;
+  /* 迟到：上班时间到到场时间之间画成「未到场」，不计费 */
+  const d0 = mins(L.defaultBlocks.am[0]), arr = ts.arrive ? mins(ts.arrive) : null;
+  if (arr != null && arr > d0) { out.push({ c: 'na', k: 'na', l: T('未到场', 'Not on site'), w: Math.min(arr, blocks[0][0]) - d0 }); prev = Math.min(arr, blocks[0][0]); }
   for (const [a, b] of blocks) {
     if (prev != null && a > prev) out.push({ c: 'gp', k: 'gap' + a, l: '', w: a - prev });
     const pts = [...new Set([a, b, ...cuts.filter(x => x > a && x < b)])].sort((p, q) => p - q);
@@ -274,7 +290,7 @@ function trackBar(ts, m, extraBd) {
   }
   const hm = x => `${String(Math.floor(x / 60) % 24).padStart(2, '0')}:${String(x % 60).padStart(2, '0')}`;
   return `<div class="track" role="img" aria-label="${T('当天轨迹', 'Day track')}">${out.map(p => `<div class="${p.c}" style="flex:${p.w}" title="${esc(p.l)}">${p.w >= 50 ? esc(p.l) : ''}</div>`).join('')}</div>
-    <div class="trackx">${blocks.flatMap(x => x).map(hm).map(x => `<span>${x}</span>`).join('')}</div>`;
+    <div class="trackx">${[...(arr != null && arr > d0 ? [d0] : []), ...blocks.flatMap(x => x)].map(hm).map(x => `<span>${x}</span>`).join('')}</div>`;
 }
 
 /* ================= 现场看板 ================= */
@@ -293,33 +309,35 @@ function vBoard() {
   if (['mechanic', 'admin'].includes(S.me.role)) { const nc = SCAN.conflicts().length; if (nc) h += `<button class="lpoban" data-a="tab" data-v="bookd"><b>⚠ ${T('预约冲突', 'Booking clash')}</b><span>${T(`${nc} 处预约撞时间，等你协调`, `${nc} clashing bookings to arrange`)}</span><i>${T('去协调 ›', 'Arrange ›')}</i></button>`; }
   if (['mechanic', 'admin'].includes(S.me.role)) { const al = lpoAlerts(), ov = al.filter(m => U.lpoState(m).k === 'over').length;
     if (al.length) h += `<button class="lpoban ${ov ? 'red' : ''}" data-a="toLpo"><b>⚠ ${T('LPO 提醒', 'LPO alert')}</b><span>${[ov ? T(`${ov} 台已超期`, `${ov} overdue`) : '', al.length - ov ? T(`${al.length - ov} 台快到期`, `${al.length - ov} ending soon`) : ''].filter(Boolean).join(T('，', ', '))}：${al.slice(0, 4).map(m => esc(m.reg)).join('、')}${al.length > 4 ? ' …' : ''}</span><i>${T('去续签 ›', 'Extend ›')}</i></button>`; }
-  h += `<div class="kpis">${kpi(c('work'), T('工作中', 'Working'), 'ok', 'bfs', 'work', f.s === 'work')}${kpi(c('bd'), T('故障', 'Breakdown'), 'red', 'bfs', 'bd', f.s === 'bd')}${kpi(c('done'), T('空闲（今天用过）', 'Free (used)'), 'icon', 'bfs', 'done', f.s === 'done')}${kpi(c('idle'), T('今天没用', 'Unused today'), 'none', 'bfs', 'idle', f.s === 'idle')}</div>`;
+  h += `<div class="kpis">${kpi(c('work'), T('工作中', 'Working'), 'ok', 'bfs', 'work', f.s === 'work')}${kpi(c('bd'), T('故障', 'Breakdown'), 'red', 'bfs', 'bd', f.s === 'bd')}${kpi(c('done'), T('待命', 'Standby'), 'icon', 'bfs', 'done', f.s === 'done')}${kpi(c('idle'), T('未开工', 'Not started'), 'none', 'bfs', 'idle', f.s === 'idle')}</div>`;
   h += `<div class="filters"><div class="frow">${searchBox('bq', f.q, T('搜索车牌号或操作手', 'Search reg no. or operator'))}<span class="sp" style="flex:1"></span><span class="hint" style="margin:0" id="bcount">${T('显示', 'Showing')} ${list.length} / ${info.length}</span>${f.s || f.z || f.c || f.f || f.q ? `<button class="linkb" data-a="bfClear">${T('清除筛选', 'Clear filters')}</button>` : ''}</div>
     ${row('z', T('区域', 'Zone'), L.zones.map(z => [z.id, z.name]))}
     ${row('c', T('机型', 'Type'), L.mgroups.map(g => [g.id, L2(g)]))}
     ${row('f', T('工长', 'Foreman'), foremen().map(p => [p.id, p.name]))}</div>`;
-  h += `<div class="legend" style="margin:-4px 0 10px"><span><i class="l-work"></i>${T('工作中', 'Working')}</span><span><i class="l-bd"></i>${T('故障', 'Breakdown')}</span><span><i class="l-done"></i>${T('空闲（今天用过）', 'Free (used)')}</span><span><i class="l-idle"></i>${T('今天没用', 'Unused today')}</span></div>`;
+  h += `<div class="legend" style="margin:-4px 0 10px"><span><i class="l-work"></i>${T('工作中', 'Working')}</span><span><i class="l-bd"></i>${T('故障', 'Breakdown')}</span><span><i class="l-done"></i>${T('待命', 'Standby')}</span><span><i class="l-idle"></i>${T('未开工', 'Not started')}</span></div>`;
   h += `<div class="mgrid" id="mgrid">${boardCards(list)}</div><p class="hint">${T('点卡片在右侧查看资料 · 每分钟自动刷新', 'Tap a card to see details · refreshes every minute')}</p>`;
   return page(h, boardPane(info.find(i => i.m.id === S.bsel)));
 }
 function boardCards(list) {
-  return list.map(({ m, st, sg, bd, fm, hours, ts }) => `<button class="mcard k-${st} ${m.id === S.bsel ? 'sel' : ''}" data-a="bsel" data-v="${esc(m.id)}">
+  return list.map(({ m, st, sg, bd, fm, hours, full, ts }) => `<button class="mcard k-${st} ${m.id === S.bsel ? 'sel' : ''}" data-a="bsel" data-v="${esc(m.id)}">
     <span class="t"><b>${esc(m.reg)}</b>${sdot(st)}</span><span class="n">${esc(m.type)}${m.capacity ? ' · ' + esc(m.capacity) : ''}</span>
-    <span class="l">${bd ? `${T('故障', 'B/D')} ${T('自', 'since')} ${esc(bd.start)}${sg ? ' · ' + esc(zoneName(sg.zone)) : ''}` : sg ? `${esc(zoneName(sg.zone))} · ${m.by_trip ? `${(ts.segs || []).reduce((s, x) => s + (+x.n || 0), 0)} ${t('trips')}` : `${T('自', 'since')} ${esc(sg.from || '')}`} · ${esc(pname(fm))}` : ts && ts.status === 'idle' ? t('st_idle') : t('noRecord')}</span>
-    <span class="f"><span>${esc(opName(m))}</span><b>${hours != null ? fh(hours) + 'h' : '–'}</b></span></button>`).join('') || `<p class="empty" style="grid-column:1/-1">${t('empty')}</p>`;
+    <span class="l">${bd ? `${T('故障', 'B/D')} ${T('自', 'since')} ${esc(bd.start)}${sg ? ' · ' + esc(zoneName(sg.zone)) : ''}` : sg ? `${esc(zoneName(sg.zone))} · ${m.by_trip ? `${(ts.segs || []).reduce((s, x) => s + (+x.n || 0), 0)} ${t('trips')}` : st === 'done' && sg.to ? `${esc(sg.from || '')}–${esc(sg.to)} ${T('干完', 'done')}` : `${T('自', 'since')} ${esc(sg.from || '')}`} · ${esc(pname(fm))}` : ts && ts.status === 'idle' ? t('st_idle') : t('noRecord')}</span>
+    <span class="f"><span>${esc(opName(m))}</span><b title="${esc(full != null && ts && ts.date === today() ? T(`今天已计 ${fh(hours)}h，按全天预计 ${fh(full)}h`, `${fh(hours)}h so far, ${fh(full)}h for the full day`) : '')}">${hours != null ? fh(hours) + 'h' : '–'}</b></span></button>`).join('') || `<p class="empty" style="grid-column:1/-1">${t('empty')}</p>`;
 }
 function boardPane(i) {
   if (!i) return `<p class="hint">${t('empty')}</p>`;
-  const { m, st, ts, sg, bd, fm } = i, ms = monthStats(m), hrs = hasRecord(ts) ? calc(ts, m) : [];
+  const { m, st, ts, sg, bd, fm, hours, full } = i, ms = monthStats(m), hrs = hasRecord(ts) ? calc(ts, m) : [], live = ts && ts.date === today();
   const recent = S.bds.filter(b => b.machine_id === m.id && b.status !== 'rejected').sort((a, b) => (b.date + b.start).localeCompare(a.date + a.start)).slice(0, 4);
   return `<div class="pane-h"><span>${T(T('机械资料', 'Machine details'), 'Machine details')}</span><span>${esc(grpName(mgroup(m)))}</span></div>
     <div class="dtop"><div><div class="big">${esc(m.reg)}</div><div class="sub">${esc(m.type)} ${esc(m.capacity || '')}</div></div>${sdot(st)}</div>
-    ${sg ? `<div class="pcard"><div class="lbl" style="margin:0">${T('现在在', 'Now at')}</div><div style="font-size:20px;font-weight:600">${esc(zoneName(sg.zone))}</div><div class="hint" style="margin:0">${m.by_trip ? '' : `${T('自', 'since')} ${esc(sg.from || '')} · `}${esc(pname(fm))} ${T('叫的', 'called')}</div></div>` : `<div class="pcard hint" style="margin:0">${ts && ts.status === 'idle' ? t('st_idle') : t('noRecord')}</div>`}
+    ${sg && st === 'done' && !m.by_trip ? `<div class="pcard"><div class="lbl" style="margin:0">${live ? T('现在待命，上一段在', 'Standby now · last job at') : T('最后一段在', 'Last job at')}</div><div style="font-size:20px;font-weight:600">${esc(zoneName(sg.zone))}</div><div class="hint" style="margin:0">${esc(sg.from || '')}–${esc(sg.to || '')} ${T('干完', 'done')} · ${esc(pname(fm))} ${T('叫的', 'called')}</div></div>`
+    : sg ? `<div class="pcard"><div class="lbl" style="margin:0">${T('现在在', 'Now at')}</div><div style="font-size:20px;font-weight:600">${esc(zoneName(sg.zone))}</div><div class="hint" style="margin:0">${m.by_trip ? '' : `${T('自', 'since')} ${esc(sg.from || '')} · `}${esc(pname(fm))} ${T('叫的', 'called')}</div></div>` : `<div class="pcard hint" style="margin:0">${ts && ts.status === 'idle' ? t('st_idle') : t('noRecord')}</div>`}
     ${hasRecord(ts) ? `<div><div class="lbl">${T('今天的轨迹', "Today's track")}</div>${trackBar(ts, m)}</div>
-      <div style="font-size:13px">${liveSegs(ts, m).map(({ sg: x, i: j }) => `<div style="display:grid;grid-template-columns:52px 1fr auto;gap:8px;padding:3px 0"><span class="mono mut">${m.by_trip ? x.n + t('trips') : esc(x.from || '')}</span><span>${esc(zoneName(x.zone))} · ${esc(pname(owner(x, m)))}${x.cat ? ' · ' + esc(U.catLabel(x)) : ''}</span><b class="mono">${fh(hrs[j] ? hrs[j].h : 0)}h</b></div>`).join('')}</div>` : ''}
+      <div style="font-size:13px">${liveSegs(ts, m).map(({ sg: x, i: j }) => `<div style="display:grid;grid-template-columns:${live ? 96 : 52}px 1fr auto;gap:8px;padding:3px 0"><span class="mono mut">${m.by_trip ? x.n + t('trips') : esc(x.from || '') + (live ? '–' + esc(x.to || T('现在', 'now')) : '')}</span><span>${esc(zoneName(x.zone))} · ${esc(pname(owner(x, m)))}${x.cat ? ' · ' + esc(U.catLabel(x)) : ''}</span><b class="mono">${fh(live && !m.by_trip ? r2(segSoFar(ts, x)) : hrs[j] ? hrs[j].h : 0)}h</b></div>`).join('')}</div>
+      ${live && full != null ? `<div class="pcard" style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:10px 12px"><span><b class="mono" style="font-size:20px">${fh(hours)}h</b> <span class="mut" style="font-size:12px">${T('今天截至现在已计', 'so far today')}</span></span><span class="mut" style="font-size:12px">${T('按全天预计', 'full day')} <b class="mono" style="color:var(--ink)">${fh(full)}h</b>${T('（空档也计费）', ' (gaps billable)')}</span></div>` : ''}` : ''}
     <div class="pgrid"><div class="pcard"><b>${fh(ms.h)}</b><span>${T('本月计费工时', 'Hours this month')}</span></div><div class="pcard"><b class="${ms.bd ? 'red' : ''}">${fh(ms.bd)}</b><span>${T('本月故障小时', 'B/D this month')}</span></div><div class="pcard"><b>${money(ms.amt)}</b><span>${T('本月金额 AED', 'Amount AED')}</span></div></div>
     <div class="kv"><span>${t('operator')}</span><span>${esc(opName(m))}</span><span>${T('默认工长', 'Default foreman')}</span><span>${esc(pname(m.foreman))}</span><span>${T('供应商', 'Supplier')}</span><span>${esc(m.supplier || '—')}</span>
-      <span>LPO</span><span><span class="mono">${esc(m.lpo || '—')}</span>${m.lpo_to ? ` <small class="mut">→ ${esc(m.lpo_to)}</small>` : ''} ${lpoChip(m)}</span><span>${T('租赁', 'Hire')}</span><span>${hireName(m.hire)} ${money(+m.rate || 0)} AED · ${rateH(m).toFixed(2)} AED/h</span><span>${T('工时单', 'Timesheet')}</span><span>${t('st_' + ((ts && ts.status) || 'none'))}</span></div>
+      <span>LPO</span><span><span class="mono">${esc(m.lpo || '—')}</span>${m.lpo_to ? ` <small class="mut">→ ${esc(m.lpo_to)}</small>` : ''} ${lpoChip(m)}</span><span>${T('租赁', 'Hire')}</span><span>${hireName(m.hire)} ${money(+m.rate || 0)} AED · ${rateH(m).toFixed(2)} AED/h</span><span>${T('工时单', 'Timesheet')}</span><span>${t('st_' + ((ts && ts.status) || 'none'))}</span>${arriveRow(ts, m)}</div>
     ${recent.length ? `<div><div class="lbl">${T('近期故障', 'Recent breakdowns')}</div>${recent.map(b => `<div style="display:flex;justify-content:space-between;font-size:13px;padding:3px 0"><span>${esc(b.date.slice(5))} ${esc(L2(L.bdParts.find(p => p.id === b.part)))} ${esc(b.start)}–${esc(b.end || '…')}</span><span class="${b.status === 'confirmed' ? 'okc' : b.status === 'open' ? 'red' : 'ambc'}">${b.status === 'confirmed' ? `${T('已确认', 'confirmed')} ${fh(b.hours)}h` : t('bd_' + b.status)}</span></div>`).join('')}</div>` : ''}
     <div class="acts">${isBoss() ? `<button class="btn go" data-a="toApprove" data-v="${esc(m.id)}">${T('打开工时单', 'Open timesheet')}</button>` : ''}${(TABS[S.me.role] || []).includes('export') ? `<button class="btn" data-a="toMonth" data-v="${esc(m.id)}">${T('本月记录', 'This month')}</button>` : ''}</div>`;
 }
@@ -610,7 +628,7 @@ function vApprove() {
   let h = `<div class="toolbar">${dateNav()}${seg('apFilter', S.apFilter, [['todo', `${t('toApprove')} ${c('checked') + c('submitted') + c('returned')}`], ['all', `${t('all')} ${all.length}`]])}<span class="sp"></span>
     ${S.apSel.size && !lockedDay ? `<button class="btn go" data-a="apSelOk">${t('approveSel')} (${S.apSel.size})</button>` : ''}${checked.length && !lockedDay ? `<button class="btn" data-a="apAll">${t('approveAll')} (${checked.length})</button>` : ''}</div>`;
   if (lockedDay) h += `<div class="warn" style="margin-bottom:12px">${T('这个月已锁定，改动需要管理员解锁', 'This month is locked. Ask the admin to unlock it.')}</div>`;
-  h += `<div class="kpis">${kpi(c('checked'), T('待 SE 审核', 'Waiting for SE'), 'vio')}${kpi(c('open') + c('submitted') + c('returned'), T('使用中（还没结束）', 'In use'), 'amb')}${kpi(c('none'), T('没人扫码', 'Not scanned'), 'icon')}${kpi(c('approved'), T('已审核', 'Approved'), 'ok')}</div>`;
+  h += `<div class="kpis">${kpi(c('checked'), T('待 SE 审核', 'Waiting for SE'), 'vio')}${kpi(c('open') + c('submitted') + c('returned'), T('使用中（还没结束）', 'In use'), 'amb')}${kpi(c('none'), T('未开工', 'Not started'), 'icon')}${kpi(c('approved'), T('已审核', 'Approved'), 'ok')}</div>`;
   if (!ms.length) h += `<p class="empty">${t('empty')}</p>`;
   else if (wide()) {
     h += `<div class="tblw"><table class="tbl"><thead><tr><th></th><th>${t('machine')}</th><th>${t('statusCol')}</th><th>${t('timesCol')}</th><th class="n">${t('total')}</th><th class="n">B/D</th><th class="n">${t('net')}</th><th>${T('分段（时间 · 位置 · 工作类别 · 叫机械的工长）', 'Segments (time · place · work · foreman)')}</th></tr></thead><tbody>
@@ -648,7 +666,7 @@ function approvePane(m) {
       <div class="r2"><b>${esc(zoneName(sg.zone))}</b> · ${sg.cat ? esc(U.catLabel(sg)) : `<span class="red">${T('未选工作类别', 'no work type')}</span>`}${sg.road ? ` <span class="mut">· ${esc(sg.road + (sg.part ? ' ' + sg.part : ''))}</span>` : ''}</div>
       <div class="r3"><span>${T('工长', 'Foreman')}：<b>${esc(pname(owner(sg, m)))}</b></span><span class="${sg.ok_by ? 'okc' : 'ambc'}">${sg.ok_by ? '✓ ' + (sg.ok_by === owner(sg, m) ? T('已核对', 'checked') : T(`${pname(sg.ok_by)} 代确认`, `confirmed by ${pname(sg.ok_by)}`)) : T('待核对', 'to check')}</span></div></div>`).join(''))(segSpans(ts))}</div>
     <div class="kv"><span>${T('故障', 'B/D')}</span><span>${bdl.length ? bdl.map(b => `${esc(b.start)}–${esc(b.end || '…')} ${esc(L2(L.bdParts.find(p => p.id === b.part)))} · ${b.status === 'confirmed' ? T('已确认', 'confirmed') + ' ' + fh(b.hours) + 'h' : t('bd_' + b.status)}`).join('<br>') : T('无', 'None')}</span>
-      <span>${T('超时原因', 'Overtime')}</span><span>${ts.ot ? t(ts.ot) : '—'}</span><span>${T('提交时间', 'Submitted')}</span><span>${esc(fmtAt(ts.submitted_at) || '—')}</span>
+      ${arriveRow(ts, m)}<span>${T('超时原因', 'Overtime')}</span><span>${ts.ot ? t(ts.ot) : '—'}</span><span>${T('提交时间', 'Submitted')}</span><span>${esc(fmtAt(ts.submitted_at) || '—')}</span>
       ${ts.backfill ? `<span>${T('补录', 'Back-fill')}</span><span>${esc(backfillTxt(ts))}</span>` : ''}${ts.status === 'returned' ? `<span>${t('returnedWhy')}</span><span class="red">${esc(ts.return_reason || '')}</span>` : ''}</div>
     ${(ts.log || []).length ? `<div><div class="lbl">${T('修改记录', 'History')}</div><div class="pcard loglist">${ts.log.slice().reverse().slice(0, 8).map(l => `<div><span>${esc(fmtAt(l.at))}</span><span>${esc(l.x)} · ${esc(pname(l.by))}</span></div>`).join('')}</div></div>` : ''}`;
   if (lockedDay) h += `<div class="warn">${T('本月已锁定', 'Month locked')}</div>`;
@@ -1332,8 +1350,27 @@ const A = {
     });
     draw();
   },
+  arrive: v => { const ts = tsOf(v); if (!ts) return;
+    const first = (ts.segs || []).map(sg => sg.from).filter(Boolean).sort()[0];
+    pickTime(T('实际到场时间（操作手到场）', 'Actual arrival (operator on site)'), ts.arrive || L.defaultBlocks.am[0], async x => { if (!x) return;
+      if (first && mins(x) > mins(first)) return toast(T(`${first} 已经有工长扫码开工，到场时间不能晚于 ${first}`, `A foreman started it at ${first}; arrival can't be later`));
+      setArrive(ts, x); render(); await save('timesheets', ts, T('已更新到场时间', 'Arrival updated')); }); },
   unlockMonth: v => { if (!confirm(`${T('解锁', 'Unlock')} ${v}？`)) return; L.locked = (L.locked || []).filter(x => x !== v); saveSettings(T('已解锁', 'Unlocked')); }
 };
+/* 到场时间：默认上班时间；迟到的改成实际到场，计费从到场开始 */
+function setArrive(ts, v) {
+  const d = L.defaultBlocks, d0 = d.am[0], old = ts.arrive || d0;
+  const late = v && mins(v) > mins(d0);
+  ts.arrive = late ? v : '';
+  const amEnd = ts.am[1] || d.am[1], pmStart = (ts.pm[0] && mins(ts.pm[0]) > mins(d.pm[0]) && ts.pm_late) ? d.pm[0] : ts.pm[0];
+  ts.am = [d0, amEnd]; ts.pm = [pmStart || d.pm[0], ts.pm[1] || d.pm[1]]; delete ts.pm_late;
+  if (late) { if (mins(v) < mins(amEnd)) ts.am[0] = v; else { ts.am = ['', '']; if (mins(v) > mins(ts.pm[0])) { ts.pm[0] = v; ts.pm_late = true; } } }
+  addLog(ts, late ? T(`到场时间改为 ${v}（原 ${old}）`, `Arrival set to ${v} (was ${old})`) : T(`到场时间改回 ${d0}`, `Arrival reset to ${d0}`));
+}
+const lateH = ts => ts && ts.arrive ? Math.max(0, (mins(ts.arrive) - mins(L.defaultBlocks.am[0])) / 60) : 0;
+const arriveRow = (ts, m) => { if (!ts || !hasRecord(ts)) return '';
+  const can = ['mechanic', 'admin', 'se'].includes(S.me.role) && ts.status !== 'approved' && !(L.locked || []).includes(ts.date.slice(0, 7));
+  return `<span>${T('到场时间', 'Arrived')}</span><span><b class="mono">${esc(ts.arrive || L.defaultBlocks.am[0])}</b>${ts.arrive ? ` <span class="chip bd-open">${T(`迟到 ${fh(lateH(ts))}h，不计费`, `late ${fh(lateH(ts))}h, not paid`)}</span>` : ` <span class="mut">${T('按时', 'on time')}</span>`}${can ? ` <button class="linkb" data-a="arrive" data-v="${esc(m.id)}">${T('改', 'Edit')}</button>` : ''}</span>`; };
 function approve(ts) { ts.status = 'approved'; ts.se_id = S.me.id; ts.approved_at = new Date().toISOString(); addLog(ts, T('审核通过', 'Approved')); }
 function timeEdit(ts, f) {
   const [k, i] = f.split('.');
@@ -1533,15 +1570,15 @@ window.DEMO = {
       mk(d0, '79190', 'open', [{ from: '06:30', zone: 'P4A', foreman: 'rizwan' }, { from: '14:00', zone: 'P3B', foreman: 'nabeel' }]),
       mk(d0, '18273', 'open', [{ from: '06:30', zone: 'Z01', foreman: 'cao' }]),
       mk(d0, '92934', 'open', [{ zone: 'Z01', foreman: 'cao', n: 3 }, { zone: 'STORE', foreman: 'nabeel', n: 1 }]),
-      mk(d0, '16714', 'open', [{ from: '06:30', zone: 'PRECAST', foreman: 'cao' }]),
-      mk(d0, '32560', 'open', [{ from: '07:00', zone: 'Z02', foreman: 'rizwan' }]),
-      mk(d0, '11742', 'submitted', [{ from: '06:30', zone: 'STORE', foreman: 'cao' }]),
-      mk(d0, '81317', 'open', [{ from: '09:30', zone: 'P4A', foreman: 'rizwan' }]),
+      mk(d0, '16714', 'open', [{ from: '06:30', to: '12:00', zone: 'PRECAST', foreman: 'cao' }]),
+      mk(d0, '32560', 'open', [{ from: '07:00', to: '10:30', zone: 'Z02', foreman: 'rizwan' }]),
+      mk(d0, '11742', 'open', [{ from: '06:30', to: '08:30', zone: 'STORE', foreman: 'cao' }]),
+      mk(d0, '81317', 'open', [{ from: '07:30', to: '11:30', zone: 'P4A', foreman: 'rizwan' }]),
       mk(d0, '18173', 'open', [{ from: '10:00', zone: 'PRECAST', foreman: 'cao' }]),
       mk(d0, 'SW-214', 'open', [{ from: '06:30', zone: 'Z02', foreman: 'rizwan' }]),
-      mk(d0, 'SW-215', 'open', [{ from: '06:30', zone: 'Z02', foreman: 'nabeel' }]),
-      mk(d0, 'SG-266', 'open', [{ from: '06:30', zone: 'STORE', foreman: 'rizwan' }]),
-      mk(d0, 'SB-19', 'checked', [{ from: '06:30', zone: 'PRECAST', ...ok('cao', 'OTHER', { catNote: '钢筋加工' }) }]),
+      mk(d0, 'SW-215', 'open', [{ from: '06:30', to: '09:00', zone: 'Z02', foreman: 'nabeel' }]),
+      mk(d0, 'SG-266', 'open', [{ from: '08:30', zone: 'STORE', foreman: 'rizwan' }], { arrive: '08:00', am: ['08:00', '11:30'] }),
+      mk(d0, 'SB-19', 'open', [{ from: '06:30', to: '09:00', zone: 'PRECAST', ...ok('cao', 'OTHER', { catNote: '钢筋加工' }) }]),
       mk(d1, '29768', 'checked', [{ from: '06:30', zone: 'Z02', ...ok('nabeel', '1016-SWD-02') }, { from: '13:00', zone: 'Z02', ...ok('nabeel', '1016-EW-01') }]),
       mk(d1, '92934', 'checked', [{ zone: 'Z01', ...ok('cao', '3014-7-P'), n: 3 }, { zone: 'STORE', ...ok('nabeel', '3014-6-P'), n: 1 }]),
       mk(d1, '11742', 'checked', [{ from: '06:30', zone: 'STORE', ...ok('cao', '3014-6-P') }]),
@@ -1573,13 +1610,17 @@ window.DEMO = {
       { id: 'bd_demo4', machine_id: '29768', date: d1, start: '09:00', end: '10:00', part: 'hydraulic', note: '', photo: '', reported_by: 'saifoor', status: 'confirmed', hours: 1, confirmed_by: 'mech', created_at: iso }
     ];
     for (const b of bds) await DB.put('breakdowns', b);
+    localStorage.setItem('mts_demo_day', d0); localStorage.setItem('mts_demo_v', DEMO_V);
   },
   /* 演示数据改成扫码填报的样子：每段有开始 / 结束，工长自己报的段就是已确认；还在用的保持进行中 */
   norm(ts, keepRunning) {
     const m = SEED.machines.find(y => y.id === ts.machine_id) || {}, end = ts.pm[1] || '18:00', segs = (ts.segs || []).slice().sort((a, b) => mins(a.from || '06:30') - mins(b.from || '06:30'));
     const CATS = ['1016-SWD-02', '1016-SEW-02', '1016-RP-02', '3014-6-P', '1016-EW-01', '1016-ELE-01'];
     segs.forEach((sg, k) => { sg.foreman = sg.foreman || m.foreman || 'cao'; if (!sg.cat && ts.machine_id !== '18273') sg.cat = CATS[(k + ts.machine_id.length) % CATS.length]; sg.from = sg.from || ts.am[0] || '06:30'; sg.ok_by = sg.ok_by || sg.foreman; sg.ok_at = sg.ok_at || new Date().toISOString();
-      const nx = segs[k + 1]; sg.to = nx ? (nx.from || end) : (keepRunning ? undefined : end); if (sg.to === undefined) delete sg.to; });
+      const nx = segs[k + 1]; sg.to = nx ? (nx.from || end) : (sg.to || (keepRunning ? undefined : end)); if (sg.to === undefined) delete sg.to; });
+    /* 今天的演示：还没到时间的段不显示，结束时间还没到的段算正在干 */
+    if (ts.date === today()) { const n = nowMin(); while (segs.length > 1 && mins(segs[segs.length - 1].from) > n) segs.pop();
+      const last = segs[segs.length - 1]; if (last && last.to && mins(last.to) > n && mins(last.from) <= n) { delete last.to; keepRunning = true; } }
     ts.segs = segs;
     ts.status = keepRunning && segs.some(sg => !sg.to) ? 'open' : ts.status === 'approved' ? 'approved' : segs.length ? 'checked' : ts.status;
     return ts;
@@ -1986,10 +2027,14 @@ const SCAN = window.SCAN = (() => {
   return { view, vBook, vBookDisp, vMine, actions, autoClose, conflicts, running, curSeg, zhType, typeLabel, bookChip };
 })();
 
+/* 演示数据的版本：改了演示数据就加一，旧数据会在打开时自动重新生成 */
+const DEMO_V = '4';
 (async () => {
   if (DB.broken) { $('#app').innerHTML = `<div class="err">${T('连不上数据库（网络问题或数据库组件没加载）。请检查网络后刷新页面。', 'Cannot reach the database. Check the network and reload.')}</div><button class="btn go wide" onclick="location.reload()">${t('refresh')}</button>`; return; }
   if (!DB.live) { const b = $('#demo'); b.hidden = false; b.textContent = t('demo'); }
   try { await DB.restore(); } catch (e) { console.error(e); }
+  /* 演示：换了一天，自动把今天和昨天的演示数据重新生成，看板不会全是「未开工」 */
+  if (!DB.live) { const dd = localStorage.getItem('mts_demo_day'); if (dd && (dd !== today() || localStorage.getItem('mts_demo_v') !== DEMO_V)) { try { await DEMO.fill(); } catch (e) { console.error(e); } } }
   start();
 })();
 }
