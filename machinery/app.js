@@ -306,6 +306,9 @@ function vBoard() {
   const row = (k, label, opts) => `<div class="frow"><span>${label}</span><button class="fchip ${!f[k] ? 'on' : ''}" data-a="bf" data-k="${k}" data-v="">${T('全部', 'All')} <i>${info.filter(i => ok(i, k)).length}</i></button>${opts.map(([v, l]) => { const n = cnt(k, v); return `<button class="fchip ${f[k] === v ? 'on' : ''}" data-a="bf" data-k="${k}" data-v="${esc(v)}" ${n || f[k] === v ? '' : 'disabled'}>${l} <i>${n}</i></button>`; }).join('')}</div>`;
   const c = st => info.filter(i => i.st === st).length;
   let h = `<div class="toolbar">${dateNav()}<span class="sp"></span><span class="hint" style="margin:0"><span class="dot" style="background:var(--ok)"></span> ${T('实时', 'Live')} · ${esc(S.loadedAt)} ${T('更新', 'updated')}</span><button class="btn" data-a="refresh">${t('refresh')}</button></div>`;
+  if (['mechanic', 'admin'].includes(S.me.role) && S.date === today()) { const ov = SCAN.overUses(S.date), ns = SCAN.noShows(), short = x => String(x).replace(/^Mr\.\s*/, '');
+    if (ov.length) h += `<div class="lpoban vio"><b>⇄ ${T('使用冲突', 'Booking overridden')}</b><span>${ov.map(x => esc(T(`${short(pname(x.sg.foreman))} 占用了 ${short(pname(x.sg.over.by))} ${x.sg.over.from}–${x.sg.over.to} 的 ${(x.m || {}).reg}${x.sg.over.reason ? '（' + x.sg.over.reason + '）' : ''}`, `${short(pname(x.sg.foreman))} used ${short(pname(x.sg.over.by))}'s ${(x.m || {}).reg} booking ${x.sg.over.from}–${x.sg.over.to}`))).join('；')}</span></div>`;
+    if (ns.length) h += `<button class="lpoban amb" data-a="tab" data-v="bookd"><b>⏱ ${T('预约未使用', 'Booking not used')}</b><span>${ns.map(b => esc(T(`${short(pname(b.by))} 约了 ${(mach(b.machine_id) || {}).reg} ${b.from}–${b.to}，还没扫码`, `${short(pname(b.by))} booked ${(mach(b.machine_id) || {}).reg} ${b.from}–${b.to}, not scanned`))).join('；')}</span><i>${T('看预约 ›', 'Bookings ›')}</i></button>`; }
   if (['mechanic', 'admin'].includes(S.me.role)) { const nc = SCAN.conflicts().length; if (nc) h += `<button class="lpoban" data-a="tab" data-v="bookd"><b>⚠ ${T('预约冲突', 'Booking clash')}</b><span>${T(`${nc} 处预约撞时间，等你协调`, `${nc} clashing bookings to arrange`)}</span><i>${T('去协调 ›', 'Arrange ›')}</i></button>`; }
   if (['mechanic', 'admin'].includes(S.me.role)) { const al = lpoAlerts(), ov = al.filter(m => U.lpoState(m).k === 'over').length;
     if (al.length) h += `<button class="lpoban ${ov ? 'red' : ''}" data-a="toLpo"><b>⚠ ${T('LPO 提醒', 'LPO alert')}</b><span>${[ov ? T(`${ov} 台已超期`, `${ov} overdue`) : '', al.length - ov ? T(`${al.length - ov} 台快到期`, `${al.length - ov} ending soon`) : ''].filter(Boolean).join(T('，', ', '))}：${al.slice(0, 4).map(m => esc(m.reg)).join('、')}${al.length > 4 ? ' …' : ''}</span><i>${T('去续签 ›', 'Extend ›')}</i></button>`; }
@@ -1574,7 +1577,7 @@ window.DEMO = {
       mk(d0, '32560', 'open', [{ from: '07:00', to: '10:30', zone: 'Z02', foreman: 'rizwan' }]),
       mk(d0, '11742', 'open', [{ from: '06:30', to: '08:30', zone: 'STORE', foreman: 'cao' }]),
       mk(d0, '81317', 'open', [{ from: '07:30', to: '11:30', zone: 'P4A', foreman: 'rizwan' }]),
-      mk(d0, '18173', 'open', [{ from: '10:00', zone: 'PRECAST', foreman: 'cao' }]),
+      mk(d0, '18173', 'open', [{ from: '10:00', zone: 'PRECAST', foreman: 'cao', over: { bk: 'bk_demo12', by: 'rizwan', from: '09:00', to: '15:00', reason: '吊预制件，急用，打电话 Rizwan 没接' } }]),
       mk(d0, 'SW-214', 'open', [{ from: '06:30', zone: 'Z02', foreman: 'rizwan' }]),
       mk(d0, 'SW-215', 'open', [{ from: '06:30', to: '09:00', zone: 'Z02', foreman: 'nabeel' }]),
       mk(d0, 'SG-266', 'open', [{ from: '08:30', zone: 'STORE', foreman: 'rizwan' }], { arrive: '08:00', am: ['08:00', '11:30'] }),
@@ -1594,13 +1597,16 @@ window.DEMO = {
     for (const x of list) await DB.put('timesheets', x);
     /* 预约：今天到后天，含两处冲突 */
     const d2 = shift(d0, 1), d3 = shift(d0, 2), at = (h, d = 0) => shift(d0, d - 1) + 'T' + h + ':00.000Z';
+    /* 今天的演示预约跟着现在的时间走（整点，限制在上班时间内），什么时候打开都能看到 */
+    const rel = dm => { const n = new Date(), v = Math.max(390, Math.min(1080, Math.floor((n.getHours() * 60 + n.getMinutes() + dm) / 60) * 60)); return String(Math.floor(v / 60)).padStart(2, '0') + ':' + String(v % 60).padStart(2, '0'); };
     const bk = (id, mid, date, from, to, zone, by, st, a, cat = '') => ({ id: 'bk_demo' + id, machine_id: mid, date, from, to, zone, cat, by, at: a, status: st });
     const books = [
       bk(1, '29768', d0, '07:00', '10:00', 'Z01', 'nabeel', 'ok', at('08:00', -1), '1016-SEW-01'), bk(2, '29768', d0, '13:00', '17:00', 'P3B', 'mao', 'ok', at('09:00', -1)),
       bk(3, '79190', d0, '08:00', '12:00', 'Z02', 'cao', 'ok', at('10:00', -1), '1016-SWD-02'), bk(4, '29768', d2, '06:30', '11:30', 'P4A', 'rizwan', 'ok', at('13:05', 0), '1016-EW-01'),
       bk(5, '29768', d2, '09:00', '12:00', 'Z02', 'cao', 'wait', at('11:58', 1), '1016-SEW-02'), bk(6, '79190', d3, '06:30', '12:00', 'Z01', 'nabeel', 'ok', at('04:12', 1), '1016-EW-01'),
       bk(7, '79190', d3, '10:00', '14:00', 'P4A', 'rizwan', 'wait', at('10:40', 1), '3014-6-P'), bk(8, '79190', d2, '08:00', '18:00', 'P3B', 'mao', 'ok', at('06:00', 1)),
-      bk(9, '16714', d2, '13:00', '17:00', 'Z02', 'cao', 'ok', at('07:30', 1)), bk(10, '18273', d3, '07:00', '11:00', 'Z01', 'nabeel', 'ok', at('09:10', 1))
+      bk(9, '16714', d2, '13:00', '17:00', 'Z02', 'cao', 'ok', at('07:30', 1)), bk(10, '18273', d3, '07:00', '11:00', 'Z01', 'nabeel', 'ok', at('09:10', 1)),
+      bk(11, 'SW-217', d0, rel(-120), rel(180), 'Z01', 'nabeel', 'ok', at('15:20', -1)), bk(12, '18173', d0, '09:00', '15:00', 'P4A', 'rizwan', 'ok', at('16:40', -1)), bk(13, '16714', d0, rel(-60), rel(180), 'Z02', 'cao', 'ok', at('18:10', -1), '1016-EW-01')
     ];
     for (const b of books) await DB.put('bookings', b);
     const bds = [
@@ -1705,6 +1711,30 @@ const SCAN = window.SCAN = (() => {
   }
 
   /* ---------- 扫码页 ---------- */
+  /* 扫码那一刻，这台机械和预约的关系 */
+  const bkLive = b => b && b.status !== 'cancelled';
+  function bkCtx(m, ts) {
+    const d = today(), n = mins(nowHM()), me = S.me && S.me.id;
+    const bs = (S.books || []).filter(b => bkLive(b) && b.machine_id === m.id && b.date === d);
+    const at = b => mins(b.from) <= n && n < mins(b.to);
+    return { myNow: bs.find(b => b.by === me && at(b)), otherNow: bs.find(b => b.by !== me && at(b)),
+      soon: bs.filter(b => b.by !== me && mins(b.from) > n && mins(b.from) - n <= 60).sort((a, b) => a.from.localeCompare(b.from))[0],
+      of: who => bs.find(b => b.by === who && at(b)) };
+  }
+  const callBtns = who => { const p = S.people.find(x => x.id === who) || {}, wa = waNo(p.phone);
+    return p.phone ? `<div class="sccall"><a class="btn" href="tel:${esc(String(p.phone).replace(/\s/g, ''))}">☎ ${T('打电话给', 'Call')} ${esc(short(pname(who)))}</a>${wa ? `<a class="btn wa" href="https://wa.me/${wa}" target="_blank" rel="noopener">WhatsApp</a>` : ''}</div>` : ''; };
+  /* 占用别人预约的记录（看板「使用冲突」、预约人看到「被占用」） */
+  function overUses(date) {
+    const out = []; S.ts.filter(x => x.date === date).forEach(ts => (ts.segs || []).forEach(sg => { if (sg.over) out.push({ ts, sg, m: mach(ts.machine_id), bk: (S.books || []).find(b => b.id === sg.over.bk) }); })); return out;
+  }
+  /* 预约时间已经开始 30 分钟，预约人还没扫码用这台 */
+  function noShows() {
+    const d = today(), n = mins(nowHM());
+    return (S.books || []).filter(b => b.status === 'ok' && b.date === d && mins(b.from) + 30 <= n && n < mins(b.to)).filter(b => {
+      const ts = S.ts.find(x => x.machine_id === b.machine_id && x.date === d);
+      return !(ts && (ts.segs || []).some(sg => (sg.foreman === b.by && mins(sg.to || nowHM()) > mins(b.from)) || (sg.over && sg.over.bk === b.id))); });
+  }
+
   function view() {
     const m = S.machines.find(x => x.reg === S.scanReg || x.id === S.scanReg);
     if (!m) return `<div class="scanx"><p class="warn">${T('没找到这台机械：', 'Machine not found: ')}${esc(S.scanReg)}</p><button class="btn" data-a="scClose">${T('返回', 'Back')}</button></div>`;
@@ -1724,17 +1754,28 @@ const SCAN = window.SCAN = (() => {
     else if (!cur) {
       const last = ts && (ts.segs || []).filter(s => s.to).sort((a, b) => mins(a.to) - mins(b.to)).pop();
       h += `<div class="scidle"><b>${last ? T('待命', 'Standby') : T('未开工', 'Not started')}</b><small>${last ? T(`上一段 ${last.from}–${last.to} 给 ${pname(last.foreman)}`, `Last: ${last.from}–${last.to} for ${pname(last.foreman)}`) : T('今天还没开工', 'Not used today yet')}</small></div>`;
-      h += canScan() ? `<button class="ophero" data-a="scStep" data-v="zone"><i>▶</i><b>${T('开始工作', 'Start work')}</b><small>${T('然后选区域 → 工作内容', 'Then area → work')}</small></button>`
-        : `<p class="hint c">${T('只有工长 / SE 可以扫码开始', 'Only foremen / SEs can start')}</p>`;
+      const c = bkCtx(m, ts);
+      if (!canScan()) h += `<p class="hint c">${T('只有工长 / SE 可以扫码开始', 'Only foremen / SEs can start')}</p>`;
+      else if (c.myNow) h += `<div class="scbk ok"><b>${T(`你约了 ${c.myNow.from}–${c.myNow.to}`, `You booked ${c.myNow.from}–${c.myNow.to}`)}</b></div><button class="ophero" data-a="scStep" data-v="zone"><i>▶</i><b>${T('开始（我的预约）', 'Start (my booking)')}</b><small>${T('然后选区域 → 工作内容', 'Then area → work')}</small></button>`;
+      else if (c.otherNow) h += `<div class="scbk w"><b>⚠ ${T(`${pname(c.otherNow.by)} 约了这台 ${c.otherNow.from}–${c.otherNow.to}`, `${pname(c.otherNow.by)} booked it ${c.otherNow.from}–${c.otherNow.to}`)}</b><small>${T('最好先问一下他。', 'Better ask first.')}${c.otherNow.status === 'wait' ? T('（这条还在等调度员协调）', ' (still waiting for the dispatcher)') : ''}</small>${callBtns(c.otherNow.by)}</div>
+        <button class="ophero warn" data-a="scForce" data-v="${esc(c.otherNow.id)}"><i>▶</i><b>${T('仍然开始', 'Start anyway')}</b><small>${T(`会通知 ${short(pname(c.otherNow.by))} 和调度员`, `${short(pname(c.otherNow.by))} and the dispatcher will be told`)}</small></button>`;
+      else h += `${c.soon ? `<div class="scbk i"><b>${T(`${c.soon.from} 起 ${pname(c.soon.by)} 约了`, `${pname(c.soon.by)} booked from ${c.soon.from}`)}</b><small>${T(`请在 ${c.soon.from} 前结束`, `Please finish before ${c.soon.from}`)}</small></div>` : ''}<button class="ophero" data-a="scStep" data-v="zone"><i>▶</i><b>${T('开始工作', 'Start work')}</b><small>${T('然后选区域 → 工作内容', 'Then area → work')}</small></button>`;
     } else if (mine) {
+      const c = bkCtx(m, ts);
+      if (c.otherNow) h += `<div class="scbk w"><b>⚠ ${T(`${pname(c.otherNow.by)} 约了这台 ${c.otherNow.from}–${c.otherNow.to}`, `${pname(c.otherNow.by)} booked it ${c.otherNow.from}–${c.otherNow.to}`)}</b><small>${T('他来要的时候请结束，让给他', 'Please hand it over when he comes')}</small>${callBtns(c.otherNow.by)}</div>`;
+      else if (c.soon) h += `<div class="scbk i"><b>${T(`${c.soon.from} 起 ${pname(c.soon.by)} 约了`, `${pname(c.soon.by)} booked from ${c.soon.from}`)}</b><small>${T(`请在 ${c.soon.from} 前结束`, `Please finish before ${c.soon.from}`)}</small></div>`;
       h += `<div class="opnow"><div class="r"><span>● ${T('正在给你干活', 'WORKING FOR YOU')}</span><span class="mono">${T('自', 'since')} ${esc(cur.from)}</span></div><div class="z">${esc(zoneName(cur.zone))}</div><div class="f">${esc(U.catLabel(cur) || T('没选工作内容', 'No work type'))}</div></div>
         ${m.by_trip ? `<button class="optrip" data-a="scTrip"><b>+1 ${T('趟', 'trip')}</b><small>${T('这一段已经', 'so far')} ${+cur.n || 0} ${T('趟', 'trips')}</small></button>` : ''}
         <button class="ophero end" data-a="scEnd"><i>■</i><b>${T('结束工作', 'Finish')}</b><small>${T('机械离开，这一段到现在为止', 'Machine leaves; this part ends now')}</small></button>
         <button class="opbroke" data-a="scBroke">${T('⚠ 机器坏了', '⚠ Broke down')}</button>`;
     } else {
       h += `<div class="opother"><div class="r"><span>● ${T('正在给别人干活', 'WORKING FOR SOMEONE ELSE')}</span><span class="mono">${T('自', 'since')} ${esc(cur.from)}</span></div><div class="z">${esc(pname(cur.foreman))} · ${esc(zoneName(cur.zone))}</div><div class="f">${esc(U.catLabel(cur) || '')}</div></div>
-        ${canScan() ? `<button class="ophero" data-a="scStep" data-v="zone"><i>⇄</i><b>${T('改为给我干', 'Take it over')}</b><small>${T(`${pname(cur.foreman)} 这一段到现在结束`, `${pname(cur.foreman)}'s part ends now`)}</small></button>
-        <p class="hint">${T('机械已经到你这边了再点。', 'Only when the machine is with you.')}</p>` : ''}`;
+        ${(() => { if (!canScan()) return ''; const c = bkCtx(m, ts), his = c.of(cur.foreman);
+          if (c.myNow) return `<div class="scbk ok"><b>${T(`你约了 ${c.myNow.from}–${c.myNow.to}，${pname(cur.foreman)} 还在用`, `You booked ${c.myNow.from}–${c.myNow.to}; ${pname(cur.foreman)} is still on it`)}</b>${callBtns(cur.foreman)}</div><button class="ophero" data-a="scStep" data-v="zone"><i>⇄</i><b>${T('接手（我的预约）', 'Take over (my booking)')}</b><small>${T(`${pname(cur.foreman)} 这一段到现在结束，会通知他`, `${pname(cur.foreman)}'s part ends now; he'll be told`)}</small></button>`;
+          if (his) return `<div class="scbk w"><b>⚠ ${T(`${pname(cur.foreman)} 约了到 ${his.to}，接手会打断他`, `${pname(cur.foreman)} booked it until ${his.to}`)}</b>${callBtns(cur.foreman)}</div><button class="ophero warn" data-a="scForce" data-v="${esc(his.id)}"><i>⇄</i><b>${T('仍然接手', 'Take over anyway')}</b><small>${T(`会通知 ${short(pname(cur.foreman))} 和调度员`, `${short(pname(cur.foreman))} and the dispatcher will be told`)}</small></button>`;
+          if (c.otherNow && !(ts.segs || []).some(sg => sg.over && sg.over.bk === c.otherNow.id)) return `<div class="scbk w"><b>⚠ ${T(`${pname(c.otherNow.by)} 约了这台 ${c.otherNow.from}–${c.otherNow.to}`, `${pname(c.otherNow.by)} booked it ${c.otherNow.from}–${c.otherNow.to}`)}</b>${callBtns(c.otherNow.by)}</div><button class="ophero warn" data-a="scForce" data-v="${esc(c.otherNow.id)}"><i>⇄</i><b>${T('仍然接手', 'Take over anyway')}</b><small>${T(`会通知 ${short(pname(c.otherNow.by))}、${short(pname(cur.foreman))} 和调度员`, `${short(pname(c.otherNow.by))}, ${short(pname(cur.foreman))} and the dispatcher will be told`)}</small></button>`;
+          return `<button class="ophero" data-a="scStep" data-v="zone"><i>⇄</i><b>${T('改为给我干', 'Take it over')}</b><small>${T(`${pname(cur.foreman)} 这一段到现在结束，会通知他`, `${pname(cur.foreman)}'s part ends now; he'll be told`)}</small></button>
+        <p class="hint">${T('机械已经到你这边了再点。', 'Only when the machine is with you.')}</p>`; })()}`;
     }
     /* 今天的预约 */
     const bk = (S.books || []).filter(b => b.machine_id === m.id && b.date === d && b.status !== 'cancelled').sort((a, b) => a.from.localeCompare(b.from));
@@ -1751,14 +1792,19 @@ const SCAN = window.SCAN = (() => {
     for (const sg of running(ts)) { if (sg.from === now) { ts.segs.splice(ts.segs.indexOf(sg), 1); continue; } closeSeg(ts, sg, now, sg.foreman !== S.me.id ? 'taken:' + S.me.id : ''); }   /* 同一分钟内就被接走的空段直接去掉 */
     const sg = { id: uid('sg'), from: now, zone, foreman: S.me.id, cat, ok_by: S.me.id, ok_at: new Date().toISOString() };
     if (note) sg.catNote = note; if (m.by_trip) sg.n = 0;
+    if (S.scForce) { const b = (S.books || []).find(x => x.id === S.scForce.bk); if (b) sg.over = { bk: b.id, by: b.by, from: b.from, to: b.to, reason: S.scForce.reason || '' }; S.scForce = null; }
     ts.segs.push(sg);
     if (mins(now) < mins(ts.am[0] || '23:59')) ts.am[0] = now;
-    ts.log = [...(ts.log || []), { at: new Date().toISOString(), by: S.me.id, x: `${T('扫码开始', 'Started')} ${now} ${zoneName(zone)} · ${U.catLabel(sg)}` }].slice(-60);
+    ts.log = [...(ts.log || []), { at: new Date().toISOString(), by: S.me.id, x: `${T('扫码开始', 'Started')} ${now} ${zoneName(zone)} · ${U.catLabel(sg)}${sg.over ? T(` · 占用了 ${pname(sg.over.by)} ${sg.over.from}–${sg.over.to} 的预约${sg.over.reason ? '（' + sg.over.reason + '）' : ''}`, ` · used ${pname(sg.over.by)}'s booking ${sg.over.from}–${sg.over.to}${sg.over.reason ? ' (' + sg.over.reason + ')' : ''}`) : ''}` }].slice(-60);
     settle(ts); S.scStep = ''; await saveTs(ts, T('开始计时', 'Started'));
   }
   const actions = {
     scClose: () => { S.scanReg = ''; S.scStep = ''; history.replaceState(null, '', location.pathname); S.tab = ''; render(); },
-    scStep: v => { S.scStep = v; render(); window.scrollTo(0, 0); },
+    scStep: v => { S.scStep = v; if (!v) S.scForce = null; render(); window.scrollTo(0, 0); },
+    /* 占用别人的预约：先确认，原因选填，再选区域和工作内容 */
+    scForce: v => { const b = (S.books || []).find(x => x.id === v); if (!b) return;
+      const r = prompt(T(`这会占用 ${pname(b.by)} ${b.from}–${b.to} 的预约，系统会通知他和调度员。\n原因（选填，比如：紧急，问过他了）：`, `This uses ${pname(b.by)}'s booking ${b.from}–${b.to}; he and the dispatcher will be told.\nReason (optional):`), '');
+      if (r === null) return; S.scForce = { bk: b.id, reason: r.trim() }; S.scStep = 'zone'; render(); window.scrollTo(0, 0); },
     scZone: v => { const z = v; pickWork({ cat: '' }, (c, note) => startSeg(z, c, note)); },
     scEnd: async () => {
       const ts = await fresh(S.scanMid), now = nowHM(), cur = running(ts).filter(s => s.foreman === S.me.id);
@@ -1829,6 +1875,8 @@ const SCAN = window.SCAN = (() => {
   function bookChip(b) {
     if (b.status === 'cancelled') return `<span class="chip st-returned">${T('调度员已取消', 'Cancelled by dispatcher')}</span>`;
     if (b.status === 'wait') return `<span class="chip st-submitted">${T('待协调', 'To arrange')}</span>`;
+    const used = S.ts.flatMap(x => x.segs || []).find(sg => sg.over && sg.over.bk === b.id);
+    if (used) return `<span class="chip vio" title="${esc(used.over.reason || '')}">${T(`被 ${pname(used.foreman).replace(/^Mr\.\s*/, '')} 占用`, `Used by ${pname(used.foreman)}`)}</span>`;
     if (b.adj) return `<span class="chip st-open">${T('调度员已调整', 'Adjusted')}</span>`;
     return `<span class="chip st-approved">${T('已确认', 'Confirmed')}</span>`;
   }
@@ -2016,6 +2064,9 @@ const SCAN = window.SCAN = (() => {
     const d0 = S.date, list = S.ts.filter(ts => ts.date === d0 && (ts.segs || []).some(s => s.foreman === S.me.id));
     let h = `<div class="fmtop"><div class="seg full"><button data-a="opday" data-v="0" class="${S.date === today() ? 'on' : ''}">${t('today')}</button><button data-a="opday" data-v="-1" class="${S.date === shift(today(), -1) ? 'on' : ''}">${t('yesterday')}</button><button data-a="dayPick">${T('选日期', 'Pick day')}</button></div></div>
       <p class="fmdate">${esc(fmtDate(d0))} · ${T('扫机械上的二维码开始 / 结束', 'Scan the machine QR to start / finish')}</p>`;
+    /* 我的预约被别人占用了 */
+    const took = overUses(d0).filter(x => x.sg.over.by === S.me.id);
+    h += took.map(x => `<div class="scbk w"><b>⇄ ${T(`你约的 ${(x.m || {}).reg} ${x.sg.over.from}–${x.sg.over.to} 被 ${pname(x.sg.foreman)} 占用了`, `${pname(x.sg.foreman)} used your ${(x.m || {}).reg} booking ${x.sg.over.from}–${x.sg.over.to}`)}</b><small>${T(`${x.sg.from} 开始`, `from ${x.sg.from}`)}${x.sg.over.reason ? ' · ' + T('原因', 'reason') + '：' + esc(x.sg.over.reason) : ''} · ${T('调度员已收到', 'Dispatcher notified')}</small>${callBtns(x.sg.foreman)}</div>`).join('');
     if (!list.length) return h + `<div class="fmnone"><i>⌁</i><b>${T('这天没有机械给你干活', 'No machine worked for you')}</b><small>${T('叫来的机械到了，扫它的二维码点「开始工作」', 'When a machine arrives, scan its QR and tap Start')}</small></div>`;
     return h + list.map(ts => { const m = mach(ts.machine_id) || { reg: ts.machine_id, type: '' }, mine = ts.segs.filter(s => s.foreman === S.me.id).sort((a, b) => mins(a.from) - mins(b.from)), lock = ts.status === 'approved';
       return `<div class="fcard" style="border-color:${mine.some(RUNNING) ? 'var(--ok)' : 'var(--line)'}"><div class="r1"><span><b class="mono">${esc(m.reg)}</b> <span class="mut">${esc(typeLabel(m))}</span></span>${U.t ? `<span class="chip st-${ts.status}">${t('st_' + ts.status)}</span>` : ''}</div>
@@ -2024,11 +2075,11 @@ const SCAN = window.SCAN = (() => {
   }
 
   const ICONS = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>';
-  return { view, vBook, vBookDisp, vMine, actions, autoClose, conflicts, running, curSeg, zhType, typeLabel, bookChip };
+  return { view, vBook, vBookDisp, vMine, actions, autoClose, conflicts, running, curSeg, zhType, typeLabel, bookChip, overUses, noShows };
 })();
 
 /* 演示数据的版本：改了演示数据就加一，旧数据会在打开时自动重新生成 */
-const DEMO_V = '4';
+const DEMO_V = '7';
 (async () => {
   if (DB.broken) { $('#app').innerHTML = `<div class="err">${T('连不上数据库（网络问题或数据库组件没加载）。请检查网络后刷新页面。', 'Cannot reach the database. Check the network and reload.')}</div><button class="btn go wide" onclick="location.reload()">${t('refresh')}</button>`; return; }
   if (!DB.live) { const b = $('#demo'); b.hidden = false; b.textContent = t('demo'); }
