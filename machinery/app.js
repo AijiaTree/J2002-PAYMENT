@@ -9,9 +9,9 @@ const TABS = {
   foreman: ['fm', 'book'],
   mechanic: ['board', 'missing', 'bd', 'bookd', 'export', 'machines'],
   se: ['board', 'approve', 'missing', 'bd', 'book'],
-  admin: ['board', 'approve', 'missing', 'bd', 'bookd', 'export', 'machines', 'people', 'settings']
+  admin: ['board', 'approve', 'missing', 'bd', 'bookd', 'export', 'cost', 'machines', 'people', 'settings']
 };
-const TABN = { board: ['现场看板', 'Site board'], approve: ['审核', 'Approve'], missing: ['缺报', 'Missing'], bd: ['故障', 'Breakdowns'], export: ['月度导出', 'Monthly'],
+const TABN = { board: ['现场看板', 'Site board'], approve: ['审核', 'Approve'], missing: ['缺报', 'Missing'], bd: ['故障', 'Breakdowns'], export: ['月度导出', 'Monthly'], cost: ['成本分析', 'Cost analysis'],
   machines: ['LPO', 'LPOs'], people: ['人员', 'People'], settings: ['设置', 'Settings'], fm: ['我的机械', 'My machines'], op: ['操作手页', 'Operator'], book: ['预约', 'Book'], bookd: ['预约协调', 'Bookings'] };
 const S = { me: null, tab: '', date: today(), machines: [], people: [], ts: [], recent: [], bds: [], mts: [], drafts: {}, books: [], bkDraft: {}, bkQ: '', scanReg: new URLSearchParams(location.search).get('m') || '', scanMid: '', scStep: '', bkNew: null, bkTab: 'todo', bkSel: '', bkVd: '', loading: false, showNt: false, paneOpen: false, loadedAt: '',
   opM: '', fmOpen: '', fmAll: false,
@@ -31,6 +31,7 @@ const byId = (arr, id) => arr.find(x => x.id === id);
 const person = id => byId(S.people, id);
 const pname = id => { if (String(id || '').startsWith('op:')) { const m = byId(S.machines, id.slice(3)); return (m && m.operator_name) || `${T('操作手', 'Operator')} ${id.slice(3)}`; } return (person(id) || {}).name || '—'; };
 const mach = id => byId(S.machines, id);
+const bdPartName = b => L2(L.bdParts.find(p => p.id === (b && b.part))) || T('原因未填', 'No reason given');
 /* 操作手不需要账号：姓名记在机械上（旧数据里 operator 是人员 id 的也兼容） */
 const opName = m => (m && (m.operator_name || (m.operator && person(m.operator) ? person(m.operator).name : ''))) || '—';
 const tsOp = (ts, m) => (ts && ts.operator_name) || opName(m);
@@ -77,7 +78,7 @@ function upsertLocal(arr, o) { const i = arr.findIndex(x => x.id === o.id); if (
 async function saveTs(ts, msg) {
   if (ts.status === 'none' || !ts.status) ts.status = 'open';
   ts.updated = new Date().toISOString();
-  upsertLocal(S.ts, ts); upsertLocal(S.mts, ts); delete S.drafts[ts.id];
+  upsertLocal(S.ts, ts); upsertLocal(S.mts, ts); if (S.mx) upsertLocal(S.mx.ts, ts); delete S.drafts[ts.id];
   render();
   return save('timesheets', ts, msg);
 }
@@ -141,11 +142,11 @@ function render() {
   $('#tabs').innerHTML = tabs.length > 1 ? tabs.map(k => `<button data-a="tab" data-v="${k}" class="${k === S.tab ? 'on' : ''}">${T(...TABN[k])}${tabBadge(k)}</button>`).join('') : '';
   $('#tabs').style.display = tabs.length > 1 ? '' : 'none';
   document.body.classList.toggle('office', wide() && tabs.length > 1 && !['scan', 'book', 'fm'].includes(S.tab));
-  const v = { scan: SCAN.view, book: SCAN.vBook, bookd: () => `<div class="page solo bkpage"><div class="pm">${SCAN.vBookDisp()}</div></div>`, board: vBoard, op: vOpPage, fm: SCAN.vMine, approve: vApprove, missing: vMissing, bd: vBd, export: vExport, machines: vMachines, people: vPeople, settings: vSettings }[S.tab];
+  const v = { scan: SCAN.view, book: SCAN.vBook, bookd: () => `<div class="page solo bkpage"><div class="pm">${SCAN.vBookDisp()}</div></div>`, board: vBoard, op: vOpPage, fm: SCAN.vMine, approve: vApprove, missing: vMissing, bd: vBd, export: vExport, cost: () => COST.view(S, page), machines: vMachines, people: vPeople, settings: vSettings }[S.tab];
   const keep = document.activeElement && document.activeElement.id;
   app.innerHTML = (S.loading ? `<p class="hint" style="padding:0 24px">${t('loading')}</p>` : '') + v();
   afterRender();
-  if (keep && $('#' + keep)) { const el = $('#' + keep); el.focus(); if (el.setSelectionRange && el.value) el.setSelectionRange(el.value.length, el.value.length); }
+  if (keep && $('#' + keep)) { const el = $('#' + keep); el.focus(); if (el.setSelectionRange && el.value) try { el.setSelectionRange(el.value.length, el.value.length); } catch (e) {} }
 }
 function afterRender() {
   document.querySelectorAll('[data-qr]').forEach(el => { if (el.dataset.done) return; el.dataset.done = 1; if (window.QRCode) new QRCode(el, { text: el.dataset.qr, width: 72, height: 72, correctLevel: QRCode.CorrectLevel.M }); });
@@ -220,6 +221,9 @@ function pickWork(sg, cb) {
 function pickDate(title, val, cb) {
   sheet(`<h3>${esc(title)}</h3><input class="inp" type="date" id="pdate" value="${esc(val || today())}"><div class="brow"><button class="btn" data-k="x">${t('cancel')}</button><button class="btn go" data-k="ok">${t('ok')}</button></div>`,
     (k, b, close) => { const v = $('#pdate').value; close(); if (k === 'ok' && v) cb(v); });
+}
+function confirmBox(msg, cb) {
+  sheet(`<h3>${esc(msg)}</h3><div class="brow"><button class="btn" data-k="x">${t('cancel')}</button><button class="btn go" data-k="ok">${T('确定', 'OK')}</button></div>`, (k, b, close) => { close(); if (k === 'ok') cb(); });
 }
 function askText(title, cb, ph, val) {
   sheet(`<h3>${esc(title)}</h3><textarea class="inp" id="atx" maxlength="200" placeholder="${esc(ph || '')}">${esc(val || '')}</textarea><div class="brow"><button class="btn" data-k="x">${t('cancel')}</button><button class="btn go" data-k="ok">${t('ok')}</button></div>`,
@@ -348,7 +352,7 @@ function boardPane(i) {
     <div class="pgrid"><div class="pcard"><b>${fh(ms.h)}</b><span>${T('本月计费工时', 'Hours this month')}</span></div><div class="pcard"><b class="${ms.bd ? 'red' : ''}">${fh(ms.bd)}</b><span>${T('本月故障小时', 'B/D this month')}</span></div><div class="pcard"><b>${money(ms.amt)}</b><span>${T('本月金额 AED', 'Amount AED')}</span></div></div>
     <div class="kv"><span>${t('operator')}</span><span>${esc(opName(m))}</span><span>${T('默认工长', 'Default foreman')}</span><span>${esc(pname(m.foreman))}</span><span>${T('供应商', 'Supplier')}</span><span>${esc(m.supplier || '—')}</span>
       <span>LPO</span><span><span class="mono">${esc(m.lpo || '—')}</span>${m.lpo_to ? ` <small class="mut">→ ${esc(m.lpo_to)}</small>` : ''} ${lpoChip(m)}</span><span>${T('租赁', 'Hire')}</span><span>${hireName(m.hire)} ${money(+m.rate || 0)} AED · ${rateH(m).toFixed(2)} AED/h</span><span>${T('工时单', 'Timesheet')}</span><span>${t('st_' + ((ts && ts.status) || 'none'))}</span>${arriveRow(ts, m)}</div>
-    ${recent.length ? `<div><div class="lbl">${T('近期故障', 'Recent breakdowns')}</div>${recent.map(b => `<div style="display:flex;justify-content:space-between;font-size:13px;padding:3px 0"><span>${esc(b.date.slice(5))} ${esc(L2(L.bdParts.find(p => p.id === b.part)))} ${esc(b.start)}–${esc(b.end || '…')}</span><span class="${b.status === 'confirmed' ? 'okc' : b.status === 'open' ? 'red' : 'ambc'}">${b.status === 'confirmed' ? `${T('已确认', 'confirmed')} ${fh(b.hours)}h` : t('bd_' + b.status)}</span></div>`).join('')}</div>` : ''}
+    ${recent.length ? `<div><div class="lbl">${T('近期故障', 'Recent breakdowns')}</div>${recent.map(b => `<div style="display:flex;justify-content:space-between;font-size:13px;padding:3px 0"><span>${esc(b.date.slice(5))} ${esc(bdPartName(b))} ${esc(b.start)}–${esc(b.end || '…')}</span><span class="${b.status === 'confirmed' ? 'okc' : b.status === 'open' ? 'red' : 'ambc'}">${b.status === 'confirmed' ? `${T('已确认', 'confirmed')} ${fh(b.hours)}h` : t('bd_' + b.status)}</span></div>`).join('')}</div>` : ''}
     <div class="acts">${isBoss() ? `<button class="btn go" data-a="toApprove" data-v="${esc(m.id)}">${T('打开工时单', 'Open timesheet')}</button>` : ''}${(TABS[S.me.role] || []).includes('export') ? `<button class="btn" data-a="toMonth" data-v="${esc(m.id)}">${T('本月记录', 'This month')}</button>` : ''}</div>`;
 }
 
@@ -377,14 +381,14 @@ function vOp() {
   if (ms.length > 1) h += `<div class="mchips">${ms.map(x => `<button data-a="opM" data-v="${esc(x.id)}" class="${x.id === m.id ? 'on' : ''}">${esc(x.reg)}<small>${esc(x.type)}</small></button>`).join('')}</div>`;
   h += `<div class="mhead"><div><b>${esc(m.reg)}</b><small>${esc(m.type)} ${esc(m.capacity || '')} · ${esc(fmtDate(S.date))}${S.opMode ? `<br>${t('operator')}: ${esc(opName(m))}` : ''}</small></div>${stChip(st === 'none' ? 'open' : st)}</div>`;
   if (st === 'returned') h += `<div class="retbox"><div class="who2">${esc(pname(ts.returned_by))}${ts.returned_at ? ' · ' + esc(fmtAt(ts.returned_at)) : ''}</div><div class="why">${esc(ts.return_reason || '')}</div><div class="hint" style="margin:4px 0 0">${T('改好后点下面的“重新提交”', 'Fix it, then tap Resubmit below')}</div></div>`;
-  if (old) h += `<div class="card alarm"><b>${t('stillBroken')}</b><small>${esc(fmtDate(old.date))} ${esc(old.start)} · ${esc(L2(L.bdParts.find(p => p.id === old.part)))}</small>
+  if (old) h += `<div class="card alarm"><b>${t('stillBroken')}</b><small>${esc(fmtDate(old.date))} ${esc(old.start)} · ${esc(bdPartName(old))}</small>
     <div class="brow"><button class="btn red" data-a="bdStill" data-v="${esc(old.id)}">${t('stillBrokenYes')}</button><button class="btn" data-a="bdFixedBefore" data-v="${esc(old.id)}">${t('fixedEarlier')}</button></div></div>`;
-  if (cur) h += `<div class="card alarm"><b>${t('bdSince')} ${esc(cur.start)}</b><small>${esc(L2(L.bdParts.find(p => p.id === cur.part)))}</small><button class="btn ok wide" data-a="bdFix" data-v="${esc(cur.id)}">${t('fixed')}</button></div>`;
+  if (cur) h += `<div class="card alarm"><b>${t('bdSince')} ${esc(cur.start)}</b><small>${esc(bdPartName(cur))}</small><button class="btn ok wide" data-a="bdFix" data-v="${esc(cur.id)}">${t('fixed')}</button></div>`;
   h += m.by_trip ? opTrips(m, ts, edit) : opMoves(m, ts, edit);
   h += timesBlock(ts, edit, 'op', st === 'returned');
   h += `<div class="card" style="padding:10px 12px"><span class="lbl">${t('meter')}</span><div class="mrow2"><button class="tm" data-a="opMeter" data-v="0" ${edit ? '' : 'disabled'}>${esc(ts.meter?.[0] || t('mStart'))}</button><span class="to">→</span><button class="tm" data-a="opMeter" data-v="1" ${edit ? '' : 'disabled'}>${esc(ts.meter?.[1] || t('mEnd'))}</button></div></div>`;
   const todays = S.bds.filter(b => b.machine_id === m.id && b.date === S.date && b.status !== 'open');
-  if (todays.length) h += `<div class="card"><span class="lbl">${t('bdTime')}</span>${todays.map(b => `<div class="bdl">${esc(b.start)}–${esc(b.end)} · ${esc(L2(L.bdParts.find(p => p.id === b.part)))} · ${t('bd_' + b.status)}${b.status === 'confirmed' ? ` ${fh(b.hours)}h` : ''}</div>`).join('')}</div>`;
+  if (todays.length) h += `<div class="card"><span class="lbl">${t('bdTime')}</span>${todays.map(b => `<div class="bdl">${esc(b.start)}–${esc(b.end)} · ${esc(bdPartName(b))} · ${t('bd_' + b.status)}${b.status === 'confirmed' ? ` ${fh(b.hours)}h` : ''}</div>`).join('')}</div>`;
   if (!cur && !old && S.date === today() && edit) h += `<button class="broke" data-a="bdNew">${t('broke')}</button>`;
   if (edit) h += `<button class="add" data-a="bdAdd">${t('addBd')}</button>`;
   const g = gross(ts), bd = bdHours(S.bds, m.id, S.date), pend = bdPending(S.bds, m.id, S.date);
@@ -467,7 +471,7 @@ function vOpScan(m, ts) {
   if (S.date !== today()) h += `<button class="backb" data-a="opDate" data-v="${today()}">‹ ${T('回到今天', 'Back to today')}</button>`;
   const ret = S.ts.filter(x => x.machine_id === m.id && x.status === 'returned' && x.date !== S.date);
   if (ret.length && step !== 'place' && step !== 'fm') h += `<div class="retbox"><div class="who2">${T('有被退回的记录，需要改好重新提交', 'Returned timesheets to fix')}</div><div class="chips">${ret.map(x => `<button data-a="opDate" data-v="${x.date}">${esc(fmtDate(x.date))} ›</button>`).join('')}</div></div>`;
-  if (old && step !== 'place' && step !== 'fm') h += `<div class="card alarm"><b>${t('stillBroken')}</b><small>${esc(fmtDate(old.date))} ${esc(old.start)} · ${esc(L2(L.bdParts.find(p => p.id === old.part)))}</small>
+  if (old && step !== 'place' && step !== 'fm') h += `<div class="card alarm"><b>${t('stillBroken')}</b><small>${esc(fmtDate(old.date))} ${esc(old.start)} · ${esc(bdPartName(old))}</small>
     <div class="brow"><button class="btn red" data-a="bdStill" data-v="${esc(old.id)}">${t('stillBrokenYes')}</button><button class="btn" data-a="bdFixedBefore" data-v="${esc(old.id)}">${t('fixedEarlier')}</button></div></div>`;
   const back = `<button class="opback" data-a="opStep" data-v="">‹ ${T('返回', 'Back')}</button>`;
 
@@ -496,7 +500,7 @@ function vOpScan(m, ts) {
       <div class="optiles">${L.bdParts.map(p => `<button data-a="opPart" data-v="${esc(p.id)}"><b>${esc(L2(p))}</b></button>`).join('')}</div>
       <label class="opphoto" for="opph">${S.opPhoto ? '✓ ' : '📷 '}${T('拍照（可选）', 'Photo (optional)')}</label><input id="opph" type="file" accept="image/*" capture="environment" hidden>${back}`;
   } else if (step === 'bd') {
-    h += `<div class="opbd"><div class="r"><span>● ${T('故障中', 'BROKEN')}</span><span class="mono">${T('自', 'since')} ${esc(cur.start)}</span></div><div class="z">${esc(L2(L.bdParts.find(p => p.id === cur.part)))}</div><div class="f">${lastSg ? `${T('在', 'at')} ${esc(zoneName(lastSg.zone))} · ` : ''}${T('机械调度员已收到', 'dispatcher notified')}</div></div>
+    h += `<div class="opbd"><div class="r"><span>● ${T('故障中', 'BROKEN')}</span><span class="mono">${T('自', 'since')} ${esc(cur.start)}</span></div><div class="z">${esc(bdPartName(cur))}</div><div class="f">${lastSg ? `${T('在', 'at')} ${esc(zoneName(lastSg.zone))} · ` : ''}${T('机械调度员已收到', 'dispatcher notified')}</div></div>
       <button class="ophero fix" data-a="bdFix" data-v="${esc(cur.id)}"><i>✓</i><b>${T('修好了', 'Fixed')}</b><small>${T('继续干活', 'Back to work')}</small></button>
       <p class="hint c">${T('坏的时间不计工时（机械调度员确认后扣除）', 'Broken hours are not paid (deducted after the dispatcher confirms)')}</p>`;
   } else if (step === 'finish' || step === 'done') {
@@ -626,7 +630,8 @@ const backfillTxt = ts => ts.backfill ? `${pname(ts.backfill.by)} · ${REASONS()
 /* ================= SE 审核 ================= */
 function vApprove() {
   const all = S.machines.filter(m => onSite(m) || tsOf(m.id));
-  const stOf = m => (tsOf(m.id) || {}).status || 'none';
+  /* 不再需要工长核对：已提交的直接算「待 SE 审核」 */
+  const stOf = m => { const st = (tsOf(m.id) || {}).status || 'none'; return st === 'submitted' ? 'checked' : st; };
   const ms = S.apFilter === 'todo' ? all.filter(m => ['checked', 'submitted', 'returned'].includes(stOf(m))) : all;
   const order = { checked: 0, submitted: 1, returned: 2, open: 3, none: 4, idle: 5, approved: 6 };
   ms.sort((a, b) => order[stOf(a)] - order[stOf(b)]);
@@ -643,14 +648,14 @@ function vApprove() {
   else if (wide()) {
     h += `<div class="tblw"><table class="tbl"><thead><tr><th></th><th>${t('machine')}</th><th>${t('statusCol')}</th><th>${t('timesCol')}</th><th class="n">${t('total')}</th><th class="n">B/D</th><th class="n">${t('net')}</th><th>${T('分段（时间 · 位置 · 工作类别 · 叫机械的工长）', 'Segments (time · place · work · foreman)')}</th></tr></thead><tbody>
     ${ms.map(m => { const ts = tsOf(m.id), bd = bdHours(S.bds, m.id, S.date), g = hasRecord(ts) ? gross(ts) : 0;
-      return `<tr class="rowb ${S.apOpen === m.id ? 'sel' : ''}" data-a="apOpen" data-v="${esc(m.id)}"><td>${ts && ts.status === 'checked' && !lockedDay ? `<button class="ck ${S.apSel.has(m.id) ? 'on' : ''}" data-a="apSel" data-v="${esc(m.id)}" aria-label="${T('选择', 'Select')}" aria-pressed="${S.apSel.has(m.id)}">✓</button>` : ''}</td>
+      return `<tr class="rowb ${S.apOpen === m.id ? 'sel' : ''}" data-a="apOpen" data-v="${esc(m.id)}"><td>${ts && ['checked', 'submitted'].includes(ts.status) && !lockedDay ? `<button class="ck ${S.apSel.has(m.id) ? 'on' : ''}" data-a="apSel" data-v="${esc(m.id)}" aria-label="${T('选择', 'Select')}" aria-pressed="${S.apSel.has(m.id)}">✓</button>` : ''}</td>
       <td><b class="r">${esc(m.reg)}</b><small>${esc(m.type)}</small></td><td class="nw">${stChip(ts && ts.status)}${ts && ts.backfill ? `<br><span class="chip fill" style="margin-top:4px">${T('补录', 'Back-filled')}</span>` : ''}</td>
       <td class="nw mono" style="font-size:12px">${hasRecord(ts) ? ['am', 'pm', 'nt'].filter(k => ts[k] && ts[k][0]).map(k => `${esc(ts[k][0])}–${esc(ts[k][1])}`).join('<br>') : ''}</td>
       <td class="n">${hasRecord(ts) ? fh(g) : ''}</td><td class="n red">${bd ? fh(bd) : ''}${bdPending(S.bds, m.id, S.date) ? `${bd ? '<br>' : ''}<span class="chip st-submitted" style="font-size:11px">${T('故障待确认', 'B/D pending')}</span>` : ''}</td><td class="n"><b>${hasRecord(ts) ? fh(Math.max(0, g - bd)) : ''}</b></td>
       <td class="segs">${hasRecord(ts) ? segLines(ts, m) : ''}</td></tr>`; }).join('')}</tbody></table></div>`;
   } else {
     h += ms.map(m => { const ts = tsOf(m.id), g = hasRecord(ts) ? gross(ts) : 0, bd = bdHours(S.bds, m.id, S.date);
-      return `<button class="lrow ${S.apOpen === m.id ? 'sel' : ''}" style="--bar:var(--${ts && ts.status === 'checked' ? 'vio' : ts && ts.status === 'submitted' ? 'amb' : 'line2'})" data-a="apOpen" data-v="${esc(m.id)}"><i></i><span><b class="r">${esc(m.reg)}</b> <span class="mut">${esc(m.type)}</span><small>${hasRecord(ts) ? `${fh(Math.max(0, g - bd))}h · ${liveSegs(ts, m).length} ${t('segs')}` : ''}</small></span><span class="rt">${stChip(ts && ts.status)}</span></button>`; }).join('');
+      return `<button class="lrow ${S.apOpen === m.id ? 'sel' : ''}" style="--bar:var(--${ts && ['checked', 'submitted'].includes(ts.status) ? 'vio' : ts && ts.status === 'submitted' ? 'amb' : 'line2'})" data-a="apOpen" data-v="${esc(m.id)}"><i></i><span><b class="r">${esc(m.reg)}</b> <span class="mut">${esc(m.type)}</span><small>${hasRecord(ts) ? `${fh(Math.max(0, g - bd))}h · ${liveSegs(ts, m).length} ${t('segs')}` : ''}</small></span><span class="rt">${stChip(ts && ts.status)}</span></button>`; }).join('');
   }
   h += `<p class="hint">${T('只有所有分段都扫码结束了（或过了下班自动结束），才能审核通过', 'A timesheet can be approved once every segment has been finished')}</p>`;
   return page(h, S.apOpen ? approvePane(mach(S.apOpen)) : '');
@@ -659,7 +664,7 @@ function segLines(ts, m) {
   const hrs = calc(ts, m);
   return liveSegs(ts, m).map(({ sg, i }) => `<div><span class="mono mut">${m.by_trip ? `${sg.n} ${t('trips')}` : esc(sg.from || '')}</span> · ${esc(zoneName(sg.zone))} · ${sg.cat ? esc(U.catLabel(sg)) : `<span class="red">${T('未选工作类别', 'no work type')}</span>`} · ${esc(pname(owner(sg, m)))} <b class="mono">${fh(hrs[i].h)}h</b> ${sg.ok_by ? '<span class="okc">✓</span>' : `<span class="ambc">${t('segTodo')}</span>`}</div>`).join('');
 }
-function approvePane(m) {
+function approvePane(m, ro) {
   if (!m) return '';
   if (S.apEdit) return vFmDetail(m, true);
   const ts = tsOf(m.id);
@@ -671,14 +676,15 @@ function approvePane(m) {
     <div class="dtop"><div><div class="big">${esc(m.reg)}</div><div class="sub">${esc(m.type)} · ${esc(tsOp(ts, m))}</div></div>${stChip(ts.status)}</div>
     <div class="pgrid"><div class="pcard"><span>${t('morning')}</span><b style="font-size:14px">${esc(ts.am[0] || '--')}–${esc(ts.am[1] || '--')}</b></div><div class="pcard"><span>${t('afternoon')}</span><b style="font-size:14px">${esc(ts.pm[0] || '--')}–${esc(ts.pm[1] || '--')}</b></div><div class="pcard"><span>${T('表读数', 'Meter')}</span><b style="font-size:14px">${ts.meter && ts.meter[0] ? esc(ts.meter[0]) + '→' + esc(ts.meter[1] || '') : '—'}</b></div></div>
     <div class="pgrid"><div class="pcard"><b>${fh(g)}</b><span>${t('total')}</span></div><div class="pcard">${bdCell(m, S.date, bd)}<span>${T('故障扣除', 'B/D deducted')}</span></div><div class="pcard hi"><b>${fh(Math.max(0, g - bd))}</b><span>${t('net')}</span></div></div>
-    <div><div class="lbl">${T('分段核对情况', 'Segment checks')}</div>${(sp => liveSegs(ts, m).map(({ sg, i }) => `<div class="pcard segck">
+    <div><div class="lbl">${ro ? T('当天工作清单', 'Work done that day') : T('分段核对情况', 'Segment checks')}</div>${(sp => liveSegs(ts, m).map(({ sg, i }) => `<div class="pcard segck">
       <div class="r1"><b class="mono">${m.by_trip ? `${sg.n} ${t('trips')}` : `${esc(sp[i].from || '--:--')} – ${esc(sp[i].to || '--:--')}`}</b><b class="mono">${fh(hrs[i].h)}h</b></div>
       <div class="r2"><b>${esc(zoneName(sg.zone))}</b> · ${sg.cat ? esc(U.catLabel(sg)) : `<span class="red">${T('未选工作类别', 'no work type')}</span>`}${sg.road ? ` <span class="mut">· ${esc(sg.road + (sg.part ? ' ' + sg.part : ''))}</span>` : ''}</div>
-      <div class="r3"><span>${T('工长', 'Foreman')}：<b>${esc(pname(owner(sg, m)))}</b></span><span class="${sg.ok_by ? 'okc' : 'ambc'}">${sg.ok_by ? '✓ ' + (sg.ok_by === owner(sg, m) ? T('已核对', 'checked') : T(`${pname(sg.ok_by)} 代确认`, `confirmed by ${pname(sg.ok_by)}`)) : T('待核对', 'to check')}</span></div></div>`).join(''))(segSpans(ts))}</div>
-    <div class="kv"><span>${T('故障', 'B/D')}</span><span>${bdl.length ? bdl.map(b => `${esc(b.start)}–${esc(b.end || '…')} ${esc(L2(L.bdParts.find(p => p.id === b.part)))} · ${b.status === 'confirmed' ? T('已确认', 'confirmed') + ' ' + fh(b.hours) + 'h' : t('bd_' + b.status)}`).join('<br>') : T('无', 'None')}</span>
+      <div class="r3"><span>${T('工长', 'Foreman')}：<b>${esc(pname(owner(sg, m)))}</b></span><span class="${sg.ok_by ? 'okc' : 'ambc'}">${sg.ok_by ? '✓ ' + (sg.ok_by === owner(sg, m) ? T('已确认', 'confirmed') : T(`${pname(sg.ok_by)} 代确认`, `confirmed by ${pname(sg.ok_by)}`)) : T('待确认', 'to confirm')}</span></div></div>`).join(''))(segSpans(ts))}</div>
+    <div class="kv"><span>${T('故障', 'B/D')}</span><span>${bdl.length ? bdl.map(b => `${esc(b.start)}–${esc(b.end || '…')} ${esc(bdPartName(b))} · ${b.status === 'confirmed' ? T('已确认', 'confirmed') + ' ' + fh(b.hours) + 'h' : t('bd_' + b.status)}`).join('<br>') : T('无', 'None')}</span>
       ${arriveRow(ts, m)}<span>${T('超时原因', 'Overtime')}</span><span>${ts.ot ? t(ts.ot) : '—'}</span><span>${T('提交时间', 'Submitted')}</span><span>${esc(fmtAt(ts.submitted_at) || '—')}</span>
       ${ts.backfill ? `<span>${T('补录', 'Back-fill')}</span><span>${esc(backfillTxt(ts))}</span>` : ''}${ts.status === 'returned' ? `<span>${t('returnedWhy')}</span><span class="red">${esc(ts.return_reason || '')}</span>` : ''}</div>
     ${(ts.log || []).length ? `<div><div class="lbl">${T('修改记录', 'History')}</div><div class="pcard loglist">${ts.log.slice().reverse().slice(0, 8).map(l => `<div><span>${esc(fmtAt(l.at))}</span><span>${esc(l.x)} · ${esc(pname(l.by))}</span></div>`).join('')}</div></div>` : ''}`;
+  if (ro) return h;
   if (lockedDay) h += `<div class="warn">${T('本月已锁定', 'Month locked')}</div>`;
   else if (ts.status === 'approved') h += `<div class="acts"><button class="btn" data-a="apUnlock">${T('解锁修改（写原因）', 'Unlock to edit')}</button></div>`;
   else h += `<div class="acts"><button class="btn" data-a="apEdit">${t('edit')}</button><button class="btn" data-a="apRet" data-v="${esc(m.id)}">${T('退回', 'Return')}</button><button class="btn ok" data-a="apOk" data-v="${esc(m.id)}" ${ts.status === 'checked' ? '' : 'disabled'}>${ts.status === 'checked' ? t('doApprove') : T('等工长核对完', 'Waiting for foremen')}</button></div>`;
@@ -694,10 +700,77 @@ function tabBadge(k) {
     if (k === 'bookd') n = SCAN.todoCount();
     else if (k === 'machines') { const al = lpoAlerts(); n = al.length; if (al.some(m => U.lpoState(m).k === 'over')) cls = 'red'; }
     else if (k === 'bd') n = S.bds.filter(b => ['open', 'pending'].includes(b.status)).length;
-    else if (k === 'missing' && S.date === today()) n = missingRows().length;
+    else if (k === 'missing') { const D = mxData(); n = D ? D.bad : S.date === today() ? missingRows().length : 0; }
   } catch (e) { n = 0; }
   return n ? ` <i class="tbadge ${cls}">${n}</i>` : '';
 }
+/* 没干活：sb = 操作手在场没人用（整天待命，计费）；no = 操作手没来（供应商原因，不计费） */
+function applyNoWork(ts, k) {
+  ts.filled_by = S.me.id; ts.segs = []; ts.nt = ['', ''];
+  if (k === 'no') { ts.status = 'idle'; ts.no_op = true; ts.standby_day = false; ts.am = ['', '']; ts.pm = ['', '']; addLog(ts, T('操作手没来（供应商原因），不计费', 'Operator absent (supplier), not billed')); }
+  else { const d = L.defaultBlocks; ts.am = [...d.am]; ts.pm = [...d.pm]; ts.arrive = d.am[0]; ts.standby_day = true; ts.no_op = false; ts.status = 'checked'; ts.submitted_at = ts.submitted_at || new Date().toISOString();
+    addLog(ts, T('操作手在现场、整天没人用：整天待命，照常计费', 'Operator on site, not used: full-day standby, billed')); }
+  return ts;
+}
+/* ---------- 缺报 · 全部未处理：机械 × 日期格子 ---------- */
+const MX_DAYS = 30;
+async function loadMx(force) {
+  const to = S.mxEnd || today(), from = shift(to, -(MX_DAYS - 1)), key = from + '_' + to;
+  if (!force && S.mx && S.mx.key === key) return;
+  try { const ts = await DB.list('timesheets', { from, to }); S.mx = { key, from, to, ts }; } catch (e) { console.error(e); toast(t('failed'), true); }
+  if (S.tab === 'missing') render();
+}
+function mxCell(m, d, ts) {
+  if (!onSite(m, d)) return 'off';
+  if (isLocked(d)) return 'lock';
+  const st = (ts && ts.status) || 'none', late = d < today() || nowHM(true) >= '18:30';
+  if (st === 'none') return isRest(d) ? 'rest' : late ? 'miss' : 'wait';
+  if (st === 'idle') return 'idle';
+  if (['open', 'returned'].includes(st)) return late || st === 'returned' ? 'part' : 'wait';
+  return 'ok';
+}
+const MX_BAD = ['miss', 'part'];
+function mxData() {
+  if (!S.mx) return null;
+  const dates = []; for (let d = S.mx.from; d <= S.mx.to; d = shift(d, 1)) dates.push(d);
+  const by = {}; for (const x of S.mx.ts) by[x.machine_id + '|' + x.date] = x;
+  const rows = S.machines.filter(m => dates.some(d => onSite(m, d))).map(m => {
+    const cells = dates.map(d => ({ d, k: mxCell(m, d, by[m.id + '|' + d]) }));
+    return { m, cells, miss: cells.filter(c => c.k === 'miss').length, bad: cells.filter(c => MX_BAD.includes(c.k)).length };
+  }).sort((a, b) => b.miss - a.miss || b.bad - a.bad || String(a.m.reg).localeCompare(String(b.m.reg)));
+  return { dates, rows, miss: rows.reduce((s, r) => s + r.miss, 0), bad: rows.reduce((s, r) => s + r.bad, 0) };
+}
+function vMissAll() {
+  if (!S.mx) { loadMx(); return page(`<div class="toolbar">${missViewSeg()}</div><p class="hint">${t('loading') || '…'}</p>`, ''); }
+  const D = mxData(), K = { ok: T('已结束 / 已审核（含整天待命）', 'Finished (incl. full standby)'), part: T('下班后没结束 / 被退回', 'Not finished / returned'), fm: T('工长没核对', 'Foreman not checked'), miss: T('整天没人扫码', 'Nobody scanned'), idle: T('操作手没来（不计费）', 'Operator absent (not billed)'), wait: T('今天，还在进行', 'Today, in progress'), rest: T('休息日 / 不在场', 'Rest day / off site'), off: T('不在场', 'Off site'), lock: T('已锁定', 'Locked') };
+  const sel = S.mxSel || (S.mxSel = new Set());
+  let h = `<div class="toolbar">${missViewSeg()}<div class="dnav"><button data-a="mxWin" data-v="-1" aria-label="${T('往前 30 天', 'Previous 30 days')}">‹</button><span class="d mono">${esc(D.dates[0].slice(5))} – ${esc(D.dates[D.dates.length - 1].slice(5))}</span><button data-a="mxWin" data-v="1" ${S.mx.to >= today() ? 'disabled' : ''} aria-label="${T('往后 30 天', 'Next 30 days')}">›</button></div><span class="sp"></span>
+    ${sel.size ? `<span class="hint" style="margin:0">${T(`已选 ${sel.size} 天`, `${sel.size} selected`)}</span><button class="btn" data-a="mxBatch" data-v="sb">${T('整天待命（计费）', 'Full standby (billed)')}</button><button class="btn" data-a="mxBatch" data-v="no">${T('操作手没来（不计费）', 'Operator absent')}</button><button class="btn" data-a="mxClr">${t('cancel')}</button>`
+      : `<span class="hint" style="margin:0">${(wide() ? T('点红格子补录；按住 Shift 或先点「多选」可一次选几天', 'Click a red cell to back-fill; Shift-click to select several') : T('点日期补录；先点「多选」可一次选几天', 'Tap a date to back-fill'))}</span><button class="btn ${S.mxPick ? 'go' : ''}" data-a="mxPick">${T('多选', 'Select')}</button>`}</div>`;
+  h += `<div class="mstrip"><div class="mtop"><b>${D.bad ? T(`最近 ${MX_DAYS} 天还有 ${D.bad} 台天没处理`, `${D.bad} machine-days still open in the last ${MX_DAYS} days`) : T('这 30 天都处理完了', 'All handled')}</b><span class="mut">${T(`其中整天没人扫码 ${D.miss} 台天`, `${D.miss} with no scan at all`)}</span></div>
+    <div class="mleg">${['miss', 'part', 'ok', 'idle', 'wait', 'rest'].map(k => `<span><i class="mx-${k}"></i>${K[k]}</span>`).join('')}</div></div>`;
+  if (wide()) {
+    h += `<div class="mxwrap"><table class="mxt"><thead><tr><th class="mxm">${t('machine')}</th>${D.dates.map(d => `<th class="${isRest(d) ? 'r' : ''} ${d === S.date && S.missSel ? 'cur' : ''}"><span>${'日一二三四五六'[U.dow(d)]}</span>${+d.slice(8)}</th>`).join('')}<th class="n">${T('缺', 'Open')}</th></tr></thead><tbody>
+      ${D.rows.map(r => `<tr class="${r.m.id === S.missSel ? 'sel' : ''}"><td class="mxm"><b class="mono">${esc(r.m.reg)}</b><small>${esc(SCAN.typeLabel(r.m))}</small></td>${r.cells.map(c => { const id = r.m.id + '|' + c.d, act = !['off', 'lock', 'rest'].includes(c.k);
+        return `<td class="${isRest(c.d) ? 'rc' : ''}">${act ? `<button class="mxc mx-${c.k} ${sel.has(id) ? 'pk' : ''} ${r.m.id === S.missSel && c.d === S.date ? 'on' : ''}" data-a="mxCell" data-v="${esc(id)}" title="${esc(r.m.reg)} · ${esc(c.d)} · ${K[c.k]}"></button>` : `<span class="mxc mx-${c.k}" title="${esc(c.d)} · ${K[c.k]}"></span>`}</td>`; }).join('')}
+        <td class="n">${r.bad ? `<b class="${r.miss ? 'red' : 'ambc'}">${r.bad}</b>` : '<span class="okc">✓</span>'}</td></tr>`).join('')}</tbody></table></div>`;
+  } else {
+    const rs = D.rows.filter(r => r.bad);
+    h += rs.length ? rs.map(r => `<div class="mgrp"><div class="mgh"><b class="mono">${esc(r.m.reg)}</b><small>${esc(SCAN.typeLabel(r.m))}</small><i>${r.bad}</i></div><p class="cdays mxd">${r.cells.filter(c => MX_BAD.includes(c.k)).map(c => `<button class="mxchip mx-${c.k} ${sel.has(r.m.id + '|' + c.d) ? 'pk' : ''}" data-a="mxCell" data-v="${esc(r.m.id + '|' + c.d)}">${+c.d.slice(5, 7)}.${+c.d.slice(8)}</button>`).join('')}</p></div>`).join('')
+      : `<div class="fmnone"><i>✓</i><b>${T('都处理完了', 'All handled')}</b></div>`;
+  }
+  const top = D.rows.filter(r => r.bad).slice(0, 8);
+  let pane = `<div class="pane-h"><span>${T('待处理', 'To handle')}</span><span>${T(`${D.bad} 台天`, `${D.bad} days`)}</span></div><p class="hint">${T('点格子看那台机械那一天：红色、蓝色可以直接补录；其他格子显示当天的工作清单。', 'Click a cell: red/blue to back-fill, others show the work done that day.')}</p>
+    ${top.length ? `<div class="lbl">${T('缺得最多的机械', 'Most open days')}</div>` + top.map(r => { const c = r.cells.find(x => MX_BAD.includes(x.k)); return `<button class="mxtop" data-a="mxCell" data-v="${esc(r.m.id + '|' + c.d)}"><span><b class="mono">${esc(r.m.reg)}</b> <span class="mut">${esc(SCAN.typeLabel(r.m))}</span></span><span class="${r.miss ? 'red' : 'ambc'}">${r.bad} ${T('天', 'days')} · ${T('从', 'from')} ${+c.d.slice(5, 7)}.${+c.d.slice(8)}</span></button>`; }).join('') : `<div class="fmnone"><i>✓</i><b>${T('都处理完了', 'All handled')}</b></div>`}`;
+  if (S.missSel && S.mxOpen) {
+    const r = missingRows().find(x => x.m.id === S.missSel), m = mach(S.missSel), ts = tsOf(S.missSel);
+    if (r) pane = missPane(r);
+    else if (m) pane = (ts && ts.standby_day ? `<div class="warn" style="margin-bottom:10px">${T('整天待命：操作手在现场、没人用，照常计费', 'Full-day standby: operator on site, not used, billed')}</div>` : '')
+      + (ts && ts.status === 'idle' ? `<div class="pane-h"><span>${esc(fmtDate(S.date))}</span></div><div class="big">${esc(m.reg)}</div><p class="hint">${t('st_idle')}</p>${(ts.log || []).length ? `<div class="lbl">${T('修改记录', 'History')}</div><div class="pcard loglist">${ts.log.slice().reverse().slice(0, 5).map(l => `<div><span>${esc(fmtAt(l.at))}</span><span>${esc(l.x)} · ${esc(pname(l.by))}</span></div>`).join('')}</div>` : ''}` : approvePane(m, true));
+  }
+  return page(h, pane);
+}
+const missViewSeg = () => seg('missView', S.missView || 'all', [['all', T('全部未处理', 'All open')], ['day', T('按天看', 'By day')]]);
 function missingRows() {
   const d = S.date, rest = isRest(d), late = d < today() || nowHM(true) >= '18:30';
   const out = [];
@@ -708,36 +781,34 @@ function missingRows() {
       let n = 1; for (let k = 1; k <= 10; k++) { const dd = shift(d, -k); if (isRest(dd)) continue; const x = S.recent.find(r => r.machine_id === m.id && r.date === dd); if (x && x.status && x.status !== 'none') break; n++; }
       out.push({ m, kind: 'none', note: T('整天没有记录', 'No record all day') + (n >= 2 ? ` · ${T('已连续', 'missing for')} ${n} ${T('天', 'days')}` : ''), n });
     } else if (['open', 'returned'].includes(ts.status) && (late || ts.status === 'returned')) {
-      out.push({ m, ts, kind: 'part', note: ts.status === 'returned' ? T('被退回，还没改好重新提交', 'Returned, not resubmitted') : T('填了，还没提交', 'Filled in, not submitted') });
-    } else if (ts.status === 'submitted' && d < today()) {
-      const who = [...new Set(liveSegs(ts, m).filter(x => !x.sg.ok_by).map(x => pname(owner(x.sg, m))))];
-      if (who.length) out.push({ m, ts, kind: 'fm', note: `${T('已提交', 'Submitted')} · ${who.join('、')} ${T('还没核对', 'has not checked')}`, who });
+      out.push({ m, ts, kind: 'part', note: ts.status === 'returned' ? T('被退回，还没改好重新提交', 'Returned, not resubmitted') : T('下班后还没点结束', 'Not ended after work') });
     }
   }
   return out;
 }
 function vMissing() {
+  if ((S.missView || 'all') === 'all') return vMissAll();
   const rows = missingRows(), d = S.date;
   if (!rows.find(r => r.m.id === S.missSel && r.kind !== 'fm')) { const first = rows.find(r => r.kind !== 'fm'); if (S.missSel !== (first ? first.m.id : '')) { S.missSel = first ? first.m.id : ''; S.bfd = null; } }
   const ms = S.machines.filter(x => onSite(x, d)), st = m => (tsOf(m.id) || {}).status || 'none';
   const nSub = ms.filter(m => ['submitted', 'checked', 'approved'].includes(st(m))).length, nIdle = ms.filter(m => st(m) === 'idle').length;
   const nNone = rows.filter(r => r.kind === 'none').length, nPart = rows.filter(r => r.kind === 'part').length, nUse = ms.length - nSub - nIdle - nNone - nPart;
-  let h = `<div class="toolbar">${dateNav()}<span class="sp"></span><span class="hint" style="margin:0">${isRest(d) ? T('今天是休息日 / 假期：没填的不算缺报', 'Rest day / holiday: missing records are not counted') : T('18:30 后统计「还没提交」', '“Not submitted” counts after 18:30')}</span></div>`;
+  let h = `<div class="toolbar">${missViewSeg()}${dateNav()}<span class="sp"></span><span class="hint" style="margin:0">${isRest(d) ? T('今天是休息日 / 假期：没填的不算缺报', 'Rest day / holiday: missing records are not counted') : T('18:30 后统计「还没提交」', '“Not submitted” counts after 18:30')}</span></div>`;
   /* 一条进度条代替四个统计卡片 */
   const seg = (n, c, l) => n ? `<i class="${c}" style="flex:${n}" title="${esc(l)} ${n}"></i>` : '';
   const leg = (n, c, l) => `<span><i class="${c}"></i>${l} <b>${n}</b></span>`;
   h += `<div class="mstrip"><div class="mtop"><b>${ms.length - nIdle - nNone - nPart === ms.length - nIdle ? T('全部都有记录', 'All recorded') : T(`${nNone + nPart} 台还缺记录`, `${nNone + nPart} still missing`)}</b><span class="mut">${T(`在场 ${ms.length} 台`, `${ms.length} on site`)}</span></div>
-    <div class="mbar">${seg(nSub, 'ok', T('已提交', 'Submitted'))}${seg(nUse, 'use', T('有记录', 'Recorded'))}${seg(nIdle, 'idle', T('没开工', 'Not working'))}${seg(nPart, 'part', T('还没提交', 'Not submitted'))}${seg(nNone, 'none', T('没有记录', 'No record'))}</div>
-    <div class="mleg">${leg(nSub, 'ok', T('已提交', 'Submitted'))}${leg(nUse, 'use', T('有记录', 'Recorded'))}${leg(nIdle, 'idle', T('没开工', 'Not working'))}${leg(nPart, 'part', T('还没提交', 'Not submitted'))}${leg(nNone, 'none', T('没有记录', 'No record'))}</div></div>`;
-  const G = [['none', T('整天没人扫码', 'Nobody scanned all day'), T('确认一下：真没开工点「今天没开工」，干了活就补录', 'Mark “not working”, or back-fill if it worked')],
-    ['part', T('还没提交', 'Not submitted'), T('有记录但还没结束 / 被退回', 'Recorded but not finished / returned')], ['fm', T('工长还没核对', 'Foreman not checked'), '']];
+    <div class="mbar">${seg(nSub, 'ok', T('已结束', 'Finished'))}${seg(nUse, 'use', T('使用中', 'In use'))}${seg(nIdle, 'idle', T('没干活', 'No work'))}${seg(nPart, 'part', T('下班后没结束', 'Not finished'))}${seg(nNone, 'none', T('没有记录', 'No record'))}</div>
+    <div class="mleg">${leg(nSub, 'ok', T('已结束', 'Finished'))}${leg(nUse, 'use', T('使用中', 'In use'))}${leg(nIdle, 'idle', T('没干活', 'No work'))}${leg(nPart, 'part', T('下班后没结束', 'Not finished'))}${leg(nNone, 'none', T('没有记录', 'No record'))}</div></div>`;
+  const G = [['none', T('整天没人扫码', 'Nobody scanned all day'), T('干了活就补录；没干活点「没干活」，选是操作手在现场待命（计费）还是没来（不计费）', 'Back-fill if it worked; otherwise “No work”: standby (billed) or operator absent (not billed)')],
+    ['part', T('下班后没结束', 'Not finished'), T('18:30 后还没点结束，或被 SE 退回还没改', 'Not ended after 18:30, or returned by SE')]];
   h += `<div class="msgrid"><div class="mlist">`;
   h += G.map(([k, title, sub]) => { const rs = rows.filter(r => r.kind === k); if (!rs.length) return '';
     return `<div class="mgrp"><div class="mgh"><b>${title}</b><i>${rs.length}</i>${sub ? `<small>${sub}</small>` : ''}</div>` + rs.map(r => { const done = r.ts && r.ts.status === 'idle';
       return `<div class="mitem ${r.m.id === S.missSel ? 'sel' : ''}" data-a="missSel" data-v="${esc(r.m.id)}"><div class="mi1"><b class="mono">${esc(r.m.reg)}</b><span class="mut">${esc(SCAN.typeLabel(r.m))}</span></div>
         <div class="mi2">${esc(opName(r.m))}${k === 'none' ? '' : ' · ' + esc(r.note)}</div>
         ${k === 'none' ? `<span class="mday ${r.n >= 2 ? 'hot' : ''}">${r.n >= 2 ? T(`连续 ${r.n} 天`, `${r.n} days`) : T('今天', 'today')}</span>` : '<span></span>'}
-        <div class="mi3">${r.kind !== 'fm' && canFill() && !done ? `<button class="btn" data-a="missIdle" data-v="${esc(r.m.id)}">${T('今天没开工', 'Not working')}</button><button class="btn go" data-a="missSel" data-v="${esc(r.m.id)}">${T('补录', 'Back-fill')}</button>` : ''}</div></div>`; }).join('') + '</div>'; }).join('') || `<div class="fmnone"><i>✓</i><b>${T('没有缺报', 'Nothing missing')}</b><small>${T('在场的机械今天都有记录', 'Every machine on site has a record')}</small></div>`;
+        <div class="mi3">${r.kind !== 'fm' && canFill() && !done ? `<button class="btn" data-a="missIdle" data-v="${esc(r.m.id)}">${T('没干活', 'No work')}</button><button class="btn go" data-a="missSel" data-v="${esc(r.m.id)}">${T('补录', 'Back-fill')}</button>` : ''}</div></div>`; }).join('') + '</div>'; }).join('') || `<div class="fmnone"><i>✓</i><b>${T('没有缺报', 'Nothing missing')}</b><small>${T('在场的机械今天都有记录', 'Every machine on site has a record')}</small></div>`;
   const txt = remindText(rows);
   h += `</div>${rows.length ? `<div class="mremind"><div class="mgh"><b>${T('提醒工长', 'Remind the foremen')}</b><small>${T('网站不发推送，复制后发到工作群', 'No push — copy it to the work group')}</small></div><div class="mono" id="remind">${esc(txt)}</div>
     <div class="mi3"><button class="btn go" data-a="copyRemind">${T('复制', 'Copy')}</button><a class="btn wa" href="https://wa.me/?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener">${T('发到 WhatsApp', 'Send via WhatsApp')}</a></div></div>` : ''}</div>`;
@@ -747,7 +818,7 @@ function remindText(rows) {
   if (!rows.length) return T('今天都填好了。', 'All done today.');
   const a = rows.filter(r => r.kind !== 'fm'), b = rows.filter(r => r.kind === 'fm');
   let s = '';
-  if (a.length) s += `${T('【J2002 机械工时】', '[J2002 Machinery timesheet] ')}${fmtDate(S.date)} ${T('还没提交：', 'not submitted yet:')}\n` + a.map(r => `${r.m.reg} ${opName(r.m)}${r.n >= 2 ? T(`（已连续 ${r.n} 天）`, ` (missing ${r.n} days)`) : ''}${r.kind === 'part' ? T('（填了没提交）', ' (not submitted)') : ''}`).join('\n') + `\n${T('用了这些机械的工长请扫码补上；没开工的请告诉调度员。', 'Foremen who used these machines: please scan in; tell the dispatcher if they did not work.')}`;
+  if (a.length) s += `${T('【J2002 机械工时】', '[J2002 Machinery timesheet] ')}${fmtDate(S.date)} ${T('还没提交：', 'not submitted yet:')}\n` + a.map(r => `${r.m.reg} ${opName(r.m)}${r.n >= 2 ? T(`（已连续 ${r.n} 天）`, ` (missing ${r.n} days)`) : ''}${r.kind === 'part' ? T('（填了没提交）', ' (not submitted)') : ''}`).join('\n') + `\n${T('用了这些机械的工长请扫码补上；没干活的请告诉调度员。', 'Foremen who used these machines: please scan in; tell the dispatcher if they did not work.')}`;
   if (b.length) s += (s ? '\n\n' : '') + `${T('工长待核对', 'Foremen to check')}：\n` + b.map(r => `${r.m.reg} → ${r.who.join('、')}`).join('\n');
   return s;
 }
@@ -764,7 +835,7 @@ function missPane(r) {
   const fmName = pname(liveSegs(ts, m)[0] ? owner(liveSegs(ts, m)[0].sg, m) : m.foreman);
   return `<div class="pane-h"><span>${T('代填补录', 'Back-fill')} · ${esc(fmtDate(S.date))}</span><span>${T('由机械调度员填写', 'by equipment dispatcher')}</span></div>
     <div><div class="big">${esc(m.reg)}</div><div class="sub">${esc(m.type)} · ${esc(opName(m))}</div></div>
-    <div class="warn">${T('补录的工时单会标上“补录”，写入修改记录，仍然要工长核对、SE 审核', 'Back-filled timesheets are marked, logged, and still need foreman check and SE approval')}</div>
+    <div class="warn">${T('补录的工时单会标上“补录”，写入修改记录，提交后直接进 SE 审核', 'Back-filled sheets are marked and logged, then go straight to SE approval')}</div>
     <div><div class="lbl">${T('补录原因（必选）', 'Reason (required)')}</div><div class="chips" style="margin:0">${Object.entries(REASONS()).map(([k, l]) => `<button class="${B.reason === k ? 'on' : ''}" data-a="bfReason" data-v="${k}">${l}</button>`).join('')}</div></div>
     ${timesBlock(ts, true, 'bf')}
     ${m.by_trip ? `<div class="pcard"><div class="lbl">${T('趟数', 'Trips')}</div>${L.zones.map(z => { const sg = ts.segs.find(x => x.zone === z.id); const n = sg ? sg.n : 0; return `<div class="trip ${n ? 'on' : ''}"><span><b>${esc(z.name)}</b><small>${n} ${t('trips')}</small></span><button class="st" data-a="bfTrip" data-v="${z.id}" data-d="-1" ${n ? '' : 'disabled'}>−</button><button class="st p" data-a="bfTrip" data-v="${z.id}" data-d="1">+1</button></div>`; }).join('')}</div>`
@@ -772,7 +843,7 @@ function missPane(r) {
       <button class="mono" data-a="bfFrom" data-v="${i}" ${k ? '' : 'disabled'} style="text-align:left">${esc(k === 0 ? ts.am[0] : sg.from)}</button><button style="text-align:left" data-a="bfZone" data-v="${i}"><b>${esc(zoneName(sg.zone))}</b> · ${esc(pname(sg.foreman))}</button><b class="mono">${fh(hrs[i].h)}h</b>${ts.segs.length > 1 ? `<button class="x" data-a="bfDel" data-v="${i}" aria-label="${t('del')}">×</button>` : '<span></span>'}</div>`).join('')}
       <button class="add" data-a="bfAdd" style="margin:0">+ ${T('加一段（换过地方）', 'Add a move')}</button></div>`}
     <div class="fld2"><span>${T('来源说明', 'Source')}</span><button class="v" data-a="bfNote">${esc(B.note || `${T('按工长', 'Confirmed by')} ${fmName} ${T('电话确认', 'by phone')}`)}</button></div>
-    <div class="acts"><button class="btn" data-a="missIdle" data-v="${esc(m.id)}">${T('标记“今天没开工”', 'Mark not working')}</button><button class="btn go" data-a="bfSubmit" ${liveSegs(ts, m).length ? '' : 'disabled'}>${T('提交补录', 'Submit back-fill')}</button></div>`;
+    <div class="acts"><button class="btn" data-a="missIdle" data-v="${esc(m.id)}">${T('没干活', 'No work')}</button><button class="btn go" data-a="bfSubmit" ${liveSegs(ts, m).length ? '' : 'disabled'}>${T('提交补录', 'Submit back-fill')}</button></div>`;
 }
 
 /* ================= 故障确认 ================= */
@@ -786,7 +857,7 @@ function bdHistOf(mid) {
 function vBd() {
   const f = S.bdFilter, q = S.bdQ.trim().toLowerCase();
   const inF = b => f === 'all' || f === 'mach' ? true : f === 'todo' ? ['open', 'pending'].includes(b.status) : b.status === f;
-  const partName = b => L2(L.bdParts.find(p => p.id === b.part)) || '';
+  const partName = b => bdPartName(b) || '';
   const hit = b => { if (!q) return true; const m = mach(b.machine_id) || { reg: b.machine_id, type: '' }; return `${mText(m)} ${partName(b)} ${b.note || ''}`.toLowerCase().includes(q); };
   const ms = q ? S.machines.filter(m => mText(m).toLowerCase().includes(q)) : [];
   const mid = S.bdMid || (ms.length === 1 ? ms[0].id : '');
@@ -794,10 +865,24 @@ function vBd() {
   const src = mid && hist ? [...S.bds.filter(b => b.machine_id === mid), ...hist.filter(x => !S.bds.some(b => b.id === x.id))] : S.bds;
   const list = src.filter(b => inF(b) && (mid ? b.machine_id === mid : hit(b))).sort((a, b) => (b.date + b.start).localeCompare(a.date + a.start));
   const nTodo = S.bds.filter(b => ['open', 'pending'].includes(b.status)).length;
-  let h = `<div class="toolbar">${seg('bdFilter', f, [['todo', `${T('待确认', 'To confirm')} ${nTodo}`], ['confirmed', t('bd_confirmed')], ['rejected', t('bd_rejected')], ['all', T('全部', 'All')], ['mach', T('按机械汇总', 'By machine')]])}
+  let h = `<div class="toolbar">${seg('bdFilter', f, [['todo', `${T('待确认', 'To confirm')} ${nTodo}`], ['confirmed', t('bd_confirmed')], ['rejected', t('bd_rejected')], ['all', T('全部', 'All')], ['mach', T('按机械汇总', 'By machine')], ['sup', T('按供应商汇总', 'By supplier')]])}
     ${searchBox('bdq', S.bdQ, T('搜车牌、机型、部位，如：29768、挖机、液压', 'Search reg, type, part'))}${S.bdQ || S.bdMid ? `<button class="btn" data-a="bdClr">${T('清除筛选', 'Clear')}</button>` : ''}<span class="sp"></span>
     <span class="hint" style="margin:0">${T('工长扫码点「机器坏了」后，这里会立即出现', 'Breakdowns reported by scanning appear here')}</span></div>`;
   if (mid) h += bdSummary(mach(mid) || { id: mid, reg: mid }, hist, src.filter(b => b.machine_id === mid));
+  if (f === 'sup' && !mid) {
+    /* 按供应商：故障次数、故障小时、已扣金额（小时 × 小时单价），续签或要求换车时用 */
+    const by = {};
+    for (const m of S.machines) { const bs = S.bds.filter(b => b.machine_id === m.id && b.status !== 'rejected'); if (!bs.length) continue;
+      const k = m.supplier || '—', o = by[k] = by[k] || { name: k, ms: new Set(), n: 0, hrs: 0, amt: 0, open: 0, worst: {} };
+      const hrs = bs.filter(b => b.status === 'confirmed').reduce((x, b) => x + (+b.hours || 0), 0);
+      o.ms.add(m.reg); o.n += bs.length; o.hrs += hrs; o.amt += hrs * (+m.rate || 0) / (L.hoursPer[m.hire] || 260); o.open += bs.filter(b => ['open', 'pending'].includes(b.status)).length; o.worst[m.reg] = bs.length; }
+    const rows = Object.values(by).sort((a, b) => b.n - a.n || b.hrs - a.hrs);
+    h += `<div class="tblw"><table class="tbl"><thead><tr><th>${T('供应商', 'Supplier')}</th><th class="n">${T('出过故障的机械', 'Machines')}</th><th class="n">${T('故障次数', 'Breakdowns')}</th><th class="n">${T('故障小时', 'Hours')}</th><th class="n">${T('已扣金额 AED', 'Deducted AED')}</th><th class="n">${T('待确认', 'To confirm')}</th><th>${T('坏得最多的', 'Most breakdowns')}</th></tr></thead><tbody>
+      ${rows.length ? rows.map(r => { const w = Object.entries(r.worst).sort((a, b) => b[1] - a[1])[0]; return `<tr><td><b>${esc(r.name)}</b></td><td class="n">${r.ms.size}</td><td class="n"><b>${r.n}</b></td><td class="n">${fh(r.hrs)}</td><td class="n">${Math.round(r.amt).toLocaleString('en')}</td><td class="n">${r.open || ''}</td><td><span class="mono">${esc(w[0])}</span> <span class="mut">${w[1]} ${T('次', 'x')}</span></td></tr>`; }).join('')
+        : `<tr><td colspan="7" class="empty">${T('没有故障记录', 'No breakdowns')}</td></tr>`}</tbody></table></div>
+      <p class="hint">${T('近 60 天、不含已驳回的。已扣金额 = 确认的故障小时 × 小时单价。故障多的供应商，续签前可以要求换车或在 LPO 里加条款。', 'Last 60 days, rejected excluded. Deducted = confirmed hours × hourly rate.')}</p>`;
+    return page(h, '');
+  }
   if (f === 'mach' && !mid) {
     const rows = S.machines.map(m => { const bs = S.bds.filter(b => b.machine_id === m.id && b.status !== 'rejected');
       return { m, n: bs.length, open: bs.filter(b => ['open', 'pending'].includes(b.status)).length, hrs: bs.filter(b => b.status === 'confirmed').reduce((x, b) => x + (+b.hours || 0), 0), last: bs.map(b => b.date).sort().pop() || '', now: bs.some(b => b.status === 'open') }; })
@@ -822,7 +907,7 @@ function vBd() {
 function bdSummary(m, hist, bs) {
   const ok = bs.filter(b => b.status !== 'rejected'), hrs = ok.filter(b => b.status === 'confirmed').reduce((x, b) => x + (+b.hours || 0), 0);
   const todo = ok.filter(b => ['open', 'pending'].includes(b.status)).length, down = ok.find(b => b.status === 'open');
-  const parts = {}; ok.forEach(b => { const n = L2(L.bdParts.find(p => p.id === b.part)) || T('其他', 'Other'); parts[n] = (parts[n] || 0) + 1; });
+  const parts = {}; ok.forEach(b => { const n = bdPartName(b) || T('其他', 'Other'); parts[n] = (parts[n] || 0) + 1; });
   const months = {}; ok.forEach(b => { const k = b.date.slice(0, 7); months[k] = months[k] || { n: 0, h: 0 }; months[k].n++; if (b.status === 'confirmed') months[k].h += +b.hours || 0; });
   const mk = Object.keys(months).sort().reverse().slice(0, 6);
   return `<div class="bdsum"><div class="bdsh"><div><b class="r">${esc(m.reg)}</b> <span class="mut">${esc(SCAN.typeLabel(m))} ${esc(m.capacity || '')} · ${esc(m.supplier || '')}</span></div>
@@ -891,13 +976,36 @@ function vMachines() {
   if (!ms.find(m => m.id === S.mSel)) { S.mSel = ms[0] ? ms[0].id : ''; S.mDraft = null; }
   const C = { on: [T('在场', 'On site'), 'st-approved'], soon: [T('待进场', 'Coming'), 'st-open'], off: [T('已退场', 'Off hire'), 'st-none'] };
   let h = `<div class="toolbar">${seg('mFilter', f, [['on', `${T('在场', 'On site')} ${all.filter(m => mStatus(m) !== 'off').length}`], ['lpo', `${T('LPO 提醒', 'LPO alerts')}${alerts.length ? ' ' + alerts.length : ''}`], ['off', T('已退场', 'Off hire')], ['all', T('全部', 'All')]])}${searchBox('mq', S.mQ, T('搜索车牌、供应商、LPO', 'Search reg, supplier, LPO'))}<span class="sp"></span>
-    ${canEdit ? `<label class="btn" for="mxl">${T('从 Excel 导入', 'Import Excel')}</label><input type="file" id="mxl" accept=".xlsx" hidden><button class="btn" data-a="qr">${T('打印全部二维码', 'Print all QR')}</button><button class="btn go" data-a="mNew">+ ${T('新增机械', 'Add machine')}</button>` : ''}</div>`;
+    ${canEdit ? `<label class="btn" for="mxl">${T('从 Excel 导入', 'Import Excel')}</label><input type="file" id="mxl" accept=".xlsx" hidden><button class="btn" data-a="qr">${T('打印全部二维码', 'Print all QR')}</button><button class="btn" data-a="lpoXlsx">${T('导出 LPO 清单', 'Export LPO list')}</button><button class="btn go" data-a="mNew">+ ${T('新增机械', 'Add machine')}</button>` : ''}</div>`;
   if (wide()) h += `<div class="tblw"><table class="tbl"><thead><tr><th>${t('statusCol')}</th><th>${t('machine')}</th><th>${T('供应商 · LPO', 'Supplier · LPO')}</th><th>${T('租赁', 'Hire')}</th><th class="n">${T('租金', 'Rent')}</th><th class="n">AED/h</th><th>${T('LPO 到期', 'LPO until')}</th><th>${T('进场', 'On')}</th><th>${T('退场', 'Off')}</th><th>${T('默认操作手', 'Operator')}</th></tr></thead><tbody>
     ${ms.map(m => { const c = C[mStatus(m)]; return `<tr class="rowb ${S.mSel === m.id ? 'sel' : ''} ${mStatus(m) === 'off' ? 'dim' : ''}" data-a="mSel" data-v="${esc(m.id)}"><td><span class="chip ${c[1]}">${c[0]}</span></td><td><b class="r">${esc(m.reg)}</b><small>${esc(m.type)} ${esc(m.capacity || '')}</small></td>
       <td style="max-width:260px"><span style="font-size:12px">${esc(m.supplier || '')}</span><small class="mono">${esc(m.lpo || '')}</small></td><td class="nw">${hireName(m.hire)}</td><td class="n">${money(+m.rate || 0)}</td><td class="n">${rateH(m).toFixed(2)}</td><td class="nw"><span class="mono" style="font-size:12px">${esc((m.lpo_to || '—').slice(2))}</span> ${lpoChip(m)}</td><td class="mono nw" style="font-size:12px">${esc((m.on_date || '').slice(2))}</td><td class="mono nw" style="font-size:12px">${esc((m.off_date || '—').slice(2))}</td><td>${esc(opName(m))}</td></tr>`; }).join('')}</tbody></table></div>`;
   else h += ms.map(m => { const c = C[mStatus(m)]; return `<button class="lrow ${S.mSel === m.id ? 'sel' : ''}" style="--bar:var(--${mStatus(m) === 'on' ? 'ok' : 'line2'})" data-a="mSel" data-v="${esc(m.id)}"><i></i><span><b class="r">${esc(m.reg)}</b> <span class="mut">${esc(m.type)}</span><small>${esc(m.supplier || '')}${m.lpo_to ? ' · LPO ' + esc(m.lpo_to.slice(5)) : ''}</small></span><span class="rt" style="display:flex;flex-direction:column;align-items:flex-end;gap:4px"><span class="chip ${c[1]}">${c[0]}</span>${lpoChip(m)}</span></button>`; }).join('');
   h += `<p class="hint">${T('进场 / 退场日期决定月度表从哪天算到哪天；退场后机械从操作手登录和看板里消失，历史记录保留', 'On/off hire dates bound the monthly card; off-hire machines leave the board but keep their history')}</p>`;
   return page(h, S.mSel ? machinePane(canEdit) : '') + (S.lpoNew && canEdit && mach(S.mSel) ? `<div class="ov"><div class="sheet pane mform">${lpoRenewView(mach(S.mSel))}</div></div>` : '') + (S.mNew && canEdit ? `<div class="ov"><div class="sheet pane mform">${S.mNewDone && mach(S.mNewDone) ? mNewDoneView(mach(S.mNewDone)) : machinePane(canEdit, true)}</div></div>` : '');
+}
+/* LPO 清单：所有机械（在场、待进场、已退场），每台的当前 LPO 和以前的 LPO */
+async function lpoExport() {
+  const ST = { on: T('在场', 'On site'), soon: T('待进场', 'Coming'), off: T('已退场', 'Off hire') };
+  const LS = m => { const x = U.lpoState(m); return x.k === 'over' ? T('已过期', 'Expired') : x.k === 'soon' ? T('快到期', 'Ends soon') : x.k === 'ok' ? T('正常', 'OK') : ''; };
+  const ms = S.machines.slice().sort((a, b) => ['on', 'soon', 'off'].indexOf(mStatus(a)) - ['on', 'soon', 'off'].indexOf(mStatus(b)) || String(a.reg).localeCompare(String(b.reg)));
+  const H1 = [T('车牌', 'Reg No.'), T('机械', 'Machine'), T('规格', 'Capacity'), T('供应商', 'Supplier'), T('状态', 'Status'), T('进场日期', 'On hire'), T('退场日期', 'Off hire'), T('当前 LPO', 'Current LPO'), T('租赁方式', 'Hire'), T('租金 AED', 'Rent AED'), T('小时单价', 'Rate / h'), T('LPO 开始', 'LPO from'), T('LPO 到期', 'LPO until'), T('LPO 提醒', 'LPO alert'), T('LPO 份数', 'LPOs'), T('进场费', 'Mob fee'), T('退场费', 'Demob fee')];
+  const R1 = ms.map(m => [m.reg, m.type || '', m.capacity || '', m.supplier || '', ST[mStatus(m)], m.on_date || '', m.off_date || '', m.lpo || '', hireName(m.hire), +m.rate || 0, +rateH(m).toFixed(2), m.lpo_from || '', m.lpo_to || '', LS(m), (m.lpo_hist || []).length + 1, +m.mob_fee || 0, +m.demob_fee || 0]);
+  const H2 = [T('车牌', 'Reg No.'), T('机械', 'Machine'), T('供应商', 'Supplier'), T('状态', 'Status'), 'LPO', T('租赁方式', 'Hire'), T('租金 AED', 'Rent AED'), T('小时单价', 'Rate / h'), T('开始', 'From'), T('结束', 'Until'), T('当前 / 以前', 'Current / earlier')];
+  const R2 = ms.flatMap(m => [...(m.lpo_hist || []).map(h => [m.reg, m.type || '', m.supplier || '', ST[mStatus(m)], h.lpo || '', hireName(h.hire), +h.rate || 0, +rateH(h).toFixed(2), h.from || '', h.to || '', T('以前', 'Earlier')]),
+    [m.reg, m.type || '', m.supplier || '', ST[mStatus(m)], m.lpo || '', hireName(m.hire), +m.rate || 0, +rateH(m).toFixed(2), m.lpo_from || '', m.lpo_to || '', T('当前', 'Current')]]);
+  const name = `J2002-Machinery-LPO-${today()}`;
+  if (!window.ExcelJS) {
+    const csv = [H1, ...R1].map(r => r.map(v => { const x = String(v ?? ''); return /[",\n]/.test(x) ? '"' + x.replace(/"/g, '""') + '"' : x; }).join(',')).join('\r\n');
+    return U.download(name + '.csv', new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' }));
+  }
+  const wb = new ExcelJS.Workbook(); wb.creator = 'J2002 Machinery';
+  const sheet = (title, H, R, W) => { const ws = wb.addWorksheet(title); ws.addRow(H); R.forEach(r => ws.addRow(r)); ws.getRow(1).font = { bold: true }; ws.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFC20E' } }; ws.views = [{ state: 'frozen', ySplit: 1 }]; ws.columns.forEach((c, i) => { c.width = W[i] || 12; }); ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: H.length } }; return ws; };
+  sheet(T('机械 LPO 清单', 'Machines'), H1, R1, [11, 20, 12, 34, 9, 11, 11, 24, 9, 11, 9, 11, 11, 9, 8, 9, 9]);
+  sheet(T('全部 LPO 记录', 'All LPOs'), H2, R2, [11, 20, 34, 9, 24, 9, 11, 9, 11, 11, 10]);
+  const buf = await wb.xlsx.writeBuffer();
+  U.download(name + '.xlsx', new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+  toast(T(`已导出 ${ms.length} 台机械的 LPO`, `Exported LPOs for ${ms.length} machines`));
 }
 function lpoBlock(m, canEdit) {
   const x = U.lpoState(m), hist = (m.lpo_hist || []).slice().reverse();
@@ -1121,7 +1229,8 @@ function editList(title, key, cb) {
 
 /* ================= 点击处理 ================= */
 const fmTs = () => tsOf(S.fmOpen) || S.drafts[S.date + '_' + S.fmOpen];
-const clearOk = sg => { delete sg.ok_by; delete sg.ok_at; };
+/* 不再需要工长核对：谁改的就算谁确认，SE 审核时把关 */
+const clearOk = sg => { if (S.me) { sg.ok_by = S.me.id; sg.ok_at = new Date().toISOString(); } else { delete sg.ok_by; delete sg.ok_at; } };
 function addMove(ts, defFm, after, askTime) {
   const go = from => pickZone('', z => pickFm(defFm, f => { ts.segs.push({ id: uid('sg'), from, zone: z, foreman: f }); after(); }));
   if (S.date === today() && !askTime) go(nowHM()); else pickTime(t('callTime'), '', v => v && go(v));
@@ -1129,7 +1238,7 @@ function addMove(ts, defFm, after, askTime) {
 const closePaneAfter = () => { S.paneOpen = false; };
 const A = {
   toLpo: () => { const al = lpoAlerts(); S.mFilter = 'lpo'; S.mQ = ''; if (al[0]) { S.mSel = al[0].id; S.mDraft = null; } A.tab('machines'); },
-  tab: v => { if (S.scanReg) { S.scanReg = ''; S.scStep = ''; history.replaceState(null, '', location.pathname); } S.tab = v; S.fmOpen = ''; S.paneOpen = false; S.apEdit = false; if (v === 'export') EXPORT._E.loaded = ''; render(); if (v === 'export') EXPORT.load(S); },
+  tab: v => { if (S.scanReg) { S.scanReg = ''; S.scStep = ''; history.replaceState(null, '', location.pathname); } S.tab = v; S.fmOpen = ''; S.paneOpen = false; S.apEdit = false; if (v === 'export') EXPORT._E.loaded = ''; if (v === 'cost') COST._C.loaded = ''; if (v === 'missing') { S.mxOpen = false; loadMx(true); } render(); if (v === 'export') EXPORT.load(S); if (v === 'cost') COST.load(S); },
   fmDone: () => { S.fmDone = !S.fmDone; render(); },
   set: (v, el) => { S[el.dataset.k] = el.dataset.k === 'fmAll' ? v === '1' : v; S.paneOpen = false; render(); },
   paneClose: () => { S.paneOpen = false; S.apEdit = false; render(); },
@@ -1223,7 +1332,7 @@ const A = {
       if (!sg.ok_by) { const who = owner(sg, m); done.push(`${m.by_trip ? sg.n + ' ' + t('trips') : (sp[i].from || '') + '–' + (sp[i].to || '')} ${zoneName(sg.zone)} · ${sg.cat ? U.catLabel(sg) : T('未选类别', 'no work type')}${who && who !== S.me.id ? ` (${T('代', 'for')} ${pname(who)})` : ''}`); }
       sg.ok_by = S.me.id; sg.ok_at = now; } });
     const all = ts.segs.filter(sg => m.by_trip ? sg.n > 0 : true).every(sg => sg.ok_by);
-    if (all) ts.status = 'checked'; else if (['open', 'none', 'returned', 'idle'].includes(ts.status)) ts.status = 'submitted';
+    if (all || ['open', 'none', 'returned', 'idle', 'submitted'].includes(ts.status)) ts.status = 'checked';
     if (!ts.submitted_at) ts.submitted_at = now;
     ts.return_reason = '';
     addLog(ts, `${t('role_' + S.me.role)} ${T('确认分段', 'confirmed')}${done.length ? '：' + done.join('；') : ''}`);
@@ -1234,20 +1343,52 @@ const A = {
   /* SE 审核 */
   apOpen: v => { S.apOpen = v; S.apEdit = false; S.paneOpen = true; render(); },
   apSel: (v, el, e) => { e && e.stopPropagation(); S.apSel.has(v) ? S.apSel.delete(v) : S.apSel.add(v); render(); },
-  apSelOk: async () => { for (const id of [...S.apSel]) { const ts = tsOf(id); if (ts && ts.status === 'checked') { approve(ts); await save('timesheets', ts); } } S.apSel.clear(); toast(t('saved')); render(); },
+  apSelOk: async () => { for (const id of [...S.apSel]) { const ts = tsOf(id); if (ts && ['checked', 'submitted'].includes(ts.status)) { approve(ts); await save('timesheets', ts); } } S.apSel.clear(); toast(t('saved')); render(); },
   apOk: async v => { const ts = tsOf(v); approve(ts); await saveTs(ts, t('saved')); },
-  apAll: async () => { for (const m of S.machines) { const ts = tsOf(m.id); if (ts && ts.status === 'checked') { approve(ts); await save('timesheets', ts); } } toast(t('saved')); render(); },
+  apAll: async () => { for (const m of S.machines) { const ts = tsOf(m.id); if (ts && ['checked', 'submitted'].includes(ts.status)) { approve(ts); await save('timesheets', ts); } } toast(t('saved')); render(); },
   apRet: v => askText(t('returnedWhy'), async r => { const ts = tsOf(v); ts.status = 'returned'; ts.return_reason = r; ts.returned_by = S.me.id; ts.returned_at = new Date().toISOString(); addLog(ts, `${T('退回', 'Returned')}：${r}`); await saveTs(ts, t('saved')); }, T('例如：下午下班时间写错了', 'e.g. finish time is wrong')),
   apEdit: () => { S.fmOpen = S.apOpen; if (!tsOf(S.apOpen)) A.fmFill(S.apOpen); S.apEdit = true; render(); },
   apEditOff: () => { S.apEdit = false; S.fmOpen = ''; render(); },
   apUnlock: () => askText(T('解锁原因', 'Reason to unlock'), async r => { const ts = tsOf(S.apOpen); ts.status = 'checked'; addLog(ts, `${T('解锁修改', 'Unlocked')}：${r}`); await saveTs(ts, t('saved')); }),
   /* 缺报与补录 */
-  missSel: v => { S.missSel = v; S.bfd = null; S.paneOpen = true; render(); },
-  missIdle: async v => {
-    const m = mach(v), ts = tsOf(v) ? JSON.parse(JSON.stringify(tsOf(v))) : newTs(m, S.me.id);
-    ts.status = 'idle'; ts.am = ['', '']; ts.pm = ['', '']; ts.nt = ['', '']; ts.segs = []; ts.filled_by = S.me.id; addLog(ts, T('标记今天没开工', 'Marked not working'));
-    S.bfd = null; S.paneOpen = false; await saveTs(ts, t('saved'));
+  /* 全部未处理（格子图） */
+  mxCell: async (v, el, e) => {
+    const [mid, date] = v.split('|');
+    if (S.mxPick || (e && e.shiftKey)) { const st = S.mxSel || (S.mxSel = new Set()); st.has(v) ? st.delete(v) : st.add(v); return render(); }
+    S.missSel = mid; S.mxOpen = true; S.bfd = null; S.paneOpen = true;
+    if (date !== S.date) { S.date = date; await loadDay(true); } else render();
   },
+  mxWin: async v => { const end = shift(S.mx ? S.mx.to : today(), +v * MX_DAYS); S.mxEnd = end > today() ? today() : end; S.mxSel = new Set(); await loadMx(); },
+  mxPick: () => { S.mxPick = !S.mxPick; if (!S.mxPick) S.mxSel = new Set(); render(); },
+  mxClr: () => { S.mxSel = new Set(); S.mxPick = false; render(); },
+  mxBatch: v => {
+    const ids = [...(S.mxSel || [])]; if (!ids.length) return;
+    const label = v === 'no' ? T('操作手没来（不计费）', 'Operator absent (not billed)') : T('整天待命（计费）', 'Full-day standby (billed)');
+    confirmBox(T(`把选中的 ${ids.length} 天都标成「${label}」？`, `Mark ${ids.length} days as “${label}”?`), async () => {
+      for (const id of ids) {
+        const [mid, date] = id.split('|'), m = mach(mid); if (!m) continue;
+        const ex = S.mx.ts.find(x => x.machine_id === mid && x.date === date);
+        const ts = ex ? JSON.parse(JSON.stringify(ex)) : { ...newTs(m, S.me.id), id: date + '_' + mid, date };
+        applyNoWork(ts, v); ts.updated = new Date().toISOString();
+        upsertLocal(S.mx.ts, ts); if (date === S.date) upsertLocal(S.ts, ts); if (date.slice(0, 7) === S.date.slice(0, 7)) upsertLocal(S.mts, ts);
+        await save('timesheets', ts);
+      }
+      S.mxSel = new Set(); S.mxPick = false; toast(T(`已处理 ${ids.length} 天`, `${ids.length} days updated`)); render();
+    });
+  },
+  missSel: v => { S.missSel = v; S.bfd = null; S.paneOpen = true; render(); },
+  /* 整天没人扫码：问清楚是哪种。只有供应商的操作手没来才不计费；操作手在现场没人用，照常计费（整天待命） */
+  missIdle: v => sheet(`<h3>${T('这台今天为什么没干活？', 'Why no work today?')}</h3><p class="hint">${esc((mach(v) || {}).reg || v)} · ${T('按合同：操作手到场就计费，待命也算钱', 'Billed once the operator is on site, standby included')}</p>
+      <button class="choice" data-k="sb"><b>${T('操作手在现场，没人用', 'Operator on site, not used')}</b><small>${T('整天待命，照常计费（06:30–18:00）', 'Full-day standby, billed as normal')}</small></button>
+      <button class="choice" data-k="no"><b>${T('操作手没来（供应商原因）', 'Operator did not come (supplier)')}</b><small>${T('不计费，记到供应商名下', 'Not billed, counted against the supplier')}</small></button>
+      <div class="brow"><button class="btn" data-k="x">${t('cancel')}</button></div>`,
+    async (k, b, close) => {
+      if (k === 'x') return close();
+      close();
+      const m = mach(v), ts = tsOf(v) ? JSON.parse(JSON.stringify(tsOf(v))) : newTs(m, S.me.id);
+      applyNoWork(ts, k);
+      S.bfd = null; S.paneOpen = S.missView === 'all'; await saveTs(ts, t('saved'));
+    }),
   bfReason: v => { S.bfd.reason = v; if (v === 'other') askText(T('补录原因', 'Reason'), x => { S.bfd.note = x; render(); }); render(); },
   bftime: (v, el) => { const [k, i] = el.dataset.f.split('.'); pickTime(`${t({ am: 'morning', pm: 'afternoon', nt: 'night' }[k])} · ${t(i === '0' ? 'in' : 'out')}`, S.bfd.ts[k][+i], x => { S.bfd.ts[k][+i] = x; render(); }); },
   bfFrom: v => { const sg = S.bfd.ts.segs[+v]; pickTime(t('fromTime'), sg.from, x => { if (x) { sg.from = x; render(); } }); },
@@ -1259,7 +1400,9 @@ const A = {
   bfSubmit: async () => {
     const B = S.bfd, ts = B.ts, m = mach(B.mid);
     const fmName = pname(liveSegs(ts, m)[0] ? owner(liveSegs(ts, m)[0].sg, m) : m.foreman);
-    ts.status = 'submitted'; ts.filled_by = S.me.id; ts.operator_name = ts.operator_name || opName(m); ts.submitted_at = new Date().toISOString();
+    const now = new Date().toISOString();
+    (ts.segs || []).forEach(sg => { if (!sg.ok_by) { sg.ok_by = S.me.id; sg.ok_at = now; } });
+    ts.status = 'checked'; ts.filled_by = S.me.id; ts.operator_name = ts.operator_name || opName(m); ts.submitted_at = now;
     ts.backfill = { reason: B.reason, note: B.note || `${T('按工长', 'Confirmed by')} ${fmName} ${T('电话确认', 'by phone')}`, by: S.me.id, at: new Date().toISOString() };
     addLog(ts, `${T('补录', 'Back-filled')}（${REASONS()[B.reason]}）`);
     S.bfd = null; S.paneOpen = false; await saveTs(ts, T('已提交补录', 'Back-fill submitted'));
@@ -1299,6 +1442,7 @@ const A = {
   mQr: v => EXPORT.qr(S, [mach(v || S.mSel)]),
   mPinRnd: v => { S[v || 'mDraft'].pin = String(Math.floor(Math.random() * 10000)).padStart(4, '0'); render(); },
   qr: () => EXPORT.qr(S),
+  lpoXlsx: () => lpoExport(),
   mOff: () => pickDate(T('退场日期', 'Off-hire date'), today(), async d => { const m = mach(S.mSel); m.off_date = d; if (d <= today()) m.active = false; addLog(m, `${T('办理退场', 'Off hire')} ${d}`); S.mDraft = null; render(); await save('machines', m, t('saved')); }),
   mBack: async () => { const m = mach(S.mSel); m.active = true; m.off_date = ''; addLog(m, T('恢复在场', 'Back on site')); S.mDraft = null; render(); await save('machines', m, t('saved')); },
   mSwap: () => pickText(T('新车的车牌 / 编号', 'New reg no.'), '', async reg => {
@@ -1420,10 +1564,10 @@ function bdReport(mid) {
     <div class="grid">${L.bdParts.map(p => `<button class="tile ${st.part === p.id ? 'on' : ''}" data-k="p:${p.id}">${esc(L2(p))}</button>`).join('')}</div>
     <label class="add" for="bdph">${st.photo ? '✓ ' : ''}${t('bdPhoto')}</label><input id="bdph" type="file" accept="image/*" capture="environment" hidden>
     <button class="add" data-k="note">${st.note ? esc(st.note) : t('bdNote')}</button>
-    <div class="brow"><button class="btn" data-k="x">${t('cancel')}</button><button class="btn red" data-k="ok" ${st.part ? '' : 'disabled'}>${t('broke')}</button></div>`,
+    <div class="brow"><button class="btn" data-k="x">${t('cancel')}</button><button class="btn red" data-k="ok">${t('broke')}</button></div>`,
     async (k, b, close) => {
       if (k === 'x') return close();
-      if (k.startsWith('p:')) { st.part = k.slice(2); return draw(); }
+      if (k.startsWith('p:')) { st.part = st.part === k.slice(2) ? '' : k.slice(2); return draw(); }
       if (k === 'note') return pickText(t('bdNote'), st.note, v => { st.note = v; draw(); });
       if (k === 'ok') {
         close();
@@ -1577,14 +1721,17 @@ async function start() {
   if (!S.me) return loginView();
   if (!localStorage.getItem('mts_lang') && S.me.lang) U.setLang(S.me.lang);
   S.tab = S.tour ? S.tour.tab : ''; S.date = today();
-  if (S.tour && S.tour.sub) S.bkTab = S.tour.sub;
+  if (S.tour && S.tour.sub && S.tour.tab === 'bookd') S.bkTab = S.tour.sub;
   try { await loadBase(); } catch (e) { console.error(e); toast(t('failed'), true); }
   if (S.me.role === 'operator') S.tab = 'op';
   window.scrollTo(0, 0);
   await loadDay();
+  if (S.me && ['mechanic', 'admin', 'se'].includes(S.me.role)) loadMx(true);
   /* 演示链接：直接打开指定页面（月度导出要先加载，成本分析报告再自动打开） */
   const tr = S.tour; S.tour = null;
-  if (tr && S.tab === 'export') { EXPORT._E.loaded = ''; await EXPORT.load(S); render(); if (tr.rpt && isAdmin()) { const b = document.querySelector('[data-x="report"]'); if (b) b.click(); } }
+  if (tr && tr.rpt && isAdmin()) { S.tab = 'cost'; COST._C.view = 'code'; }
+  if (tr && S.tab === 'export') { EXPORT._E.loaded = ''; await EXPORT.load(S); render(); }
+  if (tr && S.tab === 'cost') { if (tr.sub) COST._C.view = tr.sub; COST._C.loaded = ''; await COST.load(S); render(); }
 }
 $('#lang').onclick = () => { U.setLang(U.lang() === 'zh' ? 'en' : 'zh'); S.me ? render() : loginView(); };
 $('#thL').onclick = () => { U.setTheme('light'); drawTheme(); };
@@ -1682,11 +1829,19 @@ window.DEMO = {
       const rest = isRest(date), age = Math.round((new Date(d0) - new Date(date)) / 864e5);
       for (const m of ms) {
         if ((m.on_date && date < m.on_date) || (m.off_date && date > m.off_date)) continue;
-        if (rest ? rnd() > 0.3 : rnd() < 0.06) continue;
+        const low = ['SB-19', 'FC12', '17392', 'SW-215', '59509'].includes(m.id);   /* 演示：几台用得少的机械，成本分析里看闲置 */
+        if (rest && rnd() > 0.3) continue;
+        if (!rest && rnd() < (low ? 0.4 : 0.06)) {   /* 没干活的日子：大多已处理（整天待命 / 操作手没来），少数留着待补报 */
+          const r = rnd(), base = { id: date + '_' + m.id, date, machine_id: m.id, operator_name: m.operator_name || '', nt: ['', ''], meter: ['', ''], segs: [], submitted_at: iso, filled_by: 'mech' };
+          if (age > 3 && r < 0.55) out.push({ ...base, am: ['06:30', '11:30'], pm: ['13:00', '18:00'], arrive: '06:30', standby_day: true, status: age >= 4 ? 'approved' : 'checked', se_id: 'mao', approved_at: iso });
+          else if (age > 3 && r < 0.85) out.push({ ...base, am: ['', ''], pm: ['', ''], status: 'idle', no_op: true });
+          continue;
+        }
         const h = home[m.id], ok = (fm, more = {}) => ({ id: uid('sg'), foreman: fm, cat: pick(cats), ok_by: fm, ok_at: iso, ...more });
         let segs;
         if (m.by_trip) { const n = 4 + Math.floor(rnd() * 5), k = Math.floor(rnd() * n); segs = [ok(h.fm, { zone: h.zone, n: n - k })]; if (k) segs.push(ok(pick(fms), { zone: pick(zones), n: k })); }
-        else { segs = [ok(h.fm, { from: '06:30', zone: h.zone })]; if (rnd() < 0.25) segs.push(ok(pick(fms), { from: pick(['09:00', '10:00', '14:00', '15:00']), zone: pick(zones) })); }
+        else { segs = [ok(h.fm, { from: '06:30', zone: h.zone })]; if (rnd() < 0.25) segs.push(ok(pick(fms), { from: pick(['09:00', '10:00', '14:00', '15:00']), zone: pick(zones) }));
+          const last = segs[segs.length - 1]; if (rnd() < (low ? 0.5 : 0.2)) last.to = pick(['15:00', '15:30', '16:00', '16:30'].filter(x => !last.from || x > last.from)) || undefined; if (!last.to) delete last.to; }
         const ts = { id: date + '_' + m.id, date, machine_id: m.id, operator_name: m.operator_name || '', am: ['06:30', '11:30'], pm: ['13:00', rnd() < 0.15 ? pick(['19:00', '20:00']) : '18:00'], nt: ['', ''], meter: ['', ''],
           status: age >= 4 ? 'approved' : 'checked', segs, submitted_at: iso };
         if (ts.pm[1] !== '18:00') ts.ot = 'ot1';
@@ -1807,7 +1962,7 @@ const SCAN = window.SCAN = (() => {
         <div class="optiles">${L.zones.map(z => `<button data-a="scZone" data-v="${esc(z.id)}"><b>${esc(z.name)}</b>${z.sub ? `<small>${esc(z.sub)}</small>` : ''}</button>`).join('')}</div>
         <button class="opback" data-a="scStep" data-v="">‹ ${T('返回', 'Back')}</button></div>`;
     }
-    if (bd) h += `<div class="opbd"><div class="r"><span>● ${T('故障中', 'BROKEN')}</span><span class="mono">${T('自', 'since')} ${esc(bd.start)}</span></div><div class="z">${esc(U.L2(L.bdParts.find(p => p.id === bd.part)))}</div><div class="f">${T('机械调度员已收到', 'Dispatcher notified')}</div></div>
+    if (bd) h += `<div class="opbd"><div class="r"><span>● ${T('故障中', 'BROKEN')}</span><span class="mono">${T('自', 'since')} ${esc(bd.start)}</span></div><div class="z">${esc(bdPartName(bd))}</div><div class="f">${T('机械调度员已收到', 'Dispatcher notified')}</div></div>
       ${canScan() ? `<button class="ophero fix" data-a="bdFix" data-v="${esc(bd.id)}"><i>✓</i><b>${T('修好了', 'Fixed')}</b><small>${T('可以继续干活', 'Back to work')}</small></button>` : ''}`;
     else if (!cur) {
       const last = ts && (ts.segs || []).filter(s => s.to).sort((a, b) => mins(a.to) - mins(b.to)).pop();
@@ -1879,10 +2034,25 @@ const SCAN = window.SCAN = (() => {
       settle(ts); await saveTs(ts, T('这一段已结束', 'Finished'));
     },
     scTrip: async () => { const ts = await fresh(S.scanMid), sg = curSeg(ts); if (!sg) return render(); sg.n = (+sg.n || 0) + 1; await saveTs(ts, '+1'); },
-    scBroke: () => pickOne(T('哪里坏了？', 'What broke?'), L.bdParts.map(p => ({ v: p.id, l: U.L2(p) })), '', async v => {
-      const bd = { id: uid('bd'), machine_id: S.scanMid, date: today(), start: nowHM(), end: '', part: v, note: '', photo: '', reported_by: S.me.id, reported_name: S.me.name, status: 'open', created_at: new Date().toISOString() };
-      S.bds.push(bd); render(); await save('breakdowns', bd, T('已通知机械调度员', 'Dispatcher notified'));
-    }),
+    /* 机器坏了：故障原因选填，不选也能直接报 */
+    scBroke: () => {
+      const st = { part: '', note: '' };
+      const draw = () => sheet(`<h3>${T('机器坏了', 'Broke down')}</h3><p class="lbl">${T('哪里坏了？（选填，不知道可以不选）', 'What broke? (optional)')}</p>
+        <div class="grid">${L.bdParts.map(p => `<button class="tile ${st.part === p.id ? 'on' : ''}" data-k="p:${p.id}">${esc(U.L2(p))}</button>`).join('')}</div>
+        <button class="add" data-k="note">${st.note ? esc(st.note) : T('+ 补充说明（选填）', '+ Note (optional)')}</button>
+        <div class="brow"><button class="btn" data-k="x">${t('cancel')}</button><button class="btn red" data-k="ok">${T('报故障', 'Report')}</button></div>`,
+        async (k, b, close) => {
+          if (k === 'x') return close();
+          if (k.startsWith('p:')) { st.part = st.part === k.slice(2) ? '' : k.slice(2); return draw(); }
+          if (k === 'note') return pickText(T('补充说明', 'Note'), st.note, v => { st.note = v; draw(); });
+          if (k === 'ok') {
+            close();
+            const bd = { id: uid('bd'), machine_id: S.scanMid, date: today(), start: nowHM(), end: '', part: st.part, note: st.note, photo: '', reported_by: S.me.id, reported_name: S.me.name, status: 'open', created_at: new Date().toISOString() };
+            S.bds.push(bd); render(); await save('breakdowns', bd, T('已通知机械调度员', 'Dispatcher notified'));
+          }
+        });
+      draw();
+    },
     /* 「我的机械」页：远程结束 / 改工作内容 */
     myEnd: async v => { const [mid, sid] = v.split('|'); S.scanMid = mid; const ts = await fresh(mid), sg = ts.segs.find(s => s.id === sid); if (!sg || sg.to) return render(); closeSeg(ts, sg, nowHM()); settle(ts); await saveTs(ts, T('这一段已结束', 'Finished')); },
     myCat: v => { const [date, mid, sid] = v.split('|'); const ts = S.ts.find(x => x.date === date && x.machine_id === mid), sg = ts && ts.segs.find(s => s.id === sid); if (!sg) return;
@@ -2147,7 +2317,7 @@ const SCAN = window.SCAN = (() => {
 })();
 
 /* 演示数据的版本：改了演示数据就加一，旧数据会在打开时自动重新生成 */
-const DEMO_V = '7';
+const DEMO_V = '9';
 (async () => {
   if (DB.broken) { $('#app').innerHTML = `<div class="err">${T('连不上数据库（网络问题或数据库组件没加载）。请检查网络后刷新页面。', 'Cannot reach the database. Check the network and reload.')}</div><button class="btn go wide" onclick="location.reload()">${t('refresh')}</button>`; return; }
   if (!DB.live) { const b = $('#demo'); b.hidden = false; b.textContent = t('demo'); }

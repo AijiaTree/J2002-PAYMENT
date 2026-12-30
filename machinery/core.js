@@ -44,7 +44,7 @@ window.U = (() => {
     noRecord: ['还没人扫码开工', 'Nobody has scanned in yet'], since: ['自', 'since'], working: ['在用', 'Working'], bdOpen: ['故障中', 'Broken down'],
     approveSel: ['通过所选', 'Approve selected'], toApprove: ['待审核', 'To approve'], hoursCol: ['工时', 'Hours'], segCol: ['分段', 'Segments'], statusCol: ['状态', 'Status'],
     timesCol: ['上下班', 'Shift'], dateCol: ['日期', 'Date'], actions: ['操作', 'Actions'], photo: ['照片', 'Photo'], partCol: ['部位', 'Part'],
-    st_idle: ['今天没开工', 'Not working'],
+    st_idle: ['操作手没来（不计费）', 'Operator absent (not billed)'],
     waitOthers: ['等其他工长核对', 'Waiting for other foremen'], whatWork: ['干什么活？', 'What work?'], callTime: ['从几点开始？', 'From what time?']
   };
   let lang = localStorage.getItem('mts_lang') || 'zh';
