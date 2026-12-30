@@ -1576,11 +1576,15 @@ async function start() {
   S.me = DB.me();
   if (!S.me) return loginView();
   if (!localStorage.getItem('mts_lang') && S.me.lang) U.setLang(S.me.lang);
-  S.tab = ''; S.date = today();
+  S.tab = S.tour ? S.tour.tab : ''; S.date = today();
+  if (S.tour && S.tour.sub) S.bkTab = S.tour.sub;
   try { await loadBase(); } catch (e) { console.error(e); toast(t('failed'), true); }
   if (S.me.role === 'operator') S.tab = 'op';
   window.scrollTo(0, 0);
   await loadDay();
+  /* 演示链接：直接打开指定页面（月度导出要先加载，成本分析报告再自动打开） */
+  const tr = S.tour; S.tour = null;
+  if (tr && S.tab === 'export') { EXPORT._E.loaded = ''; await EXPORT.load(S); render(); if (tr.rpt && isAdmin()) { const b = document.querySelector('[data-x="report"]'); if (b) b.click(); } }
 }
 $('#lang').onclick = () => { U.setLang(U.lang() === 'zh' ? 'en' : 'zh'); S.me ? render() : loginView(); };
 $('#thL').onclick = () => { U.setTheme('light'); drawTheme(); };
@@ -2149,6 +2153,19 @@ const DEMO_V = '7';
   if (!DB.live) { const b = $('#demo'); b.hidden = false; b.textContent = t('demo'); }
   try { await DB.restore(); } catch (e) { console.error(e); }
   /* 演示：换了一天，自动把今天和昨天的演示数据重新生成，看板不会全是「未开工」 */
+  /* 演示链接（幻灯片上的二维码）：?demo=用户&tab=页面[&sub=子页][&rpt=1][&m=车牌]，只在演示模式下有效。
+     第一次打开会先生成一个月的演示数据，然后直接以这个身份登录、打开对应页面 */
+  const QP = new URLSearchParams(location.search), qDemo = QP.get('demo');
+  if (!DB.live && qDemo && SEED.people.some(p => p.id === qDemo)) {
+    S.tour = { tab: QP.get('tab') || '', sub: QP.get('sub') || '', rpt: QP.get('rpt') === '1' };
+    ['demo', 'tab', 'sub', 'rpt'].forEach(k => QP.delete(k));
+    history.replaceState(null, '', location.pathname + (QP.toString() ? '?' + QP : ''));
+    if (localStorage.getItem('mts_demo_month') !== today().slice(0, 7) + '_' + DEMO_V) {
+      $('#app').innerHTML = `<div class="login" style="text-align:center"><h2>${T('正在准备演示数据…', 'Preparing demo data…')}</h2><p class="hint">${T('只存在这台手机的浏览器里，几秒钟就好', 'Kept in this browser only. A few seconds.')}</p></div>`;
+      try { await DEMO.fillMonth(); localStorage.setItem('mts_demo_month', today().slice(0, 7) + '_' + DEMO_V); } catch (e) { console.error(e); }
+    }
+    await DB.login(qDemo);
+  }
   if (!DB.live) { const dd = localStorage.getItem('mts_demo_day'); if (dd && (dd !== today() || localStorage.getItem('mts_demo_v') !== DEMO_V)) { try { await DEMO.fill(); } catch (e) { console.error(e); } } }
   start();
 })();
