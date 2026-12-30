@@ -630,3 +630,66 @@ textarea.inp{min-height:90px;resize:vertical}
 .mremind{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}.mremind #remind{padding:12px 16px;font-size:13px;white-space:pre-line;color:var(--tx3)}.mremind .mi3{padding:0 16px 14px;justify-content:flex-start}
 @media(max-width:700px){.mitem{grid-template-columns:1fr auto;}.mitem .mi2{grid-column:1/-1;grid-row:2}.mitem .mi3{grid-column:1/-1;justify-content:flex-start}.mitem .mday{grid-column:2;grid-row:1}}
 .mi1 b{white-space:nowrap}
+/* 月度导出 / 成本分析：自选日期 */
+.drng{display:inline-flex;align-items:center;gap:6px}.drng input{height:38px;border:1px solid var(--line2);border-radius:8px;padding:0 8px;background:var(--card);color:var(--ink);font:14px "IBM Plex Mono",monospace}
+/* 成本分析 */
+.cbar{display:block;height:8px;background:var(--chip);border-radius:4px;overflow:hidden;margin-top:4px;min-width:60px}.cbar i{display:block;height:100%;background:var(--pri);border-radius:4px}
+.cbar.ok i{background:var(--okbtn)}.cbar.amb i{background:var(--warn)}.cbar.red i{background:var(--red)}
+.util{font:600 13px "IBM Plex Mono",monospace}.util.ok{color:var(--ok)}.util.amb{color:var(--amb)}.util.red{color:var(--redt)}
+.ctbl{width:100%;border-collapse:collapse;font-size:13px;margin-bottom:6px}.ctbl th{font-size:11px;color:var(--mut);font-weight:500;text-align:left;padding:4px 6px;border-bottom:1px solid var(--line)}
+.ctbl td{padding:7px 6px;border-bottom:1px solid var(--line);vertical-align:top}.ctbl .n{text-align:right;font-family:"IBM Plex Mono",monospace;white-space:nowrap}.ctbl small{display:block;color:var(--mut);font-size:11px;margin-top:2px}
+.ctbl tr.tbd td{background:var(--ambbg)}.tbl .sm{font-size:12px;color:var(--mut)}.nw{white-space:nowrap}
+.cdet summary{cursor:pointer;font-size:13px;color:var(--icon);padding:8px 0}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin:4px 0}.cal b{font-size:11px;color:var(--mut);text-align:center;font-weight:500}
+.cal span{text-align:center;font:12px/30px "IBM Plex Mono",monospace;border-radius:6px;background:var(--chip);color:var(--mut)}
+.c-work{background:var(--okbg)!important;color:var(--ok)!important}.c-sb{background:var(--ambbg)!important;color:var(--amb)!important}.c-bd{background:var(--redbg)!important;color:var(--redt)!important}
+.c-idle{background:var(--card)!important;color:var(--redt)!important;box-shadow:inset 0 0 0 1.5px var(--red)}.c-rest{background:transparent!important;color:var(--line2)!important}.c-off{background:transparent!important;color:transparent!important}
+.legend i.c-work,.legend i.c-sb,.legend i.c-bd,.legend i.c-idle,.legend i.c-rest{border:1px solid var(--line)}
+.cdays{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 10px}.cdays span{background:var(--redbg);color:var(--redt);border-radius:6px;padding:2px 8px;font-size:12px}
+.rinline .rpt{margin:0;box-shadow:0 0 0 1px var(--line);max-width:960px}
+.mini.mm col.d{width:38px}
+/* 租赁建议 / 机型需求 / 供应商对比 */
+.kin{width:64px;height:34px;border:1px solid var(--line2);border-radius:8px;padding:0 8px;background:var(--card);color:var(--ink);font:14px "IBM Plex Mono",monospace}
+.tbl td.curc{background:var(--chip)}.tbl td.bestc{background:var(--okbg);color:var(--ok);font-weight:700}.tbl tr.dim td{color:var(--mut)}.tbl tr.dim td b{color:var(--tx3)}
+.tbl td small,.tbl td .chip+small{display:block}
+.vd{font-size:12px;padding:3px 9px;border-radius:999px;white-space:nowrap}.vd.ok{background:var(--okbg);color:var(--ok)}.vd.amb{background:var(--ambbg);color:var(--amb)}.vd.red{background:var(--redbg);color:var(--redt)}
+.ok{color:var(--ok)}
+.fchart{display:flex;align-items:flex-end;gap:2px;border-bottom:1px solid var(--line2);margin-top:6px}
+.fc{position:relative;height:100%;display:block}.fc i{position:absolute;left:0;right:0;bottom:0;border-radius:2px 2px 0 0}
+.fc i.on{background:var(--chip);box-shadow:inset 0 0 0 1px var(--line2)}.fc i.use{background:var(--pri)}.fc i.use.full{background:var(--red)}.fc.rest i.on{background:transparent;box-shadow:none}
+.fx{display:flex;justify-content:space-between;font:11px "IBM Plex Mono",monospace;color:var(--mut);margin-top:4px}
+.legend i.lg-on{background:var(--chip);border:1px solid var(--line2)}.legend i.lg-use{background:var(--pri)}.legend i.lg-full{background:var(--red)}
+.c-sbday{background:var(--warn)!important;color:#15191d!important;font-weight:700}.c-pend{background:var(--card)!important;color:var(--amb)!important;box-shadow:inset 0 0 0 1.5px var(--warn);border-style:dashed}
+.c-noop{background:var(--chip)!important;color:var(--mut)!important;text-decoration:line-through}.c-future{background:transparent!important;color:var(--line2)!important}
+.legend i.c-sbday,.legend i.c-pend,.legend i.c-noop{border:1px solid var(--line)}
+.cdays.nd span{background:var(--chip);color:var(--mut)}
+.choice{display:block;width:100%;text-align:left;border:1px solid var(--line2);background:var(--card);color:var(--ink);border-radius:12px;padding:14px 16px;margin:8px 0;cursor:pointer;font:inherit}
+.choice b{display:block;font-size:16px}.choice small{display:block;color:var(--mut);font-size:13px;margin-top:3px}.choice:hover{border-color:var(--pri);background:var(--sel)}
+/* 缺报 · 全部未处理 格子图 */
+.mxwrap{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:12px}
+.mxt{border-collapse:collapse;width:100%;font-size:12px}.mxt th{font:500 11px "IBM Plex Mono",monospace;color:var(--mut);padding:8px 2px 6px;text-align:center;border-bottom:1px solid var(--line);white-space:nowrap}
+.mxt th span{display:block;font-family:inherit;font-size:10px;opacity:.8}.mxt th.r{color:var(--line2)}.mxt th.cur{color:var(--pri)}
+.mxt td{padding:3px 1px;text-align:center;border-bottom:1px solid var(--line)}.mxt tr.sel td{background:var(--sel)}
+.mxt .mxm{text-align:left;padding:6px 10px;white-space:nowrap;position:sticky;left:0;background:var(--card);z-index:1}.mxt tr.sel .mxm{background:var(--sel)}.mxt .mxm small{display:block;color:var(--mut);font-size:11px}
+.mxt td.n{padding:0 10px;font-family:"IBM Plex Mono",monospace}
+.mxc{display:inline-block;width:18px;height:22px;border-radius:4px;border:0;padding:0;vertical-align:middle;cursor:pointer}
+span.mxc{cursor:default}.mxc.on{outline:2.5px solid var(--ink);outline-offset:1px}.mxc.pk,.mxchip.pk{outline:2.5px solid var(--pri);outline-offset:1px}
+.mx-ok{background:var(--okbg);box-shadow:inset 0 0 0 1px var(--ok)}.mx-part{background:var(--pri)}.mx-fm{background:var(--warn)}.mx-miss{background:var(--red)}
+.mx-idle{background:linear-gradient(to top right,transparent calc(50% - 1px),var(--mut) calc(50% - 1px),var(--mut) calc(50% + 1px),transparent calc(50% + 1px)),var(--chip)}.mx-wait{background:transparent;box-shadow:inset 0 0 0 1.5px dashed var(--line2);border:1.5px dashed var(--line2)}
+.mx-rest,.mx-off{background:transparent}.mx-lock{background:repeating-linear-gradient(45deg,var(--chip) 0 3px,transparent 3px 6px)}
+.mleg i.mx-ok,.mleg i.mx-part,.mleg i.mx-fm,.mleg i.mx-miss,.mleg i.mx-idle,.mleg i.mx-wait,.mleg i.mx-rest{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.mleg i.mx-rest{border:1px solid var(--line2)}
+.mxchip{border:0;border-radius:6px;padding:4px 10px;font:13px "IBM Plex Mono",monospace;color:#fff;cursor:pointer}.mxchip.mx-fm{color:#15191d}
+
+/* 格子图整齐：每格同样大小，休息日整列浅灰底，绿色弱化，红色突出 */
+.mxt td.rc,.mxt th.r{background:rgba(120,130,145,.08)}.mxt tr.sel td.rc{background:var(--sel)}
+.mxc{border-radius:5px}
+.mx-ok{background:var(--okbg);box-shadow:none}
+.mx-rest,.mx-off{background:var(--chip);opacity:.55}
+.mx-wait{background:transparent;border:1.5px dashed var(--line2);box-sizing:border-box}
+.mx-lock{background:repeating-linear-gradient(45deg,var(--chip) 0 3px,transparent 3px 6px);opacity:.8}
+.mxc.mx-miss{box-shadow:0 1px 2px rgba(192,57,43,.35)}
+.mleg i.mx-rest{border:0;opacity:.55}.mleg i.mx-ok{box-shadow:none}
+.mxtop{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:11px 14px;margin:6px 0;cursor:pointer;font:inherit;color:var(--ink);font-size:13px}
+.mxtop:hover{border-color:var(--pri)}
+.mxtop{margin:0 0 6px!important;min-height:0!important;height:auto!important}

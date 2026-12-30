@@ -9,7 +9,7 @@
 <title>J2002 机械调度中心 · Machinery</title>
 <script>
 /* 版本检查：手机浏览器常把旧页面缓存住（尤其是从二维码打开），发现服务器上有新版本就带新版本号重新打开一次 */
-window.APP_V = '51';
+window.APP_V = '54';
 (function () {
   try {
     fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (v) {
@@ -30,7 +30,7 @@ window.APP_V = '51';
   if (!s && mq && mq.addEventListener) mq.addEventListener('change', function (e) { var c = null; try { c = localStorage.getItem('mts_theme'); } catch (x) {} if (!c) { document.documentElement.dataset.theme = e.matches ? 'dark' : 'light'; if (window.RENDER) window.RENDER(); } });
 })();
 </script>
-<link rel="stylesheet" href="app.css?v=51">
+<link rel="stylesheet" href="app.css?v=54">
 </head>
 <body>
 <header class="top"><div class="row">
@@ -47,12 +47,13 @@ window.APP_V = '51';
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js" defer></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" defer></script>
-<script src="config.js?v=51"></script>
-<script src="lists.js?v=51"></script>
-<script src="seed.js?v=51"></script>
-<script src="core.js?v=51"></script>
-<script src="data.js?v=51"></script>
-<script src="export.js?v=51"></script>
-<script src="app.js?v=51"></script>
+<script src="config.js?v=54"></script>
+<script src="lists.js?v=54"></script>
+<script src="seed.js?v=54"></script>
+<script src="core.js?v=54"></script>
+<script src="data.js?v=54"></script>
+<script src="export.js?v=54"></script>
+<script src="cost.js?v=54"></script>
+<script src="app.js?v=54"></script>
 </body>
 </html>
