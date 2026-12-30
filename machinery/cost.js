@@ -15,7 +15,9 @@ window.COST = (() => {
     const key = X.periodKey(C);
     if (C.loaded === key) return;
     C.loaded = key;
-    try { await X.loadX(C); } catch (e) { console.error(e); toast(U.t('failed'), true); }
+    try {
+      await X.loadX(C);
+    } catch (e) { console.error(e); toast(U.t('failed'), true); }
     if (window.APP && APP.tab === 'cost' && window.RENDER) RENDER();
   }
 
@@ -150,11 +152,60 @@ window.COST = (() => {
   }
 
   /* ---------- 三、成本代码报告（原来的成本分析报告） ---------- */
+  /* ---------- 三、成本代码报告：图表分析 + 可打印报告 ---------- */
+  /* 大类（颜色固定跟着大类走，不按排名）：管线、道路、土方、临时工程、泵站、其他工作、整天待命、待定代码；进出场费不进图 */
+  const BK = [
+    { k: 'pipe', zh: '管线', en: 'Utilities' }, { k: 'road', zh: '道路', en: 'Roads' }, { k: 'EW', zh: '大面积土方', en: 'Bulk earthworks' },
+    { k: 'TMP', zh: '临时工程', en: 'Temporary works' }, { k: 'DPS', zh: '泵站', en: 'Pump station' }, { k: 'OTHER', zh: '其他工作', en: 'Other work' },
+    { k: 'SB', zh: '整天待命', en: 'Full-day standby' }, { k: 'TBD', zh: '待定代码', en: 'Code TBD' }];
+  const bkName = k => { const b = BK.find(x => x.k === k); return b ? T(b.zh, b.en) : k; };
+  const sw = k => `<i class="csw cs-${k}"></i>`;
+  let CODEMAP = null;
+  const bucket = l => {
+    if (l.code === 'TBD') return 'TBD'; if (l.code === 'STANDBY') return 'SB';
+    if (!CODEMAP) { CODEMAP = {}; for (const g of L.work || []) for (const it of g.items) CODEMAP[it.code] = g.group === 'pipe' || g.group === 'road' ? g.group : g.id; }
+    return CODEMAP[l.code] || 'OTHER';
+  };
+  const workLines = (S, X0) => X.analyse(S, X.machinesOf(S, X0), X0).flatMap(a => a.lines).filter(l => !l.fee && l.cost > 0);
+  const tip = (t1, t2) => `data-tip="${esc(t1)}" data-tip2="${esc(t2 || '')}"`;
+  const monday = d => U.shift(d, -((U.dow(d) + 6) % 7));
+
+  function donut(groups, total) {
+    const R0 = 74, R1 = 104, cx = 110, cy = 110; let a0 = -Math.PI / 2, h = '';
+    const arc = (s, e) => { const big = e - s > Math.PI ? 1 : 0, p = (r, a) => `${cx + r * Math.cos(a)} ${cy + r * Math.sin(a)}`;
+      return `M${p(R1, s)}A${R1} ${R1} 0 ${big} 1 ${p(R1, e)}L${p(R0, e)}A${R0} ${R0} 0 ${big} 0 ${p(R0, s)}Z`; };
+    for (const g of groups) { const a1 = a0 + (g.cost / total) * Math.PI * 2;
+      h += `<path class="cs-${g.k}" d="${arc(a0, Math.max(a0 + 0.001, a1 - (groups.length > 1 ? 0.012 : 0)))}" ${tip(bkName(g.k), `${money(g.cost)} AED · ${pct(g.cost, total)} · ${f1(g.h)} h`)}/>`; a0 = a1; }
+    return `<svg viewBox="0 0 220 220" class="donut" role="img" aria-label="${T('按大类的金额构成', 'Cost by group')}">${h}<text x="110" y="104" class="dt1">${money(total)}</text><text x="110" y="128" class="dt2">AED</text></svg>`;
+  }
   function vCodes(S) {
-    const ms = X.machinesOf(S, C);
-    if (!ms.length) return [`<p class="empty">${T('这段时间没有记录', 'No records in this period')}</p>`, ''];
-    return [`<div class="toolbar"><span class="hint" style="margin:0">${T('按成本代码、代码大类、机械汇总，最后是每台机械的每日明细', 'By cost code, code group and machine, then each machine day by day')}</span><span class="sp"></span><button class="btn go" data-c="print">${T('打印 / 保存 PDF', 'Print / save PDF')}</button><button class="btn" data-c="xlsx">${T('明细数据 Excel', 'Detail data Excel')}</button></div>
-      <div class="rinline">${X._report(S, ms, C)}</div>`, ''];
+    const all = X.machinesOf(S, C);
+    if (C.mach && !all.some(m => m.id === C.mach)) C.mach = '';
+    const ms = C.mach ? all.filter(m => m.id === C.mach) : all;
+    const pick = `<select id="comach" class="msel" aria-label="${T('选机械', 'Machine')}"><option value="">${T(`全部机械（${all.length} 台）`, `All machines (${all.length})`)}</option>${all.slice().sort((a, b) => String(a.reg).localeCompare(String(b.reg))).map(m => `<option value="${esc(m.id)}" ${C.mach === m.id ? 'selected' : ''}>${esc(m.reg)} · ${esc(m.type || '')}${m.supplier ? ' · ' + esc(m.supplier) : ''}</option>`).join('')}</select>`;
+    const bar = `<div class="toolbar"><span class="hint" style="margin:0">${T('机械', 'Machine')}</span>${pick}${C.mach ? `<button class="btn" data-c="allm">${T('看全部', 'Show all')}</button>` : ''}<span class="sp"></span><span class="hint" style="margin:0">${esc(X.periodZh(C))}</span></div>`;
+    if (!ms.length) return [bar + `<p class="empty">${T('这段时间没有记录', 'No records in this period')}</p>`, ''];
+    const lines = workLines(S, C).filter(l => !C.mach || l.mid === C.mach), total = lines.reduce((s, l) => s + l.cost, 0);
+    const fees = X.analyse(S, ms, C).flatMap(a => a.lines).filter(l => l.fee).reduce((s, l) => s + l.cost, 0);
+    let h = bar;
+    if (total) {
+      const groups = BK.map(b => { const ls = lines.filter(l => bucket(l) === b.k); return { k: b.k, cost: ls.reduce((s, l) => s + l.cost, 0), h: ls.reduce((s, l) => s + l.h, 0) }; }).filter(g => g.cost > 0);
+      const weeks = [...new Set(X.datesOf(C).map(monday))];
+      const wk = weeks.map(w => { const ls = lines.filter(l => monday(l.date) === w); const seg = BK.map(b => ({ k: b.k, cost: ls.filter(l => bucket(l) === b.k).reduce((s, l) => s + l.cost, 0) })).filter(x => x.cost > 0); return { w, seg, tot: seg.reduce((s, x) => s + x.cost, 0) }; });
+      const wmax = Math.max(1, ...wk.map(x => x.tot)), wl = w => `${+w.slice(5, 7)}.${+w.slice(8)}`;
+      h += `<div class="cgrid c2">
+        <div class="ccard"><h4>${T('钱花在哪类工作上', 'Where the money went')}</h4><div class="dwrap">${donut(groups, total)}
+          <div class="dleg">${groups.slice().sort((a, b) => b.cost - a.cost).map(g => `<div ${tip(bkName(g.k), `${f1(g.h)} h`)}>${sw(g.k)}<span>${bkName(g.k)}</span><b>${money(g.cost)}</b><em>${pct(g.cost, total)}</em></div>`).join('')}</div></div>
+          <p class="hint">${T('金额 AED，不含进出场费', 'AED, excl. mob/demob')}${fees ? T(`（另有进出场费 ${money(fees)} AED）`, ` (plus ${money(fees)} AED mob/demob)`) : ''}。</p></div>
+        <div class="ccard"><h4>${T('每周花了多少（按大类）', 'Cost per week by group')}</h4>
+          <div class="wchart">${[0.5].map(f => `<div class="gl"><span>${money(wmax * f)}</span></div>`).join('')}
+            ${wk.map(x => `<div class="wcol"><b class="wtot">${x.tot ? money(x.tot) : ''}</b><div class="wstack" style="height:${x.tot / wmax * 100}%">${x.seg.map(sg => `<i class="cs-${sg.k}" style="flex:${sg.cost}" ${tip(`${wl(x.w)} ${T('那周', 'week')} · ${bkName(sg.k)}`, `${money(sg.cost)} AED · ${pct(sg.cost, x.tot)}`)}></i>`).join('')}</div><small>${wl(x.w)}</small></div>`).join('')}</div>
+          <p class="hint" style="margin-top:28px">${T('每周从周一算起，第一周和最后一周可能不满 7 天。颜色同左图。', 'Weeks start on Monday; colours as on the left.')}</p></div>
+      </div>`;
+    } else h += `<p class="empty">${T('这段时间没有计费记录', 'No billed records in this period')}</p>`;
+    h += `<div class="toolbar" style="margin-top:8px"><h4 style="margin:0">${T('完整报告（可打印）', 'Full report (printable)')}${C.mach ? ` · <span class="mono">${esc((ms[0] || {}).reg || '')}</span>` : ''}</h4><span class="sp"></span><button class="btn go" data-c="print">${T('打印 / 保存 PDF', 'Print / save PDF')}</button><button class="btn" data-c="xlsx">${T('明细数据 Excel', 'Detail data Excel')}</button></div>
+      <div class="rinline">${X._report(S, ms, C)}</div>`;
+    return [h, ''];
   }
 
   function view(S, page) {
@@ -181,12 +232,21 @@ window.COST = (() => {
     if (k === 'ua') C.unapproved = v === '1';
     if (k === 'mode') { C.mode = v; if (v === 'range' && !C.from) { const [a, z] = X.per({ month: C.month }); C.from = a; C.to = z; } C.loaded = ''; await load(S); }
     if (k === 'mon') { const [y, m] = C.month.split('-').map(Number); const d = new Date(y, m - 1 + +v, 1); C.month = d.getFullYear() + '-' + pad(d.getMonth() + 1); C.loaded = ''; await load(S); }
-    if (k === 'xlsx') return X.data(S, X.machinesOf(S, C), C);
+    if (k === 'allm') C.mach = '';
+    if (k === 'xlsx') return X.data(S, X.machinesOf(S, C).filter(m => C.view !== 'code' || !C.mach || m.id === C.mach), C);
     if (k === 'print') { const box = document.getElementById('print'); box.innerHTML = document.querySelector('.rinline').innerHTML; document.body.classList.add('printing'); setTimeout(() => window.print(), 150); return; }
     window.RENDER && RENDER();
   });
+  document.addEventListener('change', e => { if (e.target.id !== 'comach') return; C.mach = e.target.value; setTimeout(() => window.RENDER && RENDER()); });
   document.addEventListener('change', async e => { if (!['cofrom', 'coto'].includes(e.target.id) || !e.target.value) return;
     C[e.target.id === 'cofrom' ? 'from' : 'to'] = e.target.value; C.loaded = ''; await load(window.APP); setTimeout(() => window.RENDER && RENDER()); });
 
+  /* 图表悬停提示 */
+  const tipEl = () => document.getElementById('ctip') || Object.assign(document.body.appendChild(document.createElement('div')), { id: 'ctip' });
+  document.addEventListener('mouseover', e => { const t = e.target.closest && e.target.closest('[data-tip]'); const el = tipEl();
+    if (!t || !window.APP || APP.tab !== 'cost') { el.style.display = 'none'; return; }
+    el.innerHTML = `<b>${esc(t.dataset.tip)}</b>${t.dataset.tip2 ? `<span>${esc(t.dataset.tip2)}</span>` : ''}`; el.style.display = 'block'; });
+  document.addEventListener('mousemove', e => { const el = document.getElementById('ctip'); if (!el || el.style.display !== 'block') return;
+    const x = Math.min(e.clientX + 14, innerWidth - el.offsetWidth - 8), y = e.clientY + 16 + el.offsetHeight > innerHeight ? e.clientY - el.offsetHeight - 10 : e.clientY + 16; el.style.left = x + 'px'; el.style.top = y + 'px'; });
   return { view, load, _C: C, idle, foremen };
 })();
