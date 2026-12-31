@@ -161,7 +161,7 @@ function drawTheme() {
 }
 /* 内容 + 右侧详情栏（手机上详情栏全屏打开） */
 function page(main, pane, solo) {
-  return `<div class="page ${solo ? 'solo' : ''}"><div class="pm">${main}</div>${pane ? `<aside class="pane ${S.paneOpen ? 'open' : ''}"><button class="close" data-a="paneClose">‹ ${T('返回', 'Back')}</button>${pane}</aside>` : ''}</div>`;
+  return `<div class="page ${solo ? (typeof solo === 'string' ? solo : 'solo') : ''}"><div class="pm">${main}</div>${pane ? `<aside class="pane ${S.paneOpen ? 'open' : ''}"><button class="close" data-a="paneClose">‹ ${T('返回', 'Back')}</button>${pane}</aside>` : ''}</div>`;
 }
 const narrow = html => `<div class="page solo"><div class="pm" style="max-width:760px;margin:0 auto;width:100%">${html}</div></div>`;
 function dateNav() {

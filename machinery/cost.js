@@ -180,12 +180,19 @@ window.COST = (() => {
   }
   function vCodes(S) {
     const all = X.machinesOf(S, C);
-    if (C.mach && !all.some(m => m.id === C.mach)) C.mach = '';
-    const ms = C.mach ? all.filter(m => m.id === C.mach) : all;
-    const pick = `<select id="comach" class="msel" aria-label="${T('选机械', 'Machine')}"><option value="">${T(`全部机械（${all.length} 台）`, `All machines (${all.length})`)}</option>${all.slice().sort((a, b) => String(a.reg).localeCompare(String(b.reg))).map(m => `<option value="${esc(m.id)}" ${C.mach === m.id ? 'selected' : ''}>${esc(m.reg)} · ${esc(m.type || '')}${m.supplier ? ' · ' + esc(m.supplier) : ''}</option>`).join('')}</select>`;
-    const bar = `<div class="toolbar"><span class="hint" style="margin:0">${T('机械', 'Machine')}</span>${pick}${C.mach ? `<button class="btn" data-c="allm">${T('看全部', 'Show all')}</button>` : ''}<span class="sp"></span><span class="hint" style="margin:0">${esc(X.periodZh(C))}</span></div>`;
+    C.machs = (C.machs || []).filter(id => all.some(m => m.id === id));
+    const sel = new Set(C.machs), ms = sel.size ? all.filter(m => sel.has(m.id)) : all;
+    const regs = ms.map(m => m.reg), sum = sel.size ? T(`已选 ${sel.size} 台：`, `${sel.size} selected: `) + regs.slice(0, 4).join('、') + (regs.length > 4 ? ` …` : '') : T(`全部机械（${all.length} 台）`, `All machines (${all.length})`);
+    const sorted = all.slice().sort((a, b) => String(a.reg).localeCompare(String(b.reg)));
+    const panel = C.pickOpen ? `<div class="mpick" role="dialog" aria-label="${T('选机械', 'Choose machines')}">
+      <input id="mpq" type="search" autocomplete="off" placeholder="${T('搜车牌、机型（挖机 / Excavator）、供应商…', 'Search reg, type, supplier…')}" value="${esc(C.pq || '')}">
+      <div class="mpa"><button class="btn" data-c="pall">${T('全选搜索结果', 'Select results')}</button><button class="btn" data-c="pnone">${T('清空', 'Clear')}</button><span class="sp"></span><span class="hint" style="margin:0" id="mpn"></span></div>
+      <div class="mpl">${sorted.map(m => `<label class="mpr" data-s="${esc((m.reg + ' ' + SCAN.typeLabel(m) + ' ' + (m.type || '') + ' ' + (m.capacity || '') + ' ' + (m.supplier || '')).toLowerCase())}"><input type="checkbox" value="${esc(m.id)}" ${C.tmp && C.tmp.has(m.id) ? 'checked' : ''}><b class="mono">${esc(m.reg)}</b><span>${esc(SCAN.typeLabel(m))}${m.capacity ? ' · ' + esc(m.capacity) : ''}</span><small>${esc(m.supplier || '')}</small></label>`).join('')}</div>
+      <div class="mpf"><span class="hint" style="margin:0">${T('一台都不选 = 全部机械', 'None selected = all machines')}</span><span class="sp"></span><button class="btn go" data-c="pdone">${T('完成', 'Done')}</button></div></div>` : '';
+    const pick = `<div class="mpw"><button class="mpb" data-c="pick" aria-expanded="${C.pickOpen ? 'true' : 'false'}">${esc(sum)}<i>▾</i></button>${panel}</div>`;
+    const bar = `<div class="toolbar"><span class="hint" style="margin:0">${T('机械', 'Machine')}</span>${pick}${sel.size ? `<button class="btn" data-c="allm">${T('看全部', 'Show all')}</button>` : ''}<span class="sp"></span><span class="hint" style="margin:0">${esc(X.periodZh(C))}</span></div>`;
     if (!ms.length) return [bar + `<p class="empty">${T('这段时间没有记录', 'No records in this period')}</p>`, ''];
-    const lines = workLines(S, C).filter(l => !C.mach || l.mid === C.mach), total = lines.reduce((s, l) => s + l.cost, 0);
+    const lines = workLines(S, C).filter(l => !sel.size || sel.has(l.mid)), total = lines.reduce((s, l) => s + l.cost, 0);
     const fees = X.analyse(S, ms, C).flatMap(a => a.lines).filter(l => l.fee).reduce((s, l) => s + l.cost, 0);
     let h = bar;
     if (total) {
@@ -203,7 +210,7 @@ window.COST = (() => {
           <p class="hint" style="margin-top:28px">${T('每周从周一算起，第一周和最后一周可能不满 7 天。颜色同左图。', 'Weeks start on Monday; colours as on the left.')}</p></div>
       </div>`;
     } else h += `<p class="empty">${T('这段时间没有计费记录', 'No billed records in this period')}</p>`;
-    h += `<div class="toolbar" style="margin-top:8px"><h4 style="margin:0">${T('完整报告（可打印）', 'Full report (printable)')}${C.mach ? ` · <span class="mono">${esc((ms[0] || {}).reg || '')}</span>` : ''}</h4><span class="sp"></span><button class="btn go" data-c="print">${T('打印 / 保存 PDF', 'Print / save PDF')}</button><button class="btn" data-c="xlsx">${T('明细数据 Excel', 'Detail data Excel')}</button></div>
+    h += `<div class="toolbar" style="margin-top:8px"><h4 style="margin:0">${T('完整报告（可打印）', 'Full report (printable)')}${sel.size ? ` · <span class="mono">${esc(regs.length > 3 ? T(`${regs.length} 台机械`, `${regs.length} machines`) : regs.join('、'))}</span>` : ''}</h4><span class="sp"></span><button class="btn go" data-c="print">${T('打印 / 保存 PDF', 'Print / save PDF')}</button><button class="btn" data-c="xlsx">${T('明细数据 Excel', 'Detail data Excel')}</button></div>
       <div class="rinline">${X._report(S, ms, C)}</div>`;
     return [h, ''];
   }
@@ -220,7 +227,7 @@ window.COST = (() => {
     if (['fm', 'code'].includes(C.view) && pending && !C.unapproved) h += `<div class="warn" style="margin-bottom:14px">${T(`这段时间还有 ${pending} 张工时单未审核，没算进来；想先看个大概可以点「含未审核」`, `${pending} timesheets not approved yet and left out`)}</div>`;
     const V = { fm: vForemen, idle: vIdle, code: vCodes };
     const [main, pane] = (V[C.view] || vForemen)(S);
-    return page(h + main, pane, C.view === 'code');
+    return page(h + main, pane, C.view === 'code' ? 'solo cpage' : false);
   }
 
   document.addEventListener('click', async e => {
@@ -232,12 +239,23 @@ window.COST = (() => {
     if (k === 'ua') C.unapproved = v === '1';
     if (k === 'mode') { C.mode = v; if (v === 'range' && !C.from) { const [a, z] = X.per({ month: C.month }); C.from = a; C.to = z; } C.loaded = ''; await load(S); }
     if (k === 'mon') { const [y, m] = C.month.split('-').map(Number); const d = new Date(y, m - 1 + +v, 1); C.month = d.getFullYear() + '-' + pad(d.getMonth() + 1); C.loaded = ''; await load(S); }
-    if (k === 'allm') C.mach = '';
-    if (k === 'xlsx') return X.data(S, X.machinesOf(S, C).filter(m => C.view !== 'code' || !C.mach || m.id === C.mach), C);
+    if (k === 'allm') C.machs = [];
+    if (k === 'pick') { if (C.pickOpen) return pickDone(); C.tmp = new Set(C.machs || []); C.pq = ''; C.pickOpen = true; RENDER(); setTimeout(() => { const q = document.getElementById('mpq'); if (q) { q.focus(); pickFilter(); } }); return; }
+    if (k === 'pall') { document.querySelectorAll('.mpr').forEach(r => { if (r.style.display !== 'none') { r.querySelector('input').checked = true; C.tmp.add(r.querySelector('input').value); } }); return pickCount(); }
+    if (k === 'pnone') { C.tmp = new Set(); document.querySelectorAll('.mpr input').forEach(x => { x.checked = false; }); return pickCount(); }
+    if (k === 'pdone') return pickDone();
+    if (k === 'xlsx') return X.data(S, X.machinesOf(S, C).filter(m => C.view !== 'code' || !(C.machs || []).length || C.machs.includes(m.id)), C);
     if (k === 'print') { const box = document.getElementById('print'); box.innerHTML = document.querySelector('.rinline').innerHTML; document.body.classList.add('printing'); setTimeout(() => window.print(), 150); return; }
     window.RENDER && RENDER();
   });
-  document.addEventListener('change', e => { if (e.target.id !== 'comach') return; C.mach = e.target.value; setTimeout(() => window.RENDER && RENDER()); });
+  /* 选机械：搜索框只过滤列表，勾选先记在 C.tmp，点「完成」或点外面才生效 */
+  function pickFilter() { const q = (C.pq || '').trim().toLowerCase().split(/\s+/).filter(Boolean); document.querySelectorAll('.mpr').forEach(r => { r.style.display = q.every(w => r.dataset.s.includes(w)) ? '' : 'none'; }); pickCount(); }
+  function pickCount() { const n = document.getElementById('mpn'); if (n) n.textContent = C.tmp.size ? T(`已选 ${C.tmp.size} 台`, `${C.tmp.size} selected`) : T('未选（=全部）', 'None (= all)'); }
+  function pickDone() { C.machs = [...(C.tmp || [])]; C.pickOpen = false; setTimeout(() => window.RENDER && RENDER()); }
+  document.addEventListener('input', e => { if (e.target.id !== 'mpq') return; C.pq = e.target.value; pickFilter(); });
+  document.addEventListener('change', e => { const x = e.target; if (!x.closest || !x.closest('.mpr')) return; x.checked ? C.tmp.add(x.value) : C.tmp.delete(x.value); pickCount(); });
+  document.addEventListener('mousedown', e => { if (C.pickOpen && window.APP && APP.tab === 'cost' && !e.target.closest('.mpw')) pickDone(); });
+  document.addEventListener('keydown', e => { if (C.pickOpen && e.key === 'Escape') pickDone(); });
   document.addEventListener('change', async e => { if (!['cofrom', 'coto'].includes(e.target.id) || !e.target.value) return;
     C[e.target.id === 'cofrom' ? 'from' : 'to'] = e.target.value; C.loaded = ''; await load(window.APP); setTimeout(() => window.RENDER && RENDER()); });
 
