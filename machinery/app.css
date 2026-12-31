@@ -729,3 +729,20 @@ span.mxc{cursor:default}.mxc.on{outline:2.5px solid var(--ink);outline-offset:1p
 .wchart .gl{bottom:auto!important;top:calc(24px + (100% - 46px) / 2);margin:0}
 .msel{height:38px;border:1px solid var(--line2);border-radius:8px;padding:0 10px;background:var(--card);color:var(--ink);font:14px inherit;min-width:280px;max-width:420px}
 .cgrid.c2 .ccard{min-height:330px}
+/* 成本分析：电脑大屏铺满宽度，报告也跟着变宽 */
+body.office .page.solo.cpage>.pm{max-width:none}
+.cpage .rinline .rpt{max-width:none;padding:34px 44px}
+.cpage .ccard{padding:20px 24px}.cpage .donut{width:240px}.cpage .dleg{max-width:420px;font-size:14px}.cpage .wchart{height:260px}
+@media(min-width:1600px){.cpage .cgrid.c2{grid-template-columns:5fr 7fr}}
+.cpage .cgrid{align-items:stretch}
+/* 选机械：可搜索、可多选 */
+.mpw{position:relative}
+.mpb{height:38px;min-width:300px;max-width:560px;display:flex;align-items:center;justify-content:space-between;gap:12px;border:1px solid var(--line2);border-radius:8px;padding:0 12px;background:var(--card);color:var(--ink);font:14px inherit;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mpb i{font-style:normal;color:var(--mut);font-size:12px}.mpb:hover{border-color:var(--pri)}
+.mpick{position:absolute;z-index:60;top:44px;left:0;width:520px;max-width:calc(100vw - 32px);background:var(--card);border:1px solid var(--line2);border-radius:12px;box-shadow:0 18px 48px rgba(0,0,0,.18);padding:12px}
+.mpick input[type=search]{width:100%;height:40px;border:1px solid var(--line2);border-radius:8px;padding:0 12px;font:14px inherit;background:var(--bg);color:var(--ink);box-sizing:border-box}
+.mpa,.mpf{display:flex;align-items:center;gap:8px;margin:10px 0}.mpf{margin:10px 0 0;padding-top:10px;border-top:1px solid var(--line)}
+.mpl{max-height:340px;overflow:auto;border:1px solid var(--line);border-radius:8px}
+.mpr{display:grid;grid-template-columns:20px 84px 1fr;gap:4px 10px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--line);cursor:pointer;font-size:13px}
+.mpr:last-child{border-bottom:0}.mpr:hover{background:var(--sel)}.mpr input{margin:0;width:16px;height:16px}.mpr small{grid-column:3;color:var(--mut);font-size:11px;margin-top:-4px}
+.mpr:has(input:checked){background:var(--sel)}
