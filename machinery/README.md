@@ -116,3 +116,5 @@
 ## 发布新版本
 
 改完代码后，`index.html` 里的 `?v=N`、`window.APP_V` 和 `version.txt` 三处一起加一。旧页面打开时会读 `version.txt`，发现版本不同就自动带新版本号重新打开，手机扫码也能拿到最新页面。
+
+如果合并后网站没有更新：到仓库 Actions 里看「pages build and deployment」。卡在 Queued 太久可以取消后重跑；同一个提交重跑不动时，合并一个新的提交（哪怕只改说明文件）会触发一次新的发布。
